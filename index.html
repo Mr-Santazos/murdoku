@@ -1258,7 +1258,7 @@ const withTimeout=(p,ms=10000)=>Promise.race([p,new Promise((_,r)=>setTimeout(()
 let rkLast='';
 /* === RANKING EN GOOGLE SHEETS ===
    Pega aquí la URL de tu aplicación web de Apps Script (termina en /exec). */
-const SHEETS_URL='https://script.google.com/macros/s/AKfycbwjc2jWfBYB16yLfU6dbMGIH9FJ6t7bDcz41FvipAEsMgJt8Ddav7Tt6gHVUpzkA3iptg/exec';
+const SHEETS_URL='https://script.google.com/macros/s/AKfycbzUrsRz_80tQTuQQXI5EmYGG4Ga_oOcqf3tlBxv3bBT7PFQDUYH-31Lky-sry2vz2aCAQ/exec';
 const rid=()=>Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('');
 function rkIds(){let id=store.get('murdoku-player',''),key=store.get('murdoku-key','');
   if(!id){id=rid();store.set('murdoku-player',id)}if(!key){key=rid()+rid();store.set('murdoku-key',key)}return{id,key}}
