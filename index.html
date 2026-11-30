@@ -1179,15 +1179,21 @@ const SHEETS_URL='https://script.google.com/macros/s/AKfycbwjc2jWfBYB16yLfU6dbMG
 const rid=()=>Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('');
 function rkIds(){let id=store.get('murdoku-player',''),key=store.get('murdoku-key','');
   if(!id){id=rid();store.set('murdoku-player',id)}if(!key){key=rid()+rid();store.set('murdoku-key',key)}return{id,key}}
-async function rkApi(action,extra={}){const r=await withTimeout(fetch(SHEETS_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action,...extra})}),15000);
-  const j=await r.json();if(!j.ok){const e=new Error(j.error||'error');e.code=j.error==='clave'?'invalid_argument':'error';throw e}return j}
-let rkCache=null;
-function sheetsDb(){const{id,key}=rkIds();
-  const list=async()=>{const j=await rkApi('list');rkCache=j.rows||[];return rkCache};
+async function rkApi(a,extra={}){const{id,key}=rkIds();
+  const r=await withTimeout(fetch(SHEETS_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({a,id,key,...extra})}),15000);
+  const j=await r.json();if(!j.ok){const e=new Error(j.error||'error');e.code=j.error==='clave'||j.error==='bloqueado'?'invalid_argument':'error';throw e}return j}
+/* Acceso genérico a la nube, para futuras funciones (casos de la comunidad, valoraciones...):
+   nube.put('casos',{titulo,...}) · nube.list('casos') · nube.get('casos',id) · nube.del('casos',id)
+   nube.log('resueltos',{t:123},idDelCaso) · nube.events('resueltos',{ref:idDelCaso}) */
+const nube={ping:()=>rkApi('ping'),get:(col,doc)=>rkApi('get',{col,doc}).then(j=>j.doc),list:(col,o={})=>rkApi('list',{col,...o}).then(j=>j.docs),
+  put:(col,data,o={})=>rkApi('put',{col,data,...o}).then(j=>j.doc),del:(col,doc)=>rkApi('del',{col,doc}),
+  log:(col,data,ref)=>rkApi('log',{col,data,ref}),events:(col,o={})=>rkApi('events',{col,...o}).then(j=>j.events)};
+function sheetsDb(){const{id}=rkIds();
+  const list=async()=>(await nube.list('ranking')).map(d=>({...(d.data||{}),id:d.doc}));
   return{collection:()=>({limit:()=>({get:async()=>({docs:(await list()).map(r=>({id:r.id,exists:true,data:()=>r}))})})}),
     doc:p=>{const did=p.split('/')[1];return{
-      get:async()=>{const rows=await list(),r=rows.find(x=>x.id===did);return{exists:!!r,data:()=>r}},
-      set:async d=>rkApi('set',{id,key,data:d}),update:async d=>rkApi('update',{id,key,data:d})}}}}
+      get:async()=>{const d=await nube.get('ranking',did);return{exists:!!d,data:()=>d&&d.data}},
+      set:async d=>nube.put('ranking',d,{doc:id,merge:true}),update:async d=>nube.put('ranking',d,{doc:id,merge:true})}}}}
 async function rkEnv(){rkLast='';
   if(!/^https:\/\/script\.google(usercontent)?\.com\//.test(SHEETS_URL)){rkLast='falta la URL de Google Sheets';return{db:null,uid:null}}
   return{db:sheetsDb(),uid:rkIds().id,name:'',us:null}}
