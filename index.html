@@ -1872,8 +1872,16 @@ async function newGame(diff,sc,opts={},daily=null){
 const KILL_PEN=k=>10+5*k; // la 1.ª muerte resta 10, la 2.ª 15, la 3.ª 20…
 const relojPts=()=>Math.max(0,100-(S.dead||[]).reduce((a,_,k)=>a+KILL_PEN(k),0));
 function setupReloj(){
-  const inn=range(G.N).filter(p=>p>0&&p!==G.murderer);let a=G.seed>>>0;const r=()=>{a=(a*1103515245+12345)>>>0;return a/4294967296};
+  let inn=range(G.N).filter(p=>p>0&&p!==G.murderer);let a=G.seed>>>0;const r=()=>{a=(a*1103515245+12345)>>>0;return a/4294967296};
   for(let i=inn.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[inn[i],inn[j]]=[inn[j],inn[i]]}
+  const sp=c=>c.t==='wit'||c.t==='ev'||c.t==='was'||c.alibi||c.t==='given';
+  const base=G.clues.filter(c=>!c.lie),setFor=D=>base.filter(c=>sp(c)||!D.includes(c.p)).concat(D.map(p=>({t:'given',p,cell:G.pos[p]})));
+  const ord=[],kd=[];let pool=inn.slice();
+  while(pool.length){if(pool.length===1){ord.push(pool[0]);break}
+    const D=ord.filter(p=>!kd.includes(p));let ok=-1;
+    for(let j=0;j<pool.length;j++){try{if(unique(G,setFor(D.concat([pool[j]])),30000)){ok=j;break}}catch(e){}}
+    if(ok<0){ok=0;kd.push(pool[0])}ord.push(pool[ok]);pool.splice(ok,1)}
+  inn=ord;G.kd=kd;
   const SCx=G.scen&&SCEN[G.scen];G.kill=inn;G.kiv=SCx&&SCx.kiv||Math.round(10*G.N+30);G.night=SCx&&SCx.night||0}
 function applyDead(){(S.dead||[]).forEach(p=>{const c=G.pos[p];S.place.forEach((x,q)=>{if(x===c&&q!==p)S.place[q]=-1});S.place[p]=c;S.marks.delete(c);S.notes.delete(c)})}
 function killNext(){
@@ -1918,7 +1926,7 @@ function layout(){
   const badges=[G.daily?'Caso del día':'',G.weapon?`Arma: ${G.weapon.name}`:'',G.opts.liar?'Hay una declaración falsa':'',G.opts.reloj?'Contrarreloj':'',G.witness?'Testigo ocular':'',G.evidence?'Pistas físicas':'',G.opts.alibi?'Coartadas':'',G.opts.hora?'Una hora antes':'',G.chapter?`Capítulo ${G.chapter.k} de ${G.chapter.n}`:'',G.opts.relax?'Modo relajado':''].filter(Boolean);
   const num='caso nº '+String(G.seed%100000).padStart(5,'0');
   $('#app').innerHTML=`<div class="top"><div><h1>${G.chapter?`Noche ${G.chapter.k} de ${G.chapter.n}`:sc?sc.title:G.daily?'Caso del día':'Caso nº '+String(G.seed%100000).padStart(5,'0')}</h1><div class="case">${G.chapter?sc.title:sc?sc.author+' · ':cfg.label+' · '}${G.chapter?'':G.daily?G.daily.label:num}${G.opts.relax?' · sin cronómetro':' · <span id="time">0:00</span>'}</div></div><button class="btn" id="bNew">Salir</button></div>
-  <div class="story">${CH&&CH.k>1?recapHTML():''}<p>${esc(story)}</p>${CH&&CH.k>1?'<p><b>Manchas de sangre:</b> marcan dónde cayeron las víctimas de las noches anteriores. Se pueden pisar.</p>':''}${G.weapon?`<p>Falta el arma: <b>${esc(G.weapon.name)}</b>. Estaba en la sala del crimen, junto al asesino.</p>`:''}${G.opts.liar?'<p><b>Atención:</b> una de las declaraciones es falsa.</p>':''}${G.witness?`<p><b>Testigo:</b> ${esc(cap(G.witness.name))} estaba en ${cellTxt(G.witness.cell)} (la figura con el ojo). No cuenta como persona: no ocupa fila ni columna, pero nadie más pudo estar en su casilla.</p>`:''}${G.opts.hora?'<p><b>Una hora antes:</b> el crimen fue a las 23:00. Sabes dónde estaban algunos a las 22:00; en esa hora cada uno pudo quedarse en su habitación o pasar a una contigua (que comparta pared con ella).</p>':''}${G.evidence?'<p><b>Pistas físicas:</b> los indicios numerados del plano pertenecen cada uno a un único sospechoso. Descubre a quién por su retrato.</p>':''}${G.opts.reloj&&G.night?`<p><b>Día y noche:</b> en la abadía los días pasan, y cada amanecer trae un nuevo cadáver. Cada muerte resta puntos; si mueren todos los inocentes, el asesino escapa.</p>`:''}${G.opts.reloj&&!G.night?`<p><b>Contrarreloj:</b> cada ${fmt(G.kiv)} el asesino vuelve a matar. Su cadáver aparece donde estaba, y cada muerte resta puntos. Si mueren todos los inocentes, escapa.</p>`:''}${badges.length?`<div class="badges">${badges.map(b=>`<span>${esc(b)}</span>`).join('')}</div>`:''}</div>
+  <div class="story">${CH&&CH.k>1?recapHTML():''}<p>${esc(story)}</p>${CH&&CH.k>1?'<p><b>Manchas de sangre:</b> marcan dónde cayeron las víctimas de las noches anteriores. Se pueden pisar.</p>':''}${G.weapon?`<p>Falta el arma: <b>${esc(G.weapon.name)}</b>. Estaba en la sala del crimen, junto al asesino.</p>`:''}${G.opts.liar?'<p><b>Atención:</b> una de las declaraciones es falsa.</p>':''}${G.witness?`<p><b>Testigo:</b> ${esc(cap(G.witness.name))} estaba en ${cellTxt(G.witness.cell)} (la figura con el ojo). No cuenta como persona: no ocupa fila ni columna, pero nadie más pudo estar en su casilla.</p>`:''}${G.opts.hora?'<p><b>Una hora antes:</b> el crimen fue a las 23:00. Sabes dónde estaban algunos a las 22:00; en esa hora cada uno pudo quedarse en su habitación o pasar a una contigua (que comparta pared con ella).</p>':''}${G.evidence?'<p><b>Pistas físicas:</b> los indicios numerados del plano pertenecen cada uno a un único sospechoso. Descubre a quién por su retrato.</p>':''}${G.opts.reloj&&G.night?`<p><b>Día y noche:</b> en la abadía los días pasan, y cada amanecer trae un nuevo cadáver, y quien muere se lleva sus declaraciones. Cada muerte resta puntos; si mueren todos los inocentes, el asesino escapa.</p>`:''}${G.opts.reloj&&!G.night?`<p><b>Contrarreloj:</b> cada ${fmt(G.kiv)} el asesino vuelve a matar. Su cadáver aparece donde estaba y sus declaraciones se pierden con él: léelas mientras puedas. Cada muerte resta puntos. Si mueren todos los inocentes, escapa.</p>`:''}${badges.length?`<div class="badges">${badges.map(b=>`<span>${esc(b)}</span>`).join('')}</div>`:''}</div>
   ${S.paused?`<div class="playbox" id="playbox"><button class="btn pri play" id="bPlay">▶ Empezar la investigación</button><p>El reloj está parado y las declaraciones, ocultas. Lee la historia y las reglas, y estudia el plano con calma: fíjate en qué muebles se pueden pisar.</p></div>`:''}
   ${G.opts.reloj?'<div class="crono" id="crono" role="status" aria-live="polite"></div>':''}
   <div class="game"><div><div class="bz"><div class="board" id="board"></div><button class="zr" id="zr" hidden>Ver plano entero</button></div>
@@ -1969,7 +1977,7 @@ function draw(){
   const items=G.clues.map((c,ci)=>({c,ci}));
   const special=c=>c.t==='wit'||c.t==='ev'||c.t==='was'||c.alibi;
   const li=(cl)=>cl.map(({c,ci})=>`<li data-ci="${ci}" class="${S.struck.has(c)?'st':''}${c.fresh?' fr':''}">${esc(txt(c))}${c.fresh?' <i>nueva</i>':''}</li>`).join('');
-  const list=p=>{if(S.paused)return'<li class="none hid">Declaración oculta hasta empezar.</li>';const cl=items.filter(x=>x.c.p===p&&!special(x.c));return cl.length?cl.map(({c,ci})=>`<li data-ci="${ci}" class="${S.struck.has(c)?'st':''}${c.fresh?' fr':''}">${esc(txt(c))}${c.fresh?' <i>nueva</i>':''}</li>`).join(''):'<li class="none">No hay declaraciones directas.</li>'};
+  const list=p=>{if(S.paused)return'<li class="none hid">Declaración oculta hasta empezar.</li>';if(p>0&&S.dead&&S.dead.includes(p)&&p<G.people.length&&!(G.kd||[]).includes(p))return`<li class="none hid">Se llevó sus declaraciones a la tumba.</li>`;const cl=items.filter(x=>x.c.p===p&&!special(x.c));return cl.length?cl.map(({c,ci})=>`<li data-ci="${ci}" class="${S.struck.has(c)?'st':''}${c.fresh?' fr':''}">${esc(txt(c))}${c.fresh?' <i>nueva</i>':''}</li>`).join(''):'<li class="none">No hay declaraciones directas.</li>'};
   const facts=items.filter(x=>x.c.p===-1);
   let html=facts.length?`<div class="pc facts"><div class="fx">?</div><div><small>Hechos comprobados</small><ul>${list(-1)}</ul></div></div>`:'';
   if(S.paused)html=`<button class="btn pri play" data-play>▶ Empezar y ver las declaraciones</button>`+html.replace(/<ul>[\s\S]*?<\/ul>/g,'<ul><li class="none hid">Oculto hasta empezar.</li></ul>');
@@ -2008,6 +2016,7 @@ function cellMenu(i){
   const head=`<div class="ph"><b>${cellTxt(i)}</b><span>${esc(G.rooms[R].n[2])}${G.obj[i]?' · '+OB[G.obj[i]][0]:''}</span><button class="px" aria-label="Cerrar">✕</button></div>`;
   let opts='';
   if(who>=0&&isFixed(who))opts=`<p class="pinfo">${who===0?'Aquí está el cadáver.':`Aquí apareció ${G.people[who].g==='f'?'muerta':'muerto'} ${esc(nm(who))}.`}</p>`;
+  if(who>=0&&isFixed(who))opts+=`<button data-a="rc"><span class="ic x">✕</span><span><b>Descartar su fila y columna</b><small>Marca las casillas libres de la fila ${Math.floor(i/G.N)+1} y la columna ${'ABCDEFGHIJKL'[i%G.N]}</small></span></button>`;
   else{
     if(who>=0)opts+=`<button data-a="rm">${mini(who)}<span><b>Quitar a ${esc(nm(who))}</b><small>Vuelve a la lista sin colocar</small></span></button>`;
     if(who>=0&&who<G.N)opts+=`<button data-a="rc"><span class="ic x">✕</span><span><b>Descartar su fila y columna</b><small>Marca las casillas libres de la fila ${Math.floor(i/G.N)+1} y la columna ${'ABCDEFGHIJKL'[i%G.N]} y tacha sus declaraciones</small></span></button>`;
