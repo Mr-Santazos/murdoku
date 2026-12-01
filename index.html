@@ -535,6 +535,11 @@ retro .playbox p{color:#f3e2c4}
 .logo .lcur{display:none}.logo .lcorpse{display:inline-block;height:.82em;width:auto;margin-left:.22em;vertical-align:-.04em;filter:drop-shadow(0 2px 2px rgba(0,0,0,.4))}
 body.t-clasico .logo .lcorpse{filter:drop-shadow(0 2px 0 #5a4012) drop-shadow(0 0 10px rgba(232,199,102,.35))}
 body.t-cyber .logo .lcorpse{filter:drop-shadow(0 0 6px rgba(255,42,109,.7))}body.t-retro .logo::after{content:'_';color:#ff4fd8;animation:dosblink 1.06s steps(1) infinite}body.t-retro .logo .lcur{display:inline}@keyframes dosblink{0%{opacity:1}50%{opacity:0}}body.t-retro .logo .lcorpse{margin-left:0;height:.9em;filter:drop-shadow(0 0 5px rgba(255,79,216,.8))}
+body.t-retro .board.frame svg,body.t-retro #board svg{animation:crtjit 7s infinite}
+@keyframes crtjit{0%,92%,100%{transform:none;opacity:1}93%{transform:translate(2px,0) skewX(.5deg);opacity:.84}94%{transform:translate(-1.5px,.5px);opacity:.96}95%{transform:none;opacity:.88}96.5%{transform:translateX(1px)}97.5%{transform:none;opacity:1}}
+body.t-retro .board.frame::before,body.t-retro #board::before{content:'';position:absolute;inset:12px;z-index:2;pointer-events:none;border-radius:6px;background:linear-gradient(transparent,rgba(255,255,255,.07) 45%,rgba(255,255,255,.12) 50%,transparent) 0 -40%/100% 22% no-repeat;animation:crtroll 5.5s linear infinite}
+@keyframes crtroll{from{background-position:0 -40%}to{background-position:0 140%}}
+@media (prefers-reduced-motion:reduce){body.t-retro .board.frame svg,body.t-retro #board svg,body.t-retro .board.frame::before,body.t-retro #board::before{animation:none}}
 .instrow{margin:22px 0 8px}.instrow .hm{border-style:dashed}
 </style>
 </head>
