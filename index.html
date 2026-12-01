@@ -531,6 +531,7 @@ body.t-retro .nbcol span{color:#b79ad6;border-color:#7b3fbf;border-radius:0}body
 body.t-retro .sdl{border-color:#3a2860;border-radius:0}body.t-retro .sdl .lvst{background:none;box-shadow:none;padding-top:0}
 body.t-retro .quote{color:#ff8cdd}body.t-retro .playbox p{color:#e8d8ff}body.t-retro .pgt{fill:#e8d8ff}
 retro .playbox p{color:#f3e2c4}
+.brand svg.bcorpse{width:clamp(56px,14vw,80px)!important;height:auto!important;flex:none;filter:drop-shadow(0 3px 4px rgba(0,0,0,.35))}
 .instrow{margin:22px 0 8px}.instrow .hm{border-style:dashed}
 </style>
 </head>
@@ -1775,7 +1776,7 @@ function start(){
   const demo=generate('facil',20261129),st=loadStats(),di=dailyInfo(),done=st.daily[di.key],n=st.solved.length,sv=getSave(),nb=store.get(BOOK_K,[]).length;
   const contHTML=(()=>{if(!sv)return'';const tot=sv.S.place.length,put=sv.S.place.filter(i=>i>=0).length;
     return`<div class="lv cont"><small>Caso sin terminar</small><b>${esc(saveTitle(sv.G))}</b><span>${put} de ${tot} colocados · ${clock(sv.S.el)}${sv.S.hints+sv.S.dd?` · ${sv.S.hints+sv.S.dd} pista${sv.S.hints+sv.S.dd>1?'s':''}`:''}</span><div class="tools" id="contT"><button class="btn pri" id="bCont">Continuar</button><button class="btn" id="bDisc">Descartar</button></div></div>`})();
-  $('#app').innerHTML=`<header class="hh"><div class="brand"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="26" cy="26" r="17" fill="rgba(200,230,255,.18)" stroke="#e8c766" stroke-width="5"/><circle cx="26" cy="26" r="11" fill="none" stroke="rgba(232,199,102,.4)" stroke-width="1.5"/><path d="M39 39l17 17" stroke="#e8c766" stroke-width="7" stroke-linecap="round"/><path d="M39 39l17 17" stroke="#6b4e16" stroke-width="2.5" stroke-linecap="round"/><path d="M18 20q4-5 10-5" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round" opacity=".7"/></svg><div><h1 class="logo">Murdoku</h1><p class="tag">Casos de asesinato resueltos por deducción</p></div></div>${detChip()}</header><div class="tape" aria-hidden="true">ESCENA DEL CRIMEN · NO PASAR · ESCENA DEL CRIMEN · NO PASAR · ESCENA DEL CRIMEN · NO PASAR · ESCENA DEL CRIMEN</div>
+  $('#app').innerHTML=`<header class="hh"><div class="brand"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="26" cy="26" r="17" fill="rgba(200,230,255,.18)" stroke="#e8c766" stroke-width="5"/><circle cx="26" cy="26" r="11" fill="none" stroke="rgba(232,199,102,.4)" stroke-width="1.5"/><path d="M39 39l17 17" stroke="#e8c766" stroke-width="7" stroke-linecap="round"/><path d="M39 39l17 17" stroke="#6b4e16" stroke-width="2.5" stroke-linecap="round"/><path d="M18 20q4-5 10-5" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round" opacity=".7"/></svg><div><h1 class="logo">Murdoku</h1><p class="tag">Casos de asesinato resueltos por deducción</p></div><svg viewBox="3 10 54 46" aria-hidden="true" class="bcorpse">${corpse("#ece6df")}</svg></div>${detChip()}</header><div class="tape" aria-hidden="true">ESCENA DEL CRIMEN · NO PASAR · ESCENA DEL CRIMEN · NO PASAR · ESCENA DEL CRIMEN · NO PASAR · ESCENA DEL CRIMEN</div>
   <div class="hero"><div><p class="intro">Cada partida es un caso nuevo: una casa con sus habitaciones y muebles, un cadáver y varios sospechosos con sus declaraciones. Sitúa a todos en el plano y señala al asesino.</p>
   ${contHTML}
   <nav class="hmenu" aria-label="Menú principal">
