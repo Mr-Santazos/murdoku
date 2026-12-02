@@ -543,6 +543,8 @@ body.t-retro .board.frame::before,body.t-retro #board::before{content:'';positio
 .ccode{font:inherit;font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em;background:transparent;color:inherit;border:1px dashed currentColor;border-radius:4px;padding:1px 6px;cursor:pointer;opacity:.9}.ccode:active{opacity:.6}
 .codein{display:block;width:100%;box-sizing:border-box;font:600 19px ui-monospace,Menlo,Consolas,monospace;text-transform:uppercase;letter-spacing:.06em;text-align:center;padding:12px 8px;margin:6px 0 2px;border:2px solid currentColor;border-radius:8px;background:rgba(255,255,255,.55);color:#1d1d1d}
 .cerr{min-height:1.2em;color:#c0392b;font-size:14px;margin:4px 0}
+.wcode{margin:-6px 0 8px;text-align:center;font-size:13px}.wcode .ccode{font-size:13px}
+.bwin{display:block;margin:10px auto 4px}
 .instrow{margin:22px 0 8px}.instrow .hm{border-style:dashed}
 </style>
 </head>
@@ -1894,7 +1896,8 @@ $('#mbox').addEventListener('click',e=>{
   if(e.target.closest('[data-daily]')){const di=dailyInfo();closeSheet();guardNew(()=>newGame(di.diff,di.scen,di.opts,di));return}
   if(e.target.closest('[data-rank]')){closeSheet();rankingScreen('day');return}});
 $('#mbox').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='codeIn'){e.preventDefault();const b=$('#mbox [data-code]');if(b)b.click()}});
-$('#modal').addEventListener('click',e=>{if(e.target.id==='modal'&&$('#modal').classList.contains('sheet'))closeSheet()});
+$('#modal').addEventListener('click',e=>{if(e.target.id!=='modal')return;const m=$('#modal');if(m.classList.contains('sheet')){closeSheet();return}
+  if(S&&S.done&&$('#mbox #mAgain, #mbox #mNext')){m.classList.remove('open');let b=$('#bWin');if(!b){b=document.createElement('button');b.id='bWin';b.className='btn pri bwin';b.textContent='Ver el cierre del caso';const st=$('#status');if(st)st.before(b);else $('#app').append(b);b.onclick=()=>{$('#modal').classList.add('open');b.remove()}}}});
 
 /* ---------- generación en segundo plano ---------- */
 let wState=0;
@@ -2210,13 +2213,14 @@ function accuse(){
     let rkPend=false;if(G.daily){const dd=st.daily[G.daily.key];if(!dd.r)dd.r=rkE;rkE=dd.r;rkPend=!dd.sent}saveStats(st);
     const share=G.daily?`Murdoku · Caso del día ${G.daily.label}\n${G.daily.what}\nResuelto en ${clock(s)} · ${hh} pista${hh===1?'':'s'}${S.wrong?` · ${S.wrong} acusación${S.wrong>1?'es':''} fallida${S.wrong>1?'s':''}`:''}`:'';
     const showNarr=!!G.scen;
-    $('#mbox').innerHTML=`<h2>Caso cerrado</h2><div style="width:130px;margin:12px auto">${polaroid(G.people[p],1)}</div><p><b>${esc(G.people[p].name)}</b> estaba a solas con ${esc(G.victim)} en ${esc(roomTxt(G.room[G.pos[0]]))}. ${G.opts.relax?'Resuelto sin prisas':G.chapter?'Las tres noches te llevaron '+fmt(s):'Resuelto en '+fmt(s)}${hh?` con ${hh} pista${hh>1?'s':''}`:' sin pistas'}.</p>${G.chapter?`<p><b>Los tres culpables:</b> ${esc(G.chapter.culprits.concat([G.people[p].name]).join(', '))}.</p>`:''}${G.opts.reloj?`<p class="crres"><b>${pts} puntos</b> de 100 · ${S.dead.length?`el asesino se cobró ${S.dead.length} víctima${S.dead.length>1?'s':''} más`:'no volvió a matar'}.</p>`:''}
+    $('#mbox').innerHTML=`<h2>Caso cerrado</h2>${G.code?`<p class="wcode"><button class="ccode" id="mCode" title="Copiar el código">Exp. ${G.code}</button><span id="mCodeOk"></span></p>`:''}<div style="width:130px;margin:12px auto">${polaroid(G.people[p],1)}</div><p><b>${esc(G.people[p].name)}</b> estaba a solas con ${esc(G.victim)} en ${esc(roomTxt(G.room[G.pos[0]]))}. ${G.opts.relax?'Resuelto sin prisas':G.chapter?'Las tres noches te llevaron '+fmt(s):'Resuelto en '+fmt(s)}${hh?` con ${hh} pista${hh>1?'s':''}`:' sin pistas'}.</p>${G.chapter?`<p><b>Los tres culpables:</b> ${esc(G.chapter.culprits.concat([G.people[p].name]).join(', '))}.</p>`:''}${G.opts.reloj?`<p class="crres"><b>${pts} puntos</b> de 100 · ${S.dead.length?`el asesino se cobró ${S.dead.length} víctima${S.dead.length>1?'s':''} más`:'no volvió a matar'}.</p>`:''}
     ${showNarr?narrative():''}
     ${G.daily?`<div class="share"><b>${first?'Comparte tu resultado':'Ya habías resuelto el caso de hoy; esta partida no cuenta para la racha'}</b><pre id="shTxt">${esc(share)}</pre><button class="btn" id="bCopy">Copiar</button><span id="cpOk"></span></div>`:''}
     ${G.daily&&rkPend?'<div class="rkwin" id="rkWin"></div>':''}
     <div class="tools"><button class="btn pri" id="mAgain">${G.daily?'Volver al inicio':G.chapter?'Otras tres noches':'Otro caso igual'}</button>${G.daily?'':'<button class="btn" id="mMenu">Cambiar nivel</button>'}</div>`;
     const cp=$('#bCopy');if(cp)cp.onclick=()=>{try{navigator.clipboard.writeText(share).then(()=>{$('#cpOk').textContent=' Copiado.'},()=>{$('#cpOk').textContent=' Selecciona el texto y cópialo.'})}catch(e){$('#cpOk').textContent=' Selecciona el texto y cópialo.'}};
     $('#mAgain').onclick=()=>{$('#modal').classList.remove('open');if(G.daily)start();else if(G.chapter)newGame(G.diff,undefined,{chap:true,relax:G.opts.relax});else newGame(G.diff,G.scen,G.opts)};
+    const mc=$('#mCode');if(mc)mc.onclick=()=>{const ok=t=>{$('#mCodeOk').textContent=t};try{navigator.clipboard.writeText(G.code).then(()=>ok(' Copiado.'),()=>ok(''))}catch(e){}};
     const mm=$('#mMenu');if(mm)mm.onclick=()=>{$('#modal').classList.remove('open');start()};
     if(G.daily&&rkPend)rkAfterWin({key:G.daily.key,...rkE})};
 }
