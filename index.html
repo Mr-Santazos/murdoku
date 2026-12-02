@@ -540,6 +540,9 @@ body.t-retro .board.frame svg,body.t-retro #board svg{animation:crtjit 7s infini
 body.t-retro .board.frame::before,body.t-retro #board::before{content:'';position:absolute;inset:12px;z-index:2;pointer-events:none;border-radius:6px;background:linear-gradient(transparent,rgba(255,255,255,.07) 45%,rgba(255,255,255,.12) 50%,transparent) 0 -40%/100% 22% no-repeat;animation:crtroll 5.5s linear infinite}
 @keyframes crtroll{from{background-position:0 -40%}to{background-position:0 140%}}
 @media (prefers-reduced-motion:reduce){body.t-retro .board.frame svg,body.t-retro #board svg,body.t-retro .board.frame::before,body.t-retro #board::before{animation:none}}
+.ccode{font:inherit;font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em;background:transparent;color:inherit;border:1px dashed currentColor;border-radius:4px;padding:1px 6px;cursor:pointer;opacity:.9}.ccode:active{opacity:.6}
+.codein{display:block;width:100%;box-sizing:border-box;font:600 19px ui-monospace,Menlo,Consolas,monospace;text-transform:uppercase;letter-spacing:.06em;text-align:center;padding:12px 8px;margin:6px 0 2px;border:2px solid currentColor;border-radius:8px;background:rgba(255,255,255,.55);color:#1d1d1d}
+.cerr{min-height:1.2em;color:#c0392b;font-size:14px;margin:4px 0}
 .instrow{margin:22px 0 8px}.instrow .hm{border-style:dashed}
 </style>
 </head>
@@ -641,7 +644,8 @@ terraza:{n:['la','terraza','Terraza'],f:'tiles',c:['#e3d6c3','#c9b8a0'],b:{plant
 const HOUSE=['cocina','salon','dormitorio','bano','biblioteca','estudio','invernadero','garaje','atico','comedor','invitados'];
 const MANSION=['billar','vestibulo','despensa','terraza','salon','comedor','biblioteca','cocina','dormitorio','invitados','bano'];
 
-const NAMES=[['Ana','f'],['Bruno','m'],['Carmen','f'],['Diego','m'],['Elena','f'],['Fermín','m'],['Gala','f'],['Hugo','m'],['Lucas','m'],['Marta','f'],['Nico','m'],['Olga','f'],['Pablo','m'],['Rosa','f'],['Tomás','m'],['Vera','f']];
+const NAMES=[['Adrián','m'],['Álvaro','m'],['Bruno','m'],['Carlos','m'],['César','m'],['Daniel','m'],['David','m'],['Diego','m'],['Eduardo','m'],['Enrique','m'],['Fermín','m'],['Fernando','m'],['Gonzalo','m'],['Guillermo','m'],['Héctor','m'],['Hugo','m'],['Ignacio','m'],['Iván','m'],['Javier','m'],['Jorge','m'],['Julio','m'],['Lucas','m'],['Luis','m'],['Manuel','m'],['Mario','m'],['Martín','m'],['Mateo','m'],['Miguel','m'],['Nico','m'],['Óscar','m'],['Pablo','m'],['Pedro','m'],['Raúl','m'],['Ramón','m'],['Rubén','m'],['Samuel','m'],['Sergio','m'],['Tomás','m'],['Víctor','m'],['Ana','f'],['Alba','f'],['Beatriz','f'],['Blanca','f'],['Carmen','f'],['Clara','f'],['Cristina','f'],['Diana','f'],['Elena','f'],['Eva','f'],['Gala','f'],['Gloria','f'],['Inés','f'],['Irene','f'],['Isabel','f'],['Julia','f'],['Laura','f'],['Lola','f'],['Lucía','f'],['Marta','f'],['María','f'],['Nerea','f'],['Noelia','f'],['Olga','f'],['Paula','f'],['Pilar','f'],['Raquel','f'],['Rocío','f'],['Rosa','f'],['Sara','f'],['Silvia','f'],['Sofía','f'],['Teresa','f'],['Valeria','f'],['Vera','f']];
+const NAME_POOL=k=>{const sh=shuffle(NAMES.slice()),used=new Set(),o=[];const ini=n=>n.normalize('NFD')[0].toUpperCase();for(const x of sh){if(o.length>=k)break;if(used.has(ini(x[0])))continue;used.add(ini(x[0]));o.push(x)}return o};
 const AC_NAMES=[['Lady Ashford','Ashford','f'],['Mr. Blake','Blake','m'],['El coronel Crane','Crane','m'],['Madame Delacroix','Delacroix','f'],['Miss Everett','Everett','f'],['El doctor Fairfax','Fairfax','m'],['Mrs. Greaves','Greaves','f'],['Mr. Hollis','Hollis','m'],['Fräulein Ingram','Ingram','f'],['El conde Jansky','Jansky','m'],['Herr Kessler','Kessler','m'],['Mrs. Lambert','Lambert','f'],['Signor Moretti','Moretti','m'],['Miss Novak','Novak','f'],['El mayor Osborne','Osborne','m'],['Lady Pemberton','Pemberton','f'],['Don Quiroga','Quiroga','m'],['Mrs. Rourke','Rourke','f'],['Mr. Sinclair','Sinclair','m'],['Miss Thorne','Thorne','f'],['Mr. Vance','Vance','m'],['Mrs. Whitmore','Whitmore','f']];
 const VICTIMS=[['el señor Ortega','Ortega','m'],['la condesa Valdés','Valdés','f'],['el doctor Ibarra','Ibarra','m'],['la señora Montero','Montero','f'],['el notario Saldaña','Saldaña','m'],['la coronela Urquijo','Urquijo','f']];
 const COLORS=['#e8813a','#5b8fd6','#9a4fb0','#3f9a5c','#c9475c','#d9b43a','#3fb3ad','#8a5a3c','#e57ab8','#6c7a89','#2f4f9f','#a3c94a'];
@@ -674,10 +678,10 @@ function growRooms(N,mask,K,minS,maxS){
     while(left){const fr=cells.filter(i=>room[i]<0&&nbs(N,i).some(j=>room[j]>=0));const i=pick(fr);room[i]=room[pick(nbs(N,i).filter(j=>room[j]>=0))];left--}
     const sz=range(K).map(k=>room.filter(x=>x===k).length);if(Math.min(...sz)>=minS&&Math.max(...sz)<=maxS)return room}
   return null}
-function bspRooms(N,K,mask){
+function bspRooms(N,K,mask){const b0=x=>x.h*x.w;
   const rects=[{r:0,c:0,h:N,w:N}];
   while(rects.length<K){
-    rects.sort((a,b)=>b.h*b.w-a.h*a.w+(rnd()-.5)*4);let ok=false;
+    rects.forEach(x=>x.j=b0(x)+(rnd()-.5)*4);rects.sort((a,b)=>b.j-a.j);let ok=false;
     for(let k=0;k<rects.length&&!ok;k++){const R=rects[k];let vert=R.w>R.h?true:R.h>R.w?false:rnd()<.5;
       if((vert?R.w:R.h)<4)vert=!vert;const L=vert?R.w:R.h;if(L<3||(L===3&&(vert?R.h:R.w)<3))continue;const cut=L>=4?2+ri(L-3):1+ri(2);
       const a=vert?{r:R.r,c:R.c,h:R.h,w:cut}:{r:R.r,c:R.c,h:cut,w:R.w},b=vert?{r:R.r,c:R.c+cut,h:R.h,w:R.w-cut}:{r:R.r+cut,c:R.c,h:R.h-cut,w:R.w};
@@ -845,7 +849,41 @@ const TRAITS=[['pipe','ceniza de pipa','f',a=>a.o&&a.o.acc.includes('pipe')],['m
   ['beard','pelos de barba','mp',a=>a.st==='beard'],['curly','un cabello rizado','m',a=>a.st==='curly'&&!(a.o&&a.o.hat)],['long','un cabello largo','m',a=>a.st==='long'&&!(a.o&&a.o.hat&&a.o.hat!=='feather'&&a.o.hat!=='tiara')],['bun','una horquilla del pelo','f',a=>a.st==='bun'&&!(a.o&&a.o.hat)]];
 const WIT_NAMES={tren:[['el revisor','m'],['la camarera del coche cama','f']],barco:[['el camarero de cubierta','m'],['la doncella de a bordo','f']],avion:[['la azafata','f'],['el auxiliar de vuelo','m']],
   rosa:[['el novicio Adso','m']],abadia:[['el novicio Adso','m']],monk:[['el novicio Adso','m']],opera:[['la acomodadora','f'],['el tramoyista','m']],def:[['la doncella','f'],['el mayordomo','m'],['la cocinera','f'],['el jardinero','m'],['el chófer','m']]};
+// simulación de deducción "humana": devuelve [ronda en que se sabe quién es el asesino, rondas en que se fija cada sospechoso]
+function deduce(G,clues){
+  const N=G.N,R=G.room,free=G.cells.filter(i=>canStand(G.obj[i])),cl=clues.filter(c=>!c.lie&&!isCount(c)&&c.p<N&&(c.q==null||c.q<N));
+  const dom=range(N).map(p=>free.filter(i=>cl.every(c=>isBin(c)||c.p!==p||unary(G,c,i))));
+  const bins=cl.filter(isBin),fixedAt=Array(N).fill(Infinity),m=G.murderer;let known=Infinity;
+  const rowOf=i=>(i/N)|0;
+  const rules=[
+    set=>{for(let p=0;p<N;p++)if(dom[p].length===1){const i=dom[p][0];for(let q=0;q<N;q++)if(q!==p)set(q,dom[q].filter(j=>j!==i&&rowOf(j)!==rowOf(i)&&j%N!==i%N))}},
+    set=>{for(let k=0;k<N;k++){const pr=range(N).filter(p=>dom[p].some(i=>rowOf(i)===k)),pc=range(N).filter(p=>dom[p].some(i=>i%N===k));
+      if(pr.length===1)set(pr[0],dom[pr[0]].filter(i=>rowOf(i)===k));if(pc.length===1)set(pc[0],dom[pc[0]].filter(i=>i%N===k))}},
+    set=>{if(dom[0].length!==1)return;const vr=R[dom[0][0]],inV=range(N).slice(1).filter(p=>dom[p].some(i=>R[i]===vr));
+      if(inV.length===1)set(inV[0],dom[inV[0]].filter(i=>R[i]===vr));
+      const fx=inV.filter(p=>dom[p].every(i=>R[i]===vr));if(fx.length)for(const p of range(N).slice(1))if(!fx.includes(p))set(p,dom[p].filter(i=>R[i]!==vr))},
+    set=>{for(const b of bins){set(b.p,dom[b.p].filter(i=>dom[b.q].some(j=>j!==i&&binary(G,b,i,j))));set(b.q,dom[b.q].filter(j=>dom[b.p].some(i=>i!==j&&binary(G,b,i,j))))}},
+    set=>{const fixedG=range(N).filter(p=>dom[p].length===1).map(p=>({t:'given',p,cell:dom[p][0]}));
+      const cand=range(N).filter(p=>dom[p].length>1).sort((a,b)=>dom[a].length-dom[b].length);
+      for(const p of cand.slice(0,3)){if(dom[p].length>12)break;const keep=dom[p].filter(i=>{const r=solve(G,cl.concat(fixedG,[{t:'given',p,cell:i}]),1,4000);return r.count>0||!r.complete});
+        if(keep.length<dom[p].length){set(p,keep);return}}}];
+  const mark=rd=>{for(let p=0;p<N;p++)if(dom[p].length===1&&fixedAt[p]===Infinity)fixedAt[p]=rd;
+    if(known===Infinity&&dom[0].length===1&&dom[m].every(i=>R[i]===R[dom[0][0]]))known=rd};
+  mark(0);
+  for(let rd=1;rd<80;rd++){let ch=false;const set=(p,d)=>{if(d.length&&d.length<dom[p].length){dom[p]=d;ch=true}};
+    for(const r of rules){r(set);if(ch)break}
+    if(!ch)break;mark(rd)}
+  return[known,fixedAt]}
+function murderScore(G){if(G.opts&&(G.opts.layout||G.opts.liar))return 99;const[known,fx]=deduce(G,G.clues),m=G.murderer;
+  const self=G.cells.filter(i=>canStand(G.obj[i])&&G.clues.every(c=>isBin(c)||isCount(c)||c.lie||c.p!==m||c.t==='given'||unary(G,c,i)));
+  if(G.pos&&self.length&&self.every(i=>G.room[i]===G.room[G.pos[0]]))return -1;
+  return range(G.N).slice(1).filter(p=>p!==m&&fx[p]<known).length}
 function generate(diff,seed,scen,opts={}){
+  let best=null,bs=-9;
+  for(let k=0;k<12;k++){const G=generate0(diff,seed+k*7919,scen,opts);G.seed=seed;const sc=murderScore(G);
+    if(sc>bs){best=G;bs=sc}if(sc>=Math.ceil((G.N-2)*.6))break}
+  return best}
+function generate0(diff,seed,scen,opts={}){
   rnd=mulberry(seed);const cfg=CFG[diff],N=cfg.N,SC=scen?SCEN[scen]:null;let L;
   const mk=()=>SC&&SC.chap?layoutTpl(scen):diff!=='agatha'?layoutHouse(N,cfg.K):scen==='tren'?layoutTrain(N):scen==='barco'?layoutShip(N):scen==='mansion'?layoutMansion(N):scen==='avion'?layoutPlane(N):layoutTpl(scen);
   for(let t=0;;t++){
@@ -861,7 +899,7 @@ function generate(diff,seed,scen,opts={}){
   const avatar=(g,name)=>{const a={st:g==='f'?pick(['long','bun','bob']):pick(['short','beard','curly']),skin:pick(SKIN),hair:pick(HAIR),shirt:pick(SHIRT)};if(scen){a.o=dressFor(scen,name,g);if(dk==='monk')a.st='tonsure'}return a};
   const vic=SC?SC.victim:pick(VICTIMS);
   const lowN=n=>n.replace(/^(El|La|Fray) /,m=>m.toLowerCase());
-  const castAll=(SC?shuffle(CASTS[SC.cast].slice()).map(([n,s,g])=>({name:n,low:lowN(n),tag:s,g})):shuffle(NAMES.slice()).map(([n,g])=>({name:n,low:n,tag:n,g}))),cast=castAll.slice(0,N-1);
+  const castAll=(SC?shuffle(CASTS[SC.cast].slice()).map(([n,s,g])=>({name:n,low:lowN(n),tag:s,g})):NAME_POOL(N-1).map(([n,g])=>({name:n,low:n,tag:n,g}))),cast=castAll.slice(0,N-1);
   G.people=[{name:'La víctima',low:'la víctima',tag:vic[1],g:vic[2],color:'#ece6df',bg:'#bdb4ae',av:avatar(vic[2],vic[0])}].concat(cast.map((x,k)=>({...x,ini:x.tag[0],color:COLORS[k],bg:COLORS[k],av:avatar(x.g,x.name)})));
   G.victim=vic[0];G.vg=vic[2];G.doors=scen?[]:range(3).map(()=>[ri(4),ri(N)]);
   if(opts.extras)G.extras=castAll.slice(N-1,N-1+opts.extras).map(x=>({...x,ini:x.tag[0],av:avatar(x.g,x.name)}));
@@ -884,7 +922,7 @@ function generate(diff,seed,scen,opts={}){
       usedP.add(p);G.evidence.push({cell:pick(cs),trait:t[0],label:t[1],gen:t[2],kind,p,n:G.evidence.length+1})}
     if(!G.evidence.length)delete G.evidence}
   delete G.free;
-  const W=cfg.W,pool=[],add=(c,w)=>{if(w>0)pool.push({c,k:-Math.log(rnd())/w})},present=[...new Set(G.obj.filter(o=>o&&o!=='testigo'&&o!=='sangre'))];
+  const W=cfg.W,pool=[],add=(c,w)=>{if(w>0)pool.push({c,w})},present=[...new Set(G.obj.filter(o=>o&&o!=='testigo'&&o!=='sangre'))];
   for(let p=0;p<N;p++){if(cfg.given&&p===0)continue;const i=pos[p],r=Math.floor(i/N),k=i%N;
     for(let R=0;R<K;R++){const inR=room[i]===R;
       if(cfg.given&&p===G.murderer&&inR)continue; // el asesino nunca dice que estaba en la sala del cadáver
@@ -919,18 +957,23 @@ function generate(diff,seed,scen,opts={}){
       if(r!==wr)add({t:'wit',p,k:r<wr?'n':'s',neg:false,keep:1},1.6);if(k!==wc)add({t:'wit',p,k:k<wc?'w':'e',neg:false,keep:1},1.6)}}
   if(opts.hora)for(let p=1;p<N;p++){const Rf=room[pos[p]],nb=G.radj[Rf];const R0=nb.length&&rnd()>.35?pick(nb):Rf;add({t:'was',p,R:R0,keep:1},3.5)}
   if(opts.alibi)for(let p=1;p<N;p++)for(let q=p+1;q<N;q++)if(room[pos[p]]===room[pos[q]])add({t:'same',p,q,neg:false,alibi:1,keep:1},6);
-  pool.sort((x,y)=>x.k-y.k);
+  // orden aleatorio ponderado solo con sumas y productos (Math.log da resultados distintos según el motor y el JIT)
+  {const it=pool.splice(0);while(it.length){let tot=0;for(const x of it)tot+=x.w;let t=rnd()*tot,j=0;for(;j<it.length-1;j++){t-=it[j].w;if(t<0)break}pool.push(it[j]);it.splice(j,1)}}
   {let ex=0;for(let j=0;j<pool.length;j++)if(pool[j].c.t==='rhas'&&pool[j].c.k!=null&&++ex>4){pool.splice(j,1);j--}}
   let clues=cfg.given?[{t:'given',p:0,cell:pos[0]}]:[];
   if(G.evidence)G.evidence.forEach(x=>clues.push({t:'ev',p:x.p,e:x.cell,k:x.kind,n:x.n,keep:2}));
   if(opts.alibi){const aw=shuffle(pool.filter(x=>x.c.alibi)).slice(0,2);aw.forEach(x=>{clues.push(x.c);pool.splice(pool.indexOf(x),1)})}
   if(opts.hora){const hw=shuffle(pool.filter(x=>x.c.t==='was')).slice(0,3);hw.forEach(x=>{clues.push(x.c);pool.splice(pool.indexOf(x),1)})}
-  let since=0;for(const {c} of pool){clues.push(c);if(clues.length>=N&&++since>=2){since=0;if(unique(G,clues,60000))break}}
+  const obv=(a,b)=>{if(a.p!==b.p||a.neg||b.neg||isBin(a)||isBin(b))return false;const T=a.t+'|'+b.t;
+    if((T==='on|rhas'||T==='rhas|on')&&a.o===b.o)return true;if(T==='rhas|rhas'&&a.o===b.o)return true;
+    if(T==='room|rhas'||T==='rhas|room')return true;return false};
+  const clash=(c,set)=>set.some(x=>obv(c,x));
+  let since=0;for(const {c} of pool){if(clash(c,clues))continue;clues.push(c);if(clues.length>=N&&++since>=2){since=0;if(unique(G,clues,60000))break}}
   {let nw=0,na=0,nh=0;for(const c of clues){if(c.keep===1){if(c.t==='wit'&&++nw>3)c.keep=0;if(c.alibi&&++na>2)c.keep=0;if(c.t==='was'&&++nh>4)c.keep=0}}}
   const removed=[];
   // al quitar pistas sobrantes se prueban primero las de norte/oeste, para que queden menos
   for(const c of shuffle(clues.filter(c=>c.t!=='given'&&!c.keep)).sort((x,y)=>(/north|west/.test(y.t)?1:0)-(/north|west/.test(x.t)?1:0))){const t=clues.filter(x=>x!==c);if(unique(G,t)){clues=t;removed.push(c)}}
-  removed.filter(c=>!c.neg).slice(0,cfg.extras).forEach(c=>clues.push(c));
+  removed.filter(c=>!c.neg).filter(c=>!clash(c,clues)).slice(0,cfg.extras).forEach(c=>{if(!clash(c,clues))clues.push(c)});
   // reserva de declaraciones verdaderas para las pistas
   const inUse=new Set(clues);let reserve=removed.filter(c=>!inUse.has(c)).concat(pool.map(x=>x.c).filter(c=>!inUse.has(c)&&!removed.includes(c)));
   reserve=reserve.filter((c,k,a)=>a.indexOf(c)===k);
@@ -1486,12 +1529,12 @@ function streaks(daily){const days=Object.keys(daily).sort();let best=0,run=0,pr
 /* ---------- caso del día ---------- */
 const DOW=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 function dailyInfo(){
-  const d=new Date(),y=d.getFullYear(),m=d.getMonth()+1,day=d.getDate(),seed=y*10000+m*100+day,dow=d.getDay();
+  const d=new Date(),y=d.getFullYear(),m=d.getMonth()+1,day=d.getDate(),seed=y*10000+m*100+day,dow=d.getDay(),dseed=1+(Math.imul(seed,2246822519)>>>0)%99999;
   const keys=Object.keys(SCEN),sc=keys[(Math.imul(seed,2654435761)>>>0)%keys.length];
   const plan={1:['facil'],2:['medio'],3:['dificil'],4:['agatha',{}],5:['agatha',{weapon:1}],6:['agatha',{liar:1}],0:['agatha',{weapon:1,liar:1}]}[dow];
   const diff=plan[0],opts=plan[1]||{},scen=diff==='agatha'?sc:null;
   const what=scen?`${SCEN[scen].title}${opts.weapon&&opts.liar?' · arma y mentiroso':opts.weapon?' · arma del crimen':opts.liar?' · un mentiroso':''}`:`Casa ${CFG[diff].N}×${CFG[diff].N} · ${CFG[diff].label.toLowerCase()}`;
-  return{seed,key:dkey(d),diff,scen,opts,what,label:`${cap(DOW[dow])} ${day} de ${d.toLocaleDateString('es-ES',{month:'long'})}`}}
+  return{seed:dseed,key:dkey(d),diff,scen,opts,what,label:`${cap(DOW[dow])} ${day} de ${d.toLocaleDateString('es-ES',{month:'long'})}`}}
 
 /* ---------- mecánicas elegibles para los especiales ---------- */
 const MODS_K='murdoku-mods';
@@ -1507,10 +1550,10 @@ function saveGame(){if(!G||!S||S.done)return;const g={...G,clues:G.clues.map(str
   store.set(SAVE_K,{v:1,G:g,at:Date.now(),S:{place:S.place,marks:[...S.marks],notes:[...S.notes],struck:G.clues.map((c,i)=>S.struck.has(c)?i:-1).filter(i=>i>=0),hints:S.hints,dd:S.dd,wrong:S.wrong,el:S.paused?0:Math.floor((Date.now()-S.t0)/1000),flag:S.flag,dead:S.dead||[]}})}
 function clearSave(){try{localStorage.removeItem(SAVE_K)}catch(e){}}
 const getSave=()=>{const s=store.get(SAVE_K,null);return s&&s.G&&s.S?s:null};
-function resume(){const sv=getSave();if(!sv){start();return}G=sv.G;const s=sv.S;if(G.chapter&&!G.chapter.nights)delete G.chapter;
+function resume(){const sv=getSave();if(!sv){start();return}G=sv.G;if(G.forceTheme&&window.MTHEME!==G.forceTheme)applyTheme(G.forceTheme,false);const s=sv.S;if(G.chapter&&!G.chapter.nights)delete G.chapter;
   S={place:s.place,marks:new Set(s.marks),notes:new Map(s.notes),struck:new Set(s.struck.map(i=>G.clues[i])),hist:[],cell:-1,hints:s.hints,dd:s.dd,wrong:s.wrong,t0:Date.now()-s.el*1000,done:false,flag:s.flag??-1,dead:s.dead||[]};
   layout();tick();clearInterval(window.__mt);window.__mt=setInterval(tick,1000)}
-const saveTitle=g=>g.chapter?`Caso por capítulos · noche ${g.chapter.k} de ${g.chapter.n}`:g.scen?SCEN[g.scen].title:g.daily?'Caso del día · '+g.daily.label:'Caso nº '+String(g.seed%100000).padStart(5,'0')+' · '+CFG[g.diff].label;
+const saveTitle=g=>g.chapter?`Caso por capítulos · noche ${g.chapter.k} de ${g.chapter.n}`:g.scen?SCEN[g.scen].title:g.daily?'Caso del día · '+g.daily.label:'Caso '+CFG[g.diff].label.toLowerCase()+(g.code?' · '+g.code:'');
 addEventListener('pagehide',saveGame);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveGame()});
 function confirmBox(title,text,yes,no,onYes){
   $('#mbox').innerHTML=`<h2>${title}</h2><p>${text}</p><div class="tools"><button class="btn pri" id="cYes">${yes}</button><button class="btn" id="cNo">${no}</button></div>`;
@@ -1785,7 +1828,7 @@ function statsScreen(){
 }
 
 /* ---------- inicio ---------- */
-function start(){
+function start(){{const own=store.get(THEME_K,'clasico');if(window.MTHEME&&window.MTHEME!==own)applyTheme(own)}
   S=null;G=null;clearInterval(window.__mt);closeSheet();
   const demo=generate('facil',20261129),st=loadStats(),di=dailyInfo(),done=st.daily[di.key],n=st.solved.length,sv=getSave(),nb=store.get(BOOK_K,[]).length;
   const contHTML=(()=>{if(!sv)return'';const tot=sv.S.place.length,put=sv.S.place.filter(i=>i>=0).length;
@@ -1815,6 +1858,7 @@ function go(view,arg,push=true){if(push)sheetStack.push([view,arg]);const back=s
   if(view==='new')sheet('Nuevo caso',`<h3 class="sec">Normal</h3><div class="menu">${['facil','medio','dificil'].map(k=>{const c=CFG[k];return`<button class="hm" data-go="lv" data-arg="${k}"><b>${c.label} ›</b><span>${c.N}×${c.N} · ${c.N-1} sospechosos · ${c.K} habitaciones${c.given?' · cadáver a la vista':' · hay que localizar el cadáver'}</span></button>`}).join('')}
     ${tgH('relax','Modo relajado','Sin cronómetro ni prisas (no se aplica al caso del día ni a la contrarreloj)')}</div>
     <h3 class="sec">Historias</h3><div class="menu"><button class="hm" data-chap><b>Caso por capítulos</b><span>Tres noches en Blackwood Hall: el culpable de cada noche aparece muerto a la mañana siguiente.</span></button>
+    <button class="hm" data-go="code"><b>Introducir código ›</b><span>Abre un expediente concreto, como HOM-ME-1947-00014, con su estilo.</span></button>
     <button class="hm" data-go="special"><b>Especial ›</b><span>Escenarios de grandes novelas de misterio, 11×11, con mecánicas a elegir.</span></button></div>`,back);
   else if(view==='special')sheet('Especial',`<p>Elige un autor o deja que el azar decida el escenario.</p><div class="menu">${AUTHORS.map(([a,ks])=>`<button class="hm" data-go="author" data-arg="${esc(a)}"><b>${esc(a)} ›</b><span>${ks.map(k=>esc(SCEN[k].title)).join(' · ')}</span></button>`).join('')}
     <button class="hm az" data-go="scen" data-arg="azar"><b>Escenario al azar ›</b><span>Cualquiera de los ${AUTHORS.reduce((a,x)=>a+x[1].length,0)} escenarios</span></button></div>`,back);
@@ -1822,6 +1866,9 @@ function go(view,arg,push=true){if(push)sheetStack.push([view,arg]);const back=s
   else if(view==='scen'){const sc=arg==='azar'?null:SCEN[arg];
     sheet(sc?esc(sc.title):'Escenario al azar',`${sc?`<p class="note">${esc(sc.author||'')}</p>`:'<p class="note">El escenario se sortea al empezar.</p>'}<h3 class="sec">Mecánicas</h3><div class="menu">${MECHS.map(([k,l,d])=>tgH(k,l,d,k==='reloj'&&sc&&sc.reloj)).join('')}${tgH('relax','Modo relajado','Sin cronómetro (no se aplica a la contrarreloj)')}</div>
     <div class="tools"><button class="btn pri big" data-start="${arg}">Comenzar ▶</button></div>`,back)}
+  else if(view==='code')sheet('Expediente',`<p>Cada caso tiene un código de expediente: <b>mecánicas</b> (HOM si no hay ninguna) · <b>nivel</b> · <b>año</b>, que marca el estilo · <b>semilla</b>.</p>
+    <input id="codeIn" class="codein" placeholder="HOM-ME-1947-00014" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="24"><p class="cerr" id="codeErr" role="alert"></p>
+    <div class="tools"><button class="btn pri big" data-code>Abrir expediente ▶</button></div>`,back);
   else if(view==='lv'){const c=CFG[arg],M=modsN();
     sheet(c.label,`<p class="note">${c.N}×${c.N} · ${c.N-1} sospechosos · ${c.K} habitaciones${c.given?' · cadáver a la vista':' · hay que localizar el cadáver'}</p><h3 class="sec">Mecánicas <small>(opcionales)</small></h3><div class="menu">${MECHS.filter(([k])=>LV_MECH[arg].includes(k)).map(([k,l,d])=>tgH(k,l,d,false,'n')).join('')}${tgH('relax','Modo relajado','Sin cronómetro ni prisas (no se aplica a la contrarreloj)')}</div>
     <div class="tools"><button class="btn pri big" data-lv="${arg}">Comenzar ▶</button></div>`,back)}
@@ -1840,10 +1887,13 @@ $('#mbox').addEventListener('click',e=>{
   const t=e.target.closest('[data-mod]');if(t&&!t.disabled){const ns=t.dataset.set==='n',M=ns?modsN():mods();M[t.dataset.mod]=!M[t.dataset.mod];store.set(ns?MODS_N:MODS_K,M);t.classList.toggle('on',M[t.dataset.mod]);t.setAttribute('aria-pressed',M[t.dataset.mod]);return}
   const th=e.target.closest('[data-theme]');if(th){applyTheme(th.dataset.theme);start();sheetStack=[];go('style');return}
   const M=mods(),lv=e.target.closest('[data-lv]');if(lv){const k=lv.dataset.lv,MN=modsN(),o={relax:M.relax};LV_MECH[k].forEach(m=>{if(MN[m])o[m]=true});closeSheet();guardNew(()=>newGame(k,undefined,o));return}
+  if(e.target.closest('[data-code]')){const r=parseCode($('#codeIn').value);if(r.err){$('#codeErr').textContent=r.err;return}
+    closeSheet();guardNew(()=>{applyTheme(r.theme,false);newGame(r.diff,r.sc,{...r.opts,seed:r.seed,code:r.code,relax:M.relax})});return}
   if(e.target.closest('[data-chap]')){closeSheet();guardNew(()=>newGame('medio','blackwood',{chap:true,relax:M.relax}));return}
   const s=e.target.closest('[data-start]');if(s){closeSheet();guardNew(()=>newGame('agatha',s.dataset.start,{weapon:M.weapon,liar:M.liar,reloj:M.reloj,relax:M.relax,wit:M.wit,ev:M.ev,alibi:M.alibi,hora:M.hora}));return}
   if(e.target.closest('[data-daily]')){const di=dailyInfo();closeSheet();guardNew(()=>newGame(di.diff,di.scen,di.opts,di));return}
   if(e.target.closest('[data-rank]')){closeSheet();rankingScreen('day');return}});
+$('#mbox').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='codeIn'){e.preventDefault();const b=$('#mbox [data-code]');if(b)b.click()}});
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal'&&$('#modal').classList.contains('sheet'))closeSheet()});
 
 /* ---------- generación en segundo plano ---------- */
@@ -1861,15 +1911,32 @@ async function genAsync(args){
   if(!w)return new Promise(res=>setTimeout(()=>res(generate(...args)),40));
   return new Promise(res=>{w.onmessage=e=>res(e.data);w.onerror=()=>{wState=-1;res(generate(...args))};w.postMessage(args)});
 }
+/* ---------- código de expediente: MECÁNICAS-NIVEL-AÑO-SEMILLA ---------- */
+const MECH_CODE=[['weapon','A'],['liar','M'],['reloj','R'],['wit','T'],['ev','P'],['alibi','C'],['hora','H']];
+const LV_CODE={facil:'FA',medio:'ME',dificil:'DI',tren:'OE',barco:'NI',mansion:'RA',avion:'NU',isla:'MS',vicaria:'VI',bridge:'CM',ninguno:'NQ',baskerville:'SB',pelirrojos:'LP',cuarto:'CA',morgue:'RM',opera:'FO',rosa:'NR',abadia:'AC'};
+const CODE_YEARS={clasico:[1887,1939],noir:[1940,1959],cozy:[1960,1979],retro:[1980,1989],cyber:[2077,2099]};
+function caseCode(g,th){if(!g||g.chapter)return'';const lv=g.scen?LV_CODE[g.scen]:LV_CODE[g.diff];if(!lv)return'';
+  const m=MECH_CODE.filter(([k])=>g.opts&&g.opts[k]).map(x=>x[1]).join('')||'HOM',[a,b]=CODE_YEARS[th]||CODE_YEARS.clasico;
+  return`${m}-${lv}-${a+(g.seed*7)%(b-a+1)}-${String(g.seed).padStart(5,'0')}`}
+function parseCode(str){const p=String(str||'').toUpperCase().replace(/\s+/g,'').replace(/[–—_.\/]/g,'-').split('-').filter(Boolean);
+  if(p.length!==4)return{err:'El código tiene cuatro partes separadas por guiones, como HOM-ME-1947-00014.'};
+  const[m,lv,ys,ss]=p,key=Object.keys(LV_CODE).find(k=>LV_CODE[k]===lv);if(!key)return{err:`No conozco el nivel «${lv}».`};
+  const opts={};if(m!=='HOM'){for(const ch of m){const x=MECH_CODE.find(y=>y[1]===ch);if(!x||opts[x[0]])return{err:`Las mecánicas «${m}» no son válidas.`};opts[x[0]]=true}}
+  const normal=!!CFG[key];if(normal){const bad=Object.keys(opts).find(k=>!LV_MECH[key].includes(k));if(bad)return{err:`Ese nivel no admite la mecánica «${MECH_CODE.find(y=>y[0]===bad)[1]}».`}}
+  else if(SCEN[key].reloj)opts.reloj=true;
+  const y=+ys,th=Object.keys(CODE_YEARS).find(t=>y>=CODE_YEARS[t][0]&&y<=CODE_YEARS[t][1]);if(!/^\d{4}$/.test(ys)||!th)return{err:`El año ${ys} no corresponde a ningún estilo.`};
+  const seed=+ss;if(!/^\d{1,5}$/.test(ss)||seed<1)return{err:'La semilla son cinco cifras, de 00001 a 99999.'};
+  return{diff:normal?key:'agatha',sc:normal?undefined:key,opts,seed,theme:th,code:`${m}-${lv}-${ys}-${String(seed).padStart(5,'0')}`}}
 async function newGame(diff,sc,opts={},daily=null){
   if(sc==='azar'){const ks=Object.keys(SCEN);sc=ks[Math.floor(Math.random()*ks.length)]}
   
   $('#app').innerHTML=`<p class="loading">Abriendo el expediente${sc?' de «'+SCEN[sc].title+'»':''}…</p>`;
-  const seed=daily?daily.seed:(Math.random()*1e9)|0;
+  const seed=daily?daily.seed:opts.seed||1+Math.floor(Math.random()*99999);
   G=await genAsync([diff,seed,sc||undefined,{weapon:!!opts.weapon,liar:!!opts.liar,wit:!!opts.wit,ev:!!opts.ev,alibi:!!opts.alibi,hora:!!opts.hora,...(opts.layout?{layout:opts.layout,people:opts.people,victim:opts.victim,doors:opts.doors,obj:opts.obj}:{}),...(opts.chap?{extras:4}:{})}]);G.daily=daily;
   {const rel=!!(opts.reloj||(sc&&SCEN[sc]&&SCEN[sc].reloj));G.opts={...G.opts,reloj:rel,relax:!rel&&!daily&&!!opts.relax};delete G.opts.layout;delete G.opts.people;if(rel)setupReloj()}
   if(opts.chap||opts.chapter){G.chapter={...(opts.chapter||{k:1,n:3,ts:[],hs:[],nights:[],culprits:[],reserve:G.extras||[],newcomers:[]}),layout:{mask:G.mask,room:G.room,rooms:G.rooms,ov:G.ov},doors:G.doors};
     delete G.opts.obj;delete G.opts.extras;delete G.extras;const ex=[2,1,0][G.chapter.k-1]||0;if(ex&&G.reserve)G.clues.push(...G.reserve.splice(0,ex))}
+  {const own=store.get(THEME_K,'clasico');G.theme=window.MTHEME;G.forceTheme=window.MTHEME!==own?window.MTHEME:null;G.code=opts.code||caseCode(G,G.theme)}
   const n=G.N+(G.weapon?1:0);
   S={place:Array(n).fill(-1),marks:new Set(),notes:new Map(),struck:new Set(),hist:[],cell:-1,hints:0,dd:0,wrong:0,t0:Date.now(),done:false,flag:-1,dead:[],paused:true};
   if(CFG[diff].given)S.place[0]=G.pos[0];
@@ -1912,7 +1979,7 @@ function relojTick(s){if(!G.opts.reloj||S.done)return;
 function lostReloj(){
   S.done=true;clearSave();clearInterval(window.__mt);
   const st=loadStats(),k=lvKey(G);st.lost=st.lost||{};st.lost[k]=(st.lost[k]||0)+1;saveStats(st);
-  try{onSolved({nivel:k,dificultad:G.diff,escenario:G.scen||'',semilla:G.seed,t:Math.floor((Date.now()-S.t0)/1000),resultado:'perdido',muertes:S.dead.length,mecanicas:Object.keys(G.opts||{}).filter(x=>G.opts[x]).join(',')})}catch(e){}
+  try{onSolved({nivel:k,codigo:G.code||'',dificultad:G.diff,escenario:G.scen||'',semilla:G.seed,t:Math.floor((Date.now()-S.t0)/1000),resultado:'perdido',muertes:S.dead.length,mecanicas:Object.keys(G.opts||{}).filter(x=>G.opts[x]).join(',')})}catch(e){}
   const m=G.murderer;
   $('#mbox').innerHTML=`<h2>El asesino ha escapado</h2><div style="width:130px;margin:12px auto">${polaroid(G.people[m],1)}</div><p>No quedó nadie más a quien interrogar. Al amanecer, cuando por fin llegó ayuda, <b>${esc(G.people[m].name)}</b> ya había desaparecido. Era quien estaba a solas con ${esc(G.victim)} en ${esc(roomTxt(G.room[G.pos[0]]))}.</p>
   <div class="tools"><button class="btn pri" id="mAgain">Intentarlo con otro caso</button><button class="btn" id="mMenu">Volver al inicio</button></div>`;
@@ -1933,8 +2000,8 @@ function layout(){
     :CH?`Una tormenta ha cortado el único puente de Blackwood Hall y nadie podrá entrar ni salir en tres días. Esta noche, en plena cena, han encontrado ${dead}. En la casa estaban ${listNames()}. Algo te dice que no será el último crimen.`
     :sc?sc.story(dead,listNames()):`Han encontrado ${dead}. En la casa estaban ${listNames()}. Sitúa a cada uno en el plano a partir de las declaraciones y descubre quién ${G.vg==='f'?'la':'lo'} mató.`;
   const badges=[G.daily?'Caso del día':'',G.weapon?`Arma: ${G.weapon.name}`:'',G.opts.liar?'Hay una declaración falsa':'',G.opts.reloj?'Contrarreloj':'',G.witness?'Testigo ocular':'',G.evidence?'Pistas físicas':'',G.opts.alibi?'Coartadas':'',G.opts.hora?'Una hora antes':'',G.chapter?`Capítulo ${G.chapter.k} de ${G.chapter.n}`:'',G.opts.relax?'Modo relajado':''].filter(Boolean);
-  const num='caso nº '+String(G.seed%100000).padStart(5,'0');
-  $('#app').innerHTML=`<div class="top"><div><h1>${G.chapter?`Noche ${G.chapter.k} de ${G.chapter.n}`:sc?sc.title:G.daily?'Caso del día':'Caso nº '+String(G.seed%100000).padStart(5,'0')}</h1><div class="case">${G.chapter?sc.title:sc?sc.author+' · ':cfg.label+' · '}${G.chapter?'':G.daily?G.daily.label:num}${G.opts.relax?' · sin cronómetro':' · <span id="time">0:00</span>'}</div></div><button class="btn" id="bNew">Salir</button></div>
+  const num=G.code?`<button class="ccode" id="bCode" title="Copiar el código">Exp. ${G.code}</button>`:'';
+  $('#app').innerHTML=`<div class="top"><div><h1>${G.chapter?`Noche ${G.chapter.k} de ${G.chapter.n}`:sc?sc.title:G.daily?'Caso del día':'Caso '+cfg.label.toLowerCase()}</h1><div class="case">${G.chapter?sc.title:sc?sc.author+' · ':''}${G.chapter?'':G.daily?G.daily.label+' · '+num:num}${G.opts.relax?' · sin cronómetro':' · <span id="time">0:00</span>'}</div></div><button class="btn" id="bNew">Salir</button></div>
   <div class="story">${CH&&CH.k>1?recapHTML():''}<p>${esc(story)}</p>${CH&&CH.k>1?'<p><b>Manchas de sangre:</b> marcan dónde cayeron las víctimas de las noches anteriores. Se pueden pisar.</p>':''}${G.weapon?`<p>Falta el arma: <b>${esc(G.weapon.name)}</b>. Estaba en la sala del crimen, junto al asesino.</p>`:''}${G.opts.liar?'<p><b>Atención:</b> una de las declaraciones es falsa.</p>':''}${G.witness?`<p><b>Testigo:</b> ${esc(cap(G.witness.name))} estaba en ${cellTxt(G.witness.cell)} (la figura con el ojo). No cuenta como persona: no ocupa fila ni columna, pero nadie más pudo estar en su casilla.</p>`:''}${G.opts.hora?'<p><b>Una hora antes:</b> el crimen fue a las 23:00. Sabes dónde estaban algunos a las 22:00; en esa hora cada uno pudo quedarse en su habitación o pasar a una contigua (que comparta pared con ella).</p>':''}${G.evidence?'<p><b>Pistas físicas:</b> los indicios numerados del plano pertenecen cada uno a un único sospechoso. Descubre a quién por su retrato.</p>':''}${G.opts.reloj&&G.night?`<p><b>Día y noche:</b> en la abadía los días pasan, y cada amanecer trae un nuevo cadáver, y quien muere se lleva sus declaraciones. Cada muerte resta puntos; si mueren todos los inocentes, el asesino escapa.</p>`:''}${G.opts.reloj&&!G.night?`<p><b>Contrarreloj:</b> cada ${fmt(G.kiv)} el asesino vuelve a matar. Su cadáver aparece donde estaba y sus declaraciones se pierden con él: léelas mientras puedas. Cada muerte resta puntos. Si mueren todos los inocentes, escapa.</p>`:''}${badges.length?`<div class="badges">${badges.map(b=>`<span>${esc(b)}</span>`).join('')}</div>`:''}</div>
   ${S.paused?`<div class="playbox" id="playbox"><button class="btn pri play" id="bPlay">▶ Empezar la investigación</button><p>El reloj está parado y las declaraciones, ocultas. Lee la historia y las reglas, y estudia el plano con calma: fíjate en qué muebles se pueden pisar.</p></div>`:''}
   ${G.opts.reloj?'<div class="crono" id="crono" role="status" aria-live="polite"></div>':''}
@@ -1944,6 +2011,7 @@ function layout(){
   <div class="status" id="status" role="status"></div>
   <details class="rules leg"><summary>Muebles: cuáles se pueden pisar</summary><div class="legend"><b>Se puede pisar</b>${leg(o=>OB[o][3])}</div><div class="legend"><b>Bloquean la casilla</b>${leg(o=>!OB[o][3])}</div></details></div>
   <div><details class="rules"><summary>Reglas</summary>${rulesHTML()}</details><h2>Personas y declaraciones</h2><div class="people" id="people"></div></div></div>`;
+  {const bc=$('#bCode');if(bc)bc.onclick=()=>{const t=G.code;const ok=()=>say('Código copiado: '+t);try{navigator.clipboard.writeText(t).then(ok,()=>say('Código: '+t))}catch(e){say('Código: '+t)}}}
   $('#bNew').onclick=()=>{saveGame();clearInterval(window.__mt);S=null;start();scrollTo(0,0)};
   $('#bUndo').onclick=undo;$('#bHint').onclick=()=>{if(S.paused){say('Pulsa «Empezar la investigación» para comenzar.',true);return}hintMenu()};$('#bCheck').onclick=()=>{if(S.paused){say('Pulsa «Empezar la investigación» para comenzar.',true);return}check()};
   const bp=$('#bPlay');if(bp)bp.onclick=startPlay;
@@ -2256,7 +2324,7 @@ function notebookScreen(){
   $('#bBack').onclick=start;scrollTo(0,0)}
 /* ---------- estilos visuales ---------- */
 const THEME_K='murdoku-theme',THEMES_UI=[['clasico','Clásico','Biblioteca victoriana: pergamino, oro y retratos en sepia',['#17241d','#e8c766','#f3e8cf']],['noir','Cine negro','Gabardinas, pósits, polaroids e hilo rojo',['#121418','#c0392b','#f2e27d']],['cozy','Acogedor','Colores suaves, dibujos amables y letra redonda',['#f3e9ee','#e8813a','#5b8fd6']],['cyber','Cyberpunk','Neón, implantes y lluvia ácida en la ciudad',['#070a12','#00e5ff','#ff2a6d']],['retro','Retro 80','Recreativas, cartuchos, cintas VHS y sintetizadores',['#120626','#ff4fd8','#ffd23f']]];
-function applyTheme(t){t=THEMES_UI.some(x=>x[0]===t)?t:'clasico';window.MTHEME=t;document.body.className='t-'+t;setBoardTheme(t);store.set(THEME_K,t)}
+function applyTheme(t,keep=true){t=THEMES_UI.some(x=>x[0]===t)?t:'clasico';window.MTHEME=t;document.body.className='t-'+t;setBoardTheme(t);if(keep)store.set(THEME_K,t)}
 applyTheme(store.get(THEME_K,'clasico'));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S&&S.cell>=0)closePop()});
 start();
