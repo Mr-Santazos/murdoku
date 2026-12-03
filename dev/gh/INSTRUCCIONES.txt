@@ -1,0 +1,107 @@
+MURDOKU · Versión para GitHub Pages con ranking en Google Sheets
+================================================================
+
+Contenido del zip
+-----------------
+subir-a-github/   → los 7 archivos de la web (se suben tal cual a GitHub)
+  index.html, manifest.json, sw.js, icon-192.png, icon-512.png,
+  icon-maskable-512.png, apple-touch-icon.png
+google-sheets/
+  Codigo.gs       → el script del ranking para pegar en la hoja de Google
+
+Orden recomendado: primero la hoja (paso 1), luego GitHub (paso 2).
+
+
+PASO 1 · Crear el ranking en Google Sheets
+------------------------------------------
+1. Entra en sheets.google.com y crea una hoja en blanco. Llámala, por ejemplo,
+   "Murdoku ranking".
+2. Menú Extensiones > Apps Script.
+3. Borra lo que haya en el editor y pega todo el contenido de Codigo.gs.
+   Pulsa el icono del disquete (Guardar).
+4. Arriba a la derecha: Implementar > Nueva implementación.
+   - En "Seleccionar tipo" (rueda dentada) elige "Aplicación web".
+   - Ejecutar como: Yo (tu cuenta).
+   - Quién tiene acceso: Cualquier usuario.
+   - Pulsa Implementar.
+5. Google pedirá permisos: Autorizar acceso > elige tu cuenta.
+   Si sale "Google no ha verificado esta aplicación": Configuración avanzada >
+   Ir a (nombre del proyecto) > Permitir. Es normal: el script es tuyo.
+6. Copia la "URL de la aplicación web". Termina en /exec.
+   Compruébala abriéndola en el navegador: debe mostrar
+   {"ok":true,"info":"Ranking de Murdoku funcionando"}
+
+7. La URL de tu aplicación web ya está puesta en index.html. Solo tendrías que
+   cambiarla si algún día creas una implementación NUEVA (no al publicar una
+   "Nueva versión" de la misma, que mantiene la URL).
+
+Las pestañas se crean solas con el primer envío:
+- "resultados": la que puedes mirar. Fecha, detective, tiempo, pistas, fallos
+  y puntos de cada caso del día.
+- "jugadores": un dispositivo por fila. Escribe "si" en la columna
+  "bloqueado" para impedir que alguien siga enviando datos.
+- "datos": todo lo que guarda el juego (ranking, y en el futuro casos creados
+  por los jugadores, valoraciones...). Para borrar algo, borra su fila.
+- "e_partidas": una fila por cada caso resuelto por cualquier jugador
+  (nivel, tiempo, pistas, fallos, mecánicas...). Sirve para hacer tus
+  propias gráficas en la hoja.
+- "eventos" y "e_<tipo>": registro de sucesos para futuras funciones. Las
+  pestañas "e_..." son de consulta y añaden columnas solas.
+
+El script es genérico: está pensado para que las novedades del juego (un
+editor de casos, nuevas estadísticas, mecánicas nuevas...) no obliguen a
+cambiarlo. Normalmente bastará con subir el nuevo index.html a GitHub.
+
+Si algún día cambias el código del script, vuelve a Implementar >
+Gestionar implementaciones > lápiz > Versión: "Nueva versión" > Implementar.
+Así la URL no cambia.
+
+
+PASO 2 · Publicar en GitHub Pages
+---------------------------------
+1. Entra en github.com (crea una cuenta si no tienes).
+2. Botón "New" (o "+" > New repository).
+   - Repository name: murdoku
+   - Public
+   - Create repository
+3. En la página del repositorio vacío pulsa "uploading an existing file"
+   (o Add file > Upload files) y arrastra LOS 7 ARCHIVOS de la carpeta
+   subir-a-github (los archivos, no la carpeta). Pulsa "Commit changes".
+4. Settings > Pages.
+   - Source: Deploy from a branch
+   - Branch: main  y carpeta /(root)  > Save
+5. Espera 1 o 2 minutos y recarga esa página: arriba saldrá
+   "Your site is live at https://TUUSUARIO.github.io/murdoku/"
+
+
+PASO 3 · Instalarlo en el móvil
+-------------------------------
+1. Abre https://TUUSUARIO.github.io/murdoku/ en Brave o Chrome.
+2. Menú (los tres puntos) > "Instalar app" o "Añadir a pantalla de inicio".
+3. Aparecerá con su propio icono (el peón de la víctima) y se abrirá a
+   pantalla completa, como una app. Funciona también sin conexión
+   (el ranking, lógicamente, necesita internet).
+
+
+Cómo funciona el ranking en esta versión
+----------------------------------------
+- No hay inicio de sesión: cada móvil o navegador recibe un identificador y
+  una clave secreta propios (se guardan en ese dispositivo). Solo ese
+  dispositivo puede modificar su fila.
+- Si alguien borra los datos del navegador o cambia de móvil, aparecerá como
+  un detective nuevo. Si lo necesitas, borra su fila antigua en "jugadores".
+- El nombre y el avatar se eligen en la pantalla de inicio, como siempre.
+  Quien no elija nombre sale como "Detective".
+- Como no hay cuentas, alguien con conocimientos podría enviar resultados
+  inventados. El script descarta valores absurdos, pero para un grupo de
+  amigos es suficiente; si se abriera a mucha gente, convendría pasar a
+  Firebase con inicio de sesión de Google.
+- Las estadísticas, la partida guardada y las preferencias se guardan en cada
+  dispositivo, igual que en la versión de claude.ai.
+
+
+Actualizar el juego más adelante
+--------------------------------
+Sube el nuevo index.html al repositorio (Add file > Upload files, mismo
+nombre, sustituye al anterior) (la URL de Google Sheets ya viene incluida). Los móviles cogen la versión
+nueva la siguiente vez que abran la app con conexión.
