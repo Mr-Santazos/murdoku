@@ -35,7 +35,7 @@ h=open('murdoku.html').read()
 head=h[:h.index('<script id="eng">')]
 head=head.replace('</style>','.instrow{margin:22px 0 8px}.instrow .hm{border-style:dashed}\n</style>',1).replace('<link rel="artifact-thumbnail" href="thumb.png">','').replace('<title>Murdoku: casos generados</title>','<title>Murdoku: ¿quién lo mató?</title>\n<link rel="manifest" href="manifest.json">\n<meta name="theme-color" content="#1d2e25">\n<link rel="icon" type="image/png" href="icon-192.png">\n<link rel="apple-touch-icon" href="apple-touch-icon.png">\n<meta name="description" content="Puzles de asesinato resueltos por deducción.">')
 src=lambda f:open('src/'+f).read()
-out=head+'<script id="eng">\nconst range=n=>[...Array(n).keys()];\n'+src('ob_old.js')+src('ob_new.js')+src('engine.js')+src('data2.js')+'\n</script>\n<script>\n'+src('px.js')+src('render.js')+'\n</script>\n<script>\n'+u+'\n</script>\n</body>\n</html>\n'
+out=head+'<script id="eng">\nconst range=n=>[...Array(n).keys()];\n'+src('ob_old.js')+src('ob_new.js')+src('engine.js')+src('data2.js')+src('diario.js')+'\n</script>\n<script>\n'+src('px.js')+src('render.js')+src('estilos.js')+'\n</script>\n<script>\n'+u+'\n</script>\n</body>\n</html>\n'
 open('gh/index.html','w').write(out)
 for k,m in enumerate(re.findall(r'<script[^>]*>(.*?)</script>',out,re.S)):open(f'gh/c{k}.js','w').write(m)
 print('ok')

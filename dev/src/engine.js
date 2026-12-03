@@ -250,6 +250,7 @@ function deduce(G,clues){
   const dom=range(N).map(p=>free.filter(i=>cl.every(c=>isBin(c)||c.p!==p||unary(G,c,i))));
   const bins=cl.filter(isBin),fixedAt=Array(N).fill(Infinity),m=G.murderer;let known=Infinity;
   const rowOf=i=>(i/N)|0;
+  let trials=0,rounds=0;
   const rules=[
     set=>{for(let p=0;p<N;p++)if(dom[p].length===1){const i=dom[p][0];for(let q=0;q<N;q++)if(q!==p)set(q,dom[q].filter(j=>j!==i&&rowOf(j)!==rowOf(i)&&j%N!==i%N))}},
     set=>{for(let k=0;k<N;k++){const pr=range(N).filter(p=>dom[p].some(i=>rowOf(i)===k)),pc=range(N).filter(p=>dom[p].some(i=>i%N===k));
@@ -266,21 +267,22 @@ function deduce(G,clues){
     if(known===Infinity&&dom[0].length===1&&dom[m].every(i=>R[i]===R[dom[0][0]]))known=rd};
   mark(0);
   for(let rd=1;rd<80;rd++){let ch=false;const set=(p,d)=>{if(d.length&&d.length<dom[p].length){dom[p]=d;ch=true}};
-    for(const r of rules){r(set);if(ch)break}
-    if(!ch)break;mark(rd)}
-  return[known,fixedAt]}
+    for(const r of rules){r(set);if(ch){if(r===rules[4])trials++;break}}
+    if(!ch)break;rounds=rd;mark(rd)}
+  return[known,fixedAt,trials,rounds]}
 function murderScore(G){if(G.opts&&(G.opts.layout||G.opts.liar))return 99;const[known,fx]=deduce(G,G.clues),m=G.murderer;
   const self=G.cells.filter(i=>canStand(G.obj[i])&&G.clues.every(c=>isBin(c)||isCount(c)||c.lie||c.p!==m||c.t==='given'||unary(G,c,i)));
   if(G.pos&&self.length&&self.every(i=>G.room[i]===G.room[G.pos[0]]))return -1;
   return range(G.N).slice(1).filter(p=>p!==m&&fx[p]<known).length}
 function generate(diff,seed,scen,opts={}){
+  if(diff==='diario')return generateDaily(seed,scen,opts);
   let best=null,bs=-9;
   for(let k=0;k<12;k++){const G=generate0(diff,seed+k*7919,scen,opts);G.seed=seed;const sc=murderScore(G);
     if(sc>bs){best=G;bs=sc}if(sc>=Math.ceil((G.N-2)*.6))break}
   return best}
 function generate0(diff,seed,scen,opts={}){
   rnd=mulberry(seed);const cfg=CFG[diff],N=cfg.N,SC=scen?SCEN[scen]:null;let L;
-  const mk=()=>SC&&SC.chap?layoutTpl(scen):diff!=='agatha'?layoutHouse(N,cfg.K):scen==='tren'?layoutTrain(N):scen==='barco'?layoutShip(N):scen==='mansion'?layoutMansion(N):scen==='avion'?layoutPlane(N):layoutTpl(scen);
+  const mk=()=>SC&&SC.out?layoutOut(scen):SC&&SC.chap?layoutTpl(scen):diff!=='agatha'?layoutHouse(N,cfg.K):scen==='tren'?layoutTrain(N):scen==='barco'?layoutShip(N):scen==='mansion'?layoutMansion(N):scen==='avion'?layoutPlane(N):layoutTpl(scen);
   for(let t=0;;t++){
     if(opts.layout)L=opts.layout;else if(!L||t%30===0)L=mk();
     var G={N,mask:L.mask,room:L.room,rooms:L.rooms,ov:L.ov,hulls:L.hulls||[],diff,seed,scen,opts};G.cells=range(N*N).filter(i=>G.mask[i]);if(opts.obj)G.blk=opts.obj.map(o=>!!o&&OB[o][3]!==1);
@@ -292,16 +294,16 @@ function generate0(diff,seed,scen,opts={}){
   G.murderer=range(N).find(p=>p&&room[pos[p]]===vr);
   const dk=SC?SC.dress:null;
   const avatar=(g,name)=>{const a={st:g==='f'?pick(['long','bun','bob']):pick(['short','beard','curly']),skin:pick(SKIN),hair:pick(HAIR),shirt:pick(SHIRT)};if(scen){a.o=dressFor(scen,name,g);if(dk==='monk')a.st='tonsure'}return a};
-  const vic=SC?SC.victim:pick(VICTIMS);
+  const vic=SC?(SC.victims?pick(SC.victims):SC.victim):pick(VICTIMS);
   const lowN=n=>n.replace(/^(El|La|Fray) /,m=>m.toLowerCase());
-  const castAll=(SC?shuffle(CASTS[SC.cast].slice()).map(([n,s,g])=>({name:n,low:lowN(n),tag:s,g})):NAME_POOL(N-1).map(([n,g])=>({name:n,low:n,tag:n,g}))),cast=castAll.slice(0,N-1);
+  const castAll=(SC&&SC.jobs?(()=>{const jb=shuffle(SC.jobs.filter(j=>!vic[0].includes(j[0].slice(3))&&!vic[0].includes(j[1].slice(3))));return NAME_POOL(N-1).map(([n,g],k)=>({name:n,low:n,tag:n,g,job:jb[k%jb.length][g==='f'?1:0]}))})():SC?shuffle(CASTS[SC.cast].slice()).map(([n,s,g])=>({name:n,low:lowN(n),tag:s,g})):NAME_POOL(N-1).map(([n,g])=>({name:n,low:n,tag:n,g}))),cast=castAll.slice(0,N-1);
   G.people=[{name:'La víctima',low:'la víctima',tag:vic[1],g:vic[2],color:'#ece6df',bg:'#bdb4ae',av:avatar(vic[2],vic[0])}].concat(cast.map((x,k)=>({...x,ini:x.tag[0],color:COLORS[k],bg:COLORS[k],av:avatar(x.g,x.name)})));
   G.victim=vic[0];G.vg=vic[2];G.doors=scen?[]:range(3).map(()=>[ri(4),ri(N)]);
   if(opts.extras)G.extras=castAll.slice(N-1,N-1+opts.extras).map(x=>({...x,ini:x.tag[0],av:avatar(x.g,x.name)}));
   if(opts.people&&opts.people.length===N){G.people=opts.people.map(x=>({...x}));G.victim=opts.victim[0];G.vg=opts.victim[1]}
   if(opts.doors)G.doors=opts.doors;
   G.radj=range(K).map(()=>[]);for(const i of G.cells)for(const j of nbs(N,i))if(G.mask[j]&&room[j]!==room[i]&&!G.radj[room[i]].includes(room[j]))G.radj[room[i]].push(room[j]);
-  G.obj=opts.obj?opts.obj.slice():furnish(G,cfg);delete G.blk;
+  G.obj=opts.obj?opts.obj.slice():SC&&SC.out?furnishOut(G,cfg):furnish(G,cfg);delete G.blk;
   const WI=N;
   if(opts.weapon){const ws=nbs(N,pos[G.murderer]).filter(j=>room[j]===vr&&!pos.includes(j)&&!G.ov[j]);const w=pick(ws);if(!canStand(G.obj[w]))G.obj[w]=null;
     const wp=pick(WEAPONS[scen]||WEAPONS.casa);G.weapon={name:wp[0],icon:wp[1],cell:w};pos.push(w)}
@@ -326,12 +328,12 @@ function generate0(diff,seed,scen,opts={}){
     for(const o of STAND)if(present.includes(o))add({t:'on',p,o,neg:G.obj[i]!==o},G.obj[i]===o?W.onP:W.onN);
     for(const o of present){const a=nbs(N,i).some(j=>G.obj[j]===o);add({t:'adj',p,o,neg:!a},a?W.adjP:W.adjN*.6)}
     add({t:'edge',p,neg:!edgeCell(G,i)},W.edge);
-    for(const o of present){if(o==='alfombra')continue;const h=roomHas(G,room[i],o);if(h||rnd()<.35)add({t:'rhas',p,o,neg:!h},(h?1:.5)*(W.rhas||0));
+    for(const o of present){if(o==='alfombra'||OUT_NOLINE.has(o))continue;const h=roomHas(G,room[i],o);if(h||rnd()<.35)add({t:'rhas',p,o,neg:!h},(h?1:.5)*(W.rhas||0));
       // número exacto, con moderación: solo a veces y con poco peso
       if(h&&!NOCOUNT.has(o)&&rnd()<.5)add({t:'rhas',p,o,k:roomCount(G,room[i],o),neg:false},(W.rhas||0)*1.2)}
     {const h=Math.floor(N/2),hw=(W.half??1.2)*.5;if(r<h)add({t:'half',p,d:'n'},hw);if(r>N-1-h)add({t:'half',p,d:'s'},hw);if(k<h)add({t:'half',p,d:'w'},hw);if(k>N-1-h)add({t:'half',p,d:'e'},hw)}
     add({t:'corner',p,neg:!roomCorner(G,i)},(W.corner||0)*(roomCorner(G,i)?1:.6));
-    for(const o of present){if(BLOCKISH(o)){const a=lineHas(G,i,o,false),b=lineHas(G,i,o,true);if(a)add({t:'rowobj',p,o,neg:false},(W.line||0)*.5);if(b)add({t:'colobj',p,o,neg:false},(W.line||0)*.5);
+    for(const o of present){if(BLOCKISH(o)&&!OUT_NOLINE.has(o)){const a=lineHas(G,i,o,false),b=lineHas(G,i,o,true);if(a)add({t:'rowobj',p,o,neg:false},(W.line||0)*.5);if(b)add({t:'colobj',p,o,neg:false},(W.line||0)*.5);
       if(!a&&rnd()<.3)add({t:'rowobj',p,o,neg:true},(W.line||0)*.3);if(!b&&rnd()<.3)add({t:'colobj',p,o,neg:true},(W.line||0)*.3)}}}
   for(let p=0;p<N;p++)for(let q=p+1;q<N;q++){const a=pos[p],b=pos[q],same=room[a]===room[b];
     if(!(same&&p===0))add({t:'same',p,q,neg:!same},same?W.same:W.diff);

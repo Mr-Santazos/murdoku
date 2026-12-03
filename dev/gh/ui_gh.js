@@ -7,6 +7,8 @@ const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
 const WI=()=>G.weapon?G.N:-1;
 const nm=(p,c)=>p===WI()?(c?cap(G.weapon.name):G.weapon.name):c?G.people[p].name:G.people[p].low;
 const roomTxt=R=>G.rooms[R].n[0]+' '+G.rooms[R].n[1];
+const isOut=g=>!!(g&&g.scen&&SCEN[g.scen]&&SCEN[g.scen].out);
+const HAB=()=>isOut(G)?'zona':'habitación';
 const colL=k=>'ABCDEFGHIJKL'[k],cellTxt=i=>colL(i%G.N)+(Math.floor(i/G.N)+1);
 const yE=n=>/^(i|hi)(?![aeiouáéó])/i.test(n)?'e':'y';
 const PLUR={'mesa de billar':'mesas de billar','caja fuerte':'cajas fuertes','globo terráqueo':'globos terráqueos','mesita de noche':'mesitas de noche','reloj de pie':'relojes de pie','barra de bar':'barras de bar','cuadro de mandos':'cuadros de mandos','banco de trabajo':'bancos de trabajo','rollo de cuerda':'rollos de cuerda','mesa de macetas':'mesas de macetas','mesa de laboratorio':'mesas de laboratorio','mesa de juego':'mesas de juego','salvavidas':'salvavidas'};
@@ -18,36 +20,37 @@ function txt0(c){const n=c.p>=0?nm(c.p,true):'',ng=c.neg,sc=G.scen?SCEN[G.scen]:
   case'on':return c.p===WI()?`${n} ${ng?'no estaba sobre '+OB[c.o][2]:'estaba sobre '+OB[c.o][1]}.`:`${n} ${(ONP[c.o]||['estaba sobre '+OB[c.o][1],'no estaba sobre '+OB[c.o][2]])[ng?1:0]}.`;
   case'adj':return`${n} ${ng?'no estaba junto a '+OB[c.o][2]:'estaba junto a '+OB[c.o][1]}.`;
   case'edge':{const e=sc?sc.edge:DEF_EDGE;return`${n} ${ng?e[1]:e[0]}.`}
-  case'same':if(c.alibi)return`${n} ${yE(nm(c.q))} ${nm(c.q)} se dan coartada: aseguran que estuvieron juntos en la misma habitación.`;return`${n} ${yE(nm(c.q))} ${nm(c.q)} estaban en ${ng?'habitaciones distintas':'la misma habitación'}.`;
+  case'same':if(c.alibi)return`${n} ${yE(nm(c.q))} ${nm(c.q)} se dan coartada: aseguran que estuvieron juntos en la misma ${HAB()}.`;return`${n} ${yE(nm(c.q))} ${nm(c.q)} estaban en ${ng?(isOut(G)?'zonas distintas':'habitaciones distintas'):'la misma '+HAB()}.`;
   case'wit':{const W=cap(G.witness.name),x=nm(c.p),el=G.witness.g==='f'?'ella':'él';
-    if(ng)return{room:`${W} asegura que ${x} no estaba en su misma habitación.`,near:`${W} asegura que ${x} estaba a más de dos casillas de distancia.`,row:`${W} asegura que ${x} no estaba en su misma fila.`,col:`${W} asegura que ${x} no estaba en su misma columna.`}[c.k];
-    return{room:`${W} vio a ${x} en su misma habitación.`,near:`${W} vio a ${x} a dos casillas o menos de ${el} (contando también en diagonal).`,row:`${W} vio a ${x} en su misma fila.`,col:`${W} vio a ${x} en su misma columna.`,
+    if(ng)return{room:`${W} asegura que ${x} no estaba en su misma ${HAB()}.`,near:`${W} asegura que ${x} estaba a más de dos casillas de distancia.`,row:`${W} asegura que ${x} no estaba en su misma fila.`,col:`${W} asegura que ${x} no estaba en su misma columna.`}[c.k];
+    return{room:`${W} vio a ${x} en su misma ${HAB()}.`,near:`${W} vio a ${x} a dos casillas o menos de ${el} (contando también en diagonal).`,row:`${W} vio a ${x} en su misma fila.`,col:`${W} vio a ${x} en su misma columna.`,
       n:`${W} vio a ${x} más al norte que ${el}.`,s:`${W} vio a ${x} más al sur que ${el}.`,w:`${W} vio a ${x} más al oeste que ${el}.`,e:`${W} vio a ${x} más al este que ${el}.`}[c.k]}
   case'was':return`A las 22:00, ${nm(c.p)} estaba en ${roomTxt(c.R)}.`;
   case'ev':{const x=G.evidence.find(v=>v.n===c.n),fo=x.gen==='f'?'a':x.gen==='mp'?'os':'o';
-    return`Indicio ${x.n}: ${x.label}, encontrad${fo} en ${cellTxt(c.e)}. ${ng?'Su dueño no estuvo':'Su dueño estuvo'} ${c.k==='room'?'en esa misma habitación':'en una de las casillas que lo rodean (también en diagonal)'}.`}
+    return`Indicio ${x.n}: ${x.label}, encontrad${fo} en ${cellTxt(c.e)}. ${ng?'Su dueño no estuvo':'Su dueño estuvo'} ${c.k==='room'?'en esa misma '+HAB():'en una de las casillas que lo rodean (también en diagonal)'}.`}
   case'north':return`${n} estaba más al norte que ${nm(c.q)}.`;case'west':return`${n} estaba más al oeste que ${nm(c.q)}.`;
   case'given':return`El cadáver apareció en la casilla ${cellTxt(c.cell)}.`;
-  case'rhas':{const rw=G.scen==='tren'?'un vagón':G.scen?'una sala':'una habitación',one=OB[c.o][1],fem=/^unas? /.test(one);
+  case'rhas':{const rw=G.scen==='tren'?'un vagón':isOut(G)?'una zona':G.scen?'una sala':'una habitación',one=OB[c.o][1],fem=/^unas? /.test(one);
     if(c.k!=null)return`${n} estaba en ${rw} con ${c.k===1?(fem?'una sola ':'un solo ')+OB[c.o][0]:['','','dos','tres','cuatro','cinco'][c.k]+' '+plural(OB[c.o][0])}.`;
     return`${n} estaba en ${rw} ${ng?'sin '+OB[c.o][2]:'con '+one.replace(/^un /,'algún ').replace(/^una /,'alguna ').replace(/^unos /,'algunos ').replace(/^unas /,'algunas ')}.`}
   case'half':return`${n} estaba en la mitad ${{n:'norte',s:'sur',e:'este',w:'oeste'}[c.d]} del plano.`;
-  case'corner':return`${n} ${ng?'no estaba en ninguna esquina de su':'estaba en una esquina de su'} ${G.scen==='tren'?'vagón':'habitación'}.`;
+  case'corner':return`${n} ${ng?'no estaba en ninguna esquina de su':'estaba en una esquina de su'} ${G.scen==='tren'?'vagón':HAB()}.`;
   case'rowobj':return`En la fila de ${nm(c.p)} ${ng?'no había '+OB[c.o][2]:'había '+OB[c.o][1]}.`;
   case'colobj':return`En la columna de ${nm(c.p)} ${ng?'no había '+OB[c.o][2]:'había '+OB[c.o][1]}.`;
   case'diag':return`${n} estaba en diagonal junto a ${nm(c.q)}, tocándose por una esquina.`;
   case'count':{const w=['no había nadie','había una sola persona','había exactamente dos personas','había exactamente tres personas','había exactamente cuatro personas','había exactamente cinco personas','había exactamente seis personas'][c.k]||`había exactamente ${c.k} personas`;return`En ${roomTxt(c.R)} ${w}.`}}}
+const standList=()=>{const o=[...new Set(G.obj.filter(x=>x&&OB[x][3]))].map(x=>OB[x][1]);return o.length?o.slice(0,-1).join(', ')+(o.length>1?' o ':'')+o[o.length-1]:'nada más'};
 const rulesHTML=()=>`<ul><li>En cada fila y en cada columna hay exactamente una persona (sospechosos y víctima).</li>
 <li>Las casillas se nombran por la letra de su columna y el número de su fila: B3 es la columna B, fila 3.</li>
-<li>Se puede estar en una silla, un sillón, una butaca, un banco, un asiento, una hamaca, una cama o sobre una alfombra. Cualquier otro mueble bloquea la casilla.</li>
-<li>Las casillas de fuera (jardín, nieve, río, cielo, calle…) no se usan.</li>
+${isOut(G)?`<li>Se puede estar en las casillas libres y sobre ${standList()}. Cualquier otro objeto bloquea la casilla, y el agua solo se cruza por pasaderas o en barca.</li><li>Las casillas de fuera del mapa no se usan. Las líneas discontinuas separan las zonas.</li>`:`<li>Se puede estar en una silla, un sillón, una butaca, un banco, un asiento, una hamaca, una cama o sobre una alfombra. Cualquier otro mueble bloquea la casilla.</li>
+<li>Las casillas de fuera (jardín, nieve, río, cielo, calle…) no se usan.</li>`}
 <li>«Junto a» es en una casilla contigua horizontal o vertical, aunque haya un muro de por medio.</li>
 <li>Norte es arriba y oeste la izquierda; «más al norte» basta con que sea en una fila superior.</li>
 <li>${G&&G.scen?SCEN[G.scen].edgeRule:'Una pared exterior es cualquier casilla en el borde de la casa.'}</li>
-<li><b>El asesino es la única persona que estaba en la misma habitación que la víctima.</b></li>
+<li><b>El asesino es la única persona que estaba en la misma ${G?HAB():'habitación'} que la víctima.</b></li>
 ${G&&G.weapon?`<li><b>Arma del crimen:</b> ${G.weapon.name} estaba en la sala del cadáver, en una casilla libre y junto al asesino. Hay que colocarla también.</li>`:''}
 ${G&&G.opts.liar?'<li><b>Mentiroso:</b> exactamente una de las declaraciones es falsa. Las que añaden las pistas siempre son ciertas.</li>':''}
-<li>«Esquina de su habitación» es una casilla con muro en dos lados que se tocan. «En diagonal» es en una casilla vecina que toca solo por la esquina.</li>
+<li>«Esquina de su ${G?HAB():'habitación'}» es una casilla con ${isOut(G)?'límite de zona o del mapa':'muro'} en dos lados que se tocan. «En diagonal» es en una casilla vecina que toca solo por la esquina.</li>
 <li>«Con alguna estantería» significa al menos una; «con una sola estantería» o «con dos estanterías» indica el número exacto.</li>
 <li>La fila y la columna de alguien atraviesan todo el plano, muros incluidos. Si el plano tiene un número impar de filas o columnas, la del centro no pertenece a ninguna mitad.</li>
 <li>Toca una declaración para tacharla.</li></ul>`;
@@ -82,13 +85,35 @@ function streaks(daily){const days=Object.keys(daily).sort();let best=0,run=0,pr
 
 /* ---------- caso del día ---------- */
 const DOW=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
-function dailyInfo(){
-  const d=new Date(),y=d.getFullYear(),m=d.getMonth()+1,day=d.getDate(),seed=y*10000+m*100+day,dow=d.getDay(),dseed=1+(Math.imul(seed,2246822519)>>>0)%99999;
-  const keys=Object.keys(SCEN),sc=keys[(Math.imul(seed,2654435761)>>>0)%keys.length];
-  const plan={1:['facil'],2:['medio'],3:['dificil'],4:['agatha',{}],5:['agatha',{weapon:1}],6:['agatha',{liar:1}],0:['agatha',{weapon:1,liar:1}]}[dow];
-  const diff=plan[0],opts=plan[1]||{},scen=diff==='agatha'?sc:null;
-  const what=scen?`${SCEN[scen].title}${opts.weapon&&opts.liar?' · arma y mentiroso':opts.weapon?' · arma del crimen':opts.liar?' · un mentiroso':''}`:`Casa ${CFG[diff].N}×${CFG[diff].N} · ${CFG[diff].label.toLowerCase()}`;
-  return{seed:dseed,key:dkey(d),diff,scen,opts,what,label:`${cap(DOW[dow])} ${day} de ${d.toLocaleDateString('es-ES',{month:'long'})}`}}
+/* ---------- caso del día: entorno + estilo que rotan ----------
+   Cada día se combina un entorno (bosque, aldea, ciudad, puerto, cementerio, feria) con un estilo:
+   casi siempre uno de los exclusivos del diario y uno de cada seis días, uno de los normales.
+   La secuencia se calcula día a día desde DAILY_EPOCH con su propio generador sembrado, así que es la misma
+   para todo el mundo; una misma pareja no se repite antes de DAILY_GAP días, y dos días seguidos nunca
+   comparten entorno ni estilo. */
+const NORMAL_STYLES=['clasico','noir','cozy','cyber','retro','pixel'];
+const DAILY_EPOCH=Date.UTC(2026,11,1),DAILY_GAP=28;
+const ENV_TXT={bosque:'un crimen en el bosque',aldea:'un crimen en la aldea',ciudad:'un crimen en la ciudad',puerto:'un crimen en el puerto',cementerio:'un crimen en el cementerio',feria:'un crimen en la feria'};
+const STYLE_TXT={acuarela:'pintado en acuarela',plano:'sobre un plano de arquitecto',grabado:'en blanco y negro de periódico',gotico:'en clave de terror gótico',western:'al estilo del lejano oeste',
+  clasico:'en estilo clásico',noir:'en cine negro',cozy:'en estilo acogedor',cyber:'en versión cyberpunk',retro:'con estética retro de los 80',pixel:'en pixel art de 16 bits'};
+const DAILY_MECH={5:['wit','con testigo ocular'],6:['ev','con pistas físicas'],0:['weapon','con arma del crimen']};
+const dayIndex=d=>Math.round((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-DAILY_EPOCH)/864e5);
+const DAILY_SEQ=[];
+function dailyPair(t){t=Math.abs(t);
+  while(DAILY_SEQ.length<=t){const k=DAILY_SEQ.length,prev=DAILY_SEQ[k-1],prev2=DAILY_SEQ[k-2],r=mulberry(0x6d75726b+Math.imul(k,2654435761));
+    const normal=k%6===5,styles=normal?NORMAL_STYLES:DAILY_STYLES,all=[];ENV.forEach(e=>styles.forEach(st=>all.push([e,st])));
+    const last=x=>{for(let j=k-1;j>=0;j--)if(DAILY_SEQ[j][0]===x[0]&&DAILY_SEQ[j][1]===x[1])return j;return-1e9};
+    const tests=[x=>(!prev||(x[0]!==prev[0]&&x[1]!==prev[1]))&&(!prev2||x[0]!==prev2[0])&&k-last(x)>=DAILY_GAP,x=>(!prev||(x[0]!==prev[0]&&x[1]!==prev[1]))&&k-last(x)>=DAILY_GAP,x=>!prev||x[0]!==prev[0],()=>true];
+    let cand=[];for(const f of tests){cand=all.filter(f);if(cand.length)break}
+    // entre las parejas válidas se prefieren las que llevan más tiempo sin salir
+    cand=cand.map(x=>[x,last(x),r()]).sort((a,b)=>a[1]-b[1]||a[2]-b[2]).slice(0,4);
+    DAILY_SEQ.push(cand[Math.floor(r()*cand.length)][0])}
+  return DAILY_SEQ[t]}
+function dailyInfo(d=new Date()){
+  const y=d.getFullYear(),m=d.getMonth()+1,day=d.getDate(),seed=y*10000+m*100+day,dow=d.getDay(),dseed=1+(Math.imul(seed,2246822519)>>>0)%99999;
+  const[scen,theme]=dailyPair(dayIndex(d)),mech=DAILY_MECH[dow],opts=mech?{[mech[0]]:true}:{};
+  const teaser=`${ENV_TXT[scen]}, ${STYLE_TXT[theme]}`,what=cap(teaser)+(mech?` · ${mech[1]}`:'');
+  return{seed:dseed,key:dkey(d),diff:'diario',scen,theme,opts,what,teaser,mech:mech?mech[1]:'',label:`${cap(DOW[dow])} ${day} de ${d.toLocaleDateString('es-ES',{month:'long'})}`}}
 
 /* ---------- mecánicas elegibles para los especiales ---------- */
 const MODS_K='murdoku-mods';
@@ -107,7 +132,7 @@ const getSave=()=>{const s=store.get(SAVE_K,null);return s&&s.G&&s.S?s:null};
 function resume(){const sv=getSave();if(!sv){start();return}G=sv.G;if(G.forceTheme&&window.MTHEME!==G.forceTheme)applyTheme(G.forceTheme,false);const s=sv.S;if(G.chapter&&!G.chapter.nights)delete G.chapter;
   S={place:s.place,marks:new Set(s.marks),notes:new Map(s.notes),struck:new Set(s.struck.map(i=>G.clues[i])),hist:[],cell:-1,hints:s.hints,dd:s.dd,wrong:s.wrong,t0:Date.now()-s.el*1000,done:false,flag:s.flag??-1,dead:s.dead||[]};
   layout();tick();clearInterval(window.__mt);window.__mt=setInterval(tick,1000)}
-const saveTitle=g=>g.chapter?`Caso por capítulos · noche ${g.chapter.k} de ${g.chapter.n}`:g.scen?SCEN[g.scen].title:g.daily?'Caso del día · '+g.daily.label:'Caso '+CFG[g.diff].label.toLowerCase()+(g.code?' · '+g.code:'');
+const saveTitle=g=>g.chapter?`Caso por capítulos · noche ${g.chapter.k} de ${g.chapter.n}`:g.daily?'Caso del día · '+g.daily.label:g.scen?SCEN[g.scen].title:g.daily?'Caso del día · '+g.daily.label:'Caso '+CFG[g.diff].label.toLowerCase()+(g.code?' · '+g.code:'');
 addEventListener('pagehide',saveGame);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveGame()});
 function confirmBox(title,text,yes,no,onYes){
   $('#mbox').innerHTML=`<h2>${title}</h2><p>${text}</p><div class="tools"><button class="btn pri" id="cYes">${yes}</button><button class="btn" id="cNo">${no}</button></div>`;
@@ -398,7 +423,7 @@ function start(){{const own=store.get(THEME_K,'clasico');if(window.MTHEME&&windo
   ${contHTML}
   <nav class="hmenu" aria-label="Menú principal">
     <button class="hm big" data-go="new"><b>Nuevo caso</b><span>Normal, por capítulos o especial</span></button>
-    <button class="hm" data-go="daily"><b>Caso del día${done?' <i class="ok">resuelto</i>':''}</b><span>${esc(di.label)} · el mismo para todos, con ranking</span></button>
+    <button class="hm daily-hm" data-go="daily"><b>Caso del día${done?' <i class="ok">resuelto</i>':''}</b><span class="teaser">Hoy: ${esc(di.teaser)}${di.mech?` · ${esc(di.mech)}`:''}.</span><span>${esc(di.label)} · el mismo para todos, con ranking</span></button>
     <div class="hm2"><button class="hm" data-go="stats"><b>Estadísticas</b><span>${n?`${n} caso${n>1?'s':''} resuelto${n>1?'s':''}`:'Tus tiempos y progreso'}</span></button><button class="hm" data-go="book"><b>Cuaderno</b><span>${nb?`${nb} caso${nb>1?'s':''} archivado${nb>1?'s':''}`:'Tus casos cerrados'}</span></button></div>
     <div class="hm2"><button class="hm" data-go="style"><b>Estilo</b><span>${esc((THEMES_UI.find(x=>x[0]===window.MTHEME)||THEMES_UI[0])[1])}</span></button><button class="hm" data-go="rules"><b>Reglas</b><span>Cómo se juega</span></button></div>
   </nav></div>
@@ -433,7 +458,7 @@ function go(view,arg,push=true){if(push)sheetStack.push([view,arg]);const back=s
     sheet(c.label,`<p class="note">${c.N}×${c.N} · ${c.N-1} sospechosos · ${c.K} habitaciones${c.given?' · cadáver a la vista':' · hay que localizar el cadáver'}</p><h3 class="sec">Mecánicas <small>(opcionales)</small></h3><div class="menu">${MECHS.filter(([k])=>LV_MECH[arg].includes(k)).map(([k,l,d])=>tgH(k,l,d,false,'n')).join('')}${tgH('relax','Modo relajado','Sin cronómetro ni prisas (no se aplica a la contrarreloj)')}</div>
     <div class="tools"><button class="btn pri big" data-lv="${arg}">Comenzar ▶</button></div>`,back)}
   else if(view==='daily'){const st=loadStats(),di=dailyInfo(),done=st.daily[di.key];
-    sheet('Caso del día',`<div class="lv daily"><small>El mismo para todos</small><b>${di.label}</b><span>${esc(di.what)}</span>${done?`<p class="done">Resuelto en ${clock(done.t)}${done.h?` con ${done.h} pista${done.h>1?'s':''}`:' sin pistas'}.</p>`:''}<div class="tools"><button class="btn pri" data-daily>${done?'Volver a jugar':'Jugar el caso de hoy'}</button><button class="btn" data-rank>Ranking</button></div><p class="note">Lunes fácil, martes medio, miércoles difícil y de jueves a domingo un escenario especial, cada día con más mecánicas.</p></div>`,back)}
+    sheet('Caso del día',`<div class="lv daily"><small>El mismo para todos</small><b>${di.label}</b><span>${esc(di.what)}</span>${done?`<p class="done">Resuelto en ${clock(done.t)}${done.h?` con ${done.h} pista${done.h>1?'s':''}`:' sin pistas'}.</p>`:''}<div class="tools"><button class="btn pri" data-daily>${done?'Volver a jugar':'Jugar el caso de hoy'}</button><button class="btn" data-rank>Ranking</button></div><p class="note">Cada día, un lugar y un estilo distintos: bosque, aldea, ciudad, puerto, cementerio o feria, casi siempre con uno de los estilos que solo aparecen aquí. Se resuelve en 5–10 minutos. Los viernes hay testigo, los sábados pistas físicas y los domingos arma del crimen.</p></div>`,back)}
   else if(view==='style')sheet('Estilo del juego',`<div class="stg">${THEMES_UI.map(([k,n,d,c])=>`<button data-theme="${k}" class="${window.MTHEME===k?'on':''}" aria-pressed="${window.MTHEME===k}"><span class="sw">${c.map(x=>`<i style="background:${x}"></i>`).join('')}</span><b>${n}</b><span>${d}</span></button>`).join('')}</div>`,back);
   else if(view==='rules')sheet('Cómo se juega',`<div class="story">${rulesHTML()}<p>Las mecánicas especiales (arma, mentiroso, contrarreloj, testigo, pistas físicas, coartadas y «una hora antes») se explican al empezar cada caso que las incluya.</p></div>`,back);
   else if(view==='stats'){closeSheet();statsScreen()}
@@ -451,7 +476,7 @@ $('#mbox').addEventListener('click',e=>{
     closeSheet();guardNew(()=>{applyTheme(r.theme,false);newGame(r.diff,r.sc,{...r.opts,seed:r.seed,code:r.code,relax:M.relax})});return}
   if(e.target.closest('[data-chap]')){closeSheet();guardNew(()=>newGame('medio','blackwood',{chap:true,relax:M.relax}));return}
   const s=e.target.closest('[data-start]');if(s){closeSheet();guardNew(()=>newGame('agatha',s.dataset.start,{weapon:M.weapon,liar:M.liar,reloj:M.reloj,relax:M.relax,wit:M.wit,ev:M.ev,alibi:M.alibi,hora:M.hora}));return}
-  if(e.target.closest('[data-daily]')){const di=dailyInfo();closeSheet();guardNew(()=>newGame(di.diff,di.scen,di.opts,di));return}
+  if(e.target.closest('[data-daily]')){const di=dailyInfo();closeSheet();guardNew(()=>{applyTheme(di.theme,false);newGame(di.diff,di.scen,di.opts,di)});return}
   if(e.target.closest('[data-rank]')){closeSheet();rankingScreen('day');return}});
 $('#mbox').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='codeIn'){e.preventDefault();const b=$('#mbox [data-code]');if(b)b.click()}});
 $('#modal').addEventListener('click',e=>{if(e.target.id!=='modal')return;const m=$('#modal');if(m.classList.contains('sheet')){closeSheet();return}
@@ -474,8 +499,8 @@ async function genAsync(args){
 }
 /* ---------- código de expediente: MECÁNICAS-NIVEL-AÑO-SEMILLA ---------- */
 const MECH_CODE=[['weapon','A'],['liar','M'],['reloj','R'],['wit','T'],['ev','P'],['alibi','C'],['hora','H']];
-const LV_CODE={facil:'FA',medio:'ME',dificil:'DI',tren:'OE',barco:'NI',mansion:'RA',avion:'NU',isla:'MS',vicaria:'VI',bridge:'CM',ninguno:'NQ',baskerville:'SB',pelirrojos:'LP',cuarto:'CA',morgue:'RM',opera:'FO',rosa:'NR',abadia:'AC'};
-const CODE_YEARS={clasico:[1887,1939],noir:[1940,1959],cozy:[1960,1979],retro:[1980,1989],pixel:[1990,1999],cyber:[2077,2099]};
+const LV_CODE={bosque:'BO',aldea:'AL',ciudad:'CI',puerto:'PU',cementerio:'CE',feria:'FE',facil:'FA',medio:'ME',dificil:'DI',tren:'OE',barco:'NI',mansion:'RA',avion:'NU',isla:'MS',vicaria:'VI',bridge:'CM',ninguno:'NQ',baskerville:'SB',pelirrojos:'LP',cuarto:'CA',morgue:'RM',opera:'FO',rosa:'NR',abadia:'AC'};
+const CODE_YEARS={grabado:[1750,1799],gotico:[1800,1849],western:[1850,1886],acuarela:[2000,2039],plano:[2040,2076],clasico:[1887,1939],noir:[1940,1959],cozy:[1960,1979],retro:[1980,1989],pixel:[1990,1999],cyber:[2077,2099]};
 function caseCode(g,th){if(!g||g.chapter)return'';const lv=g.scen?LV_CODE[g.scen]:LV_CODE[g.diff];if(!lv)return'';
   const m=MECH_CODE.filter(([k])=>g.opts&&g.opts[k]).map(x=>x[1]).join('')||'HOM',[a,b]=CODE_YEARS[th]||CODE_YEARS.clasico;
   return`${m}-${lv}-${a+(g.seed*7)%(b-a+1)}-${String(g.seed).padStart(5,'0')}`}
@@ -485,11 +510,12 @@ function parseCode(str){const p=String(str||'').toUpperCase().replace(/\s+/g,'')
   const opts={};if(m!=='HOM'){for(const ch of m){const x=MECH_CODE.find(y=>y[1]===ch);if(!x||opts[x[0]])return{err:`Las mecánicas «${m}» no son válidas.`};opts[x[0]]=true}}
   const normal=!!CFG[key];if(normal){const bad=Object.keys(opts).find(k=>!LV_MECH[key].includes(k));if(bad)return{err:`Ese nivel no admite la mecánica «${MECH_CODE.find(y=>y[0]===bad)[1]}».`}}
   else if(SCEN[key].reloj)opts.reloj=true;
+  const out=!normal&&SCEN[key].out;
   const y=+ys,th=Object.keys(CODE_YEARS).find(t=>y>=CODE_YEARS[t][0]&&y<=CODE_YEARS[t][1]);if(!/^\d{4}$/.test(ys)||!th)return{err:`El año ${ys} no corresponde a ningún estilo.`};
   const seed=+ss;if(!/^\d{1,5}$/.test(ss)||seed<1)return{err:'La semilla son cinco cifras, de 00001 a 99999.'};
-  return{diff:normal?key:'agatha',sc:normal?undefined:key,opts,seed,theme:th,code:`${m}-${lv}-${ys}-${String(seed).padStart(5,'0')}`}}
+  return{diff:normal?key:out?'diario':'agatha',sc:normal?undefined:key,opts,seed,theme:th,code:`${m}-${lv}-${ys}-${String(seed).padStart(5,'0')}`}}
 async function newGame(diff,sc,opts={},daily=null){
-  if(sc==='azar'){const ks=Object.keys(SCEN);sc=ks[Math.floor(Math.random()*ks.length)]}
+  if(sc==='azar'){const ks=Object.keys(SCEN).filter(k=>!SCEN[k].out);sc=ks[Math.floor(Math.random()*ks.length)]}
   
   $('#app').innerHTML=`<p class="loading">Abriendo el expediente${sc?' de «'+SCEN[sc].title+'»':''}…</p>`;
   const seed=daily?daily.seed:opts.seed||1+Math.floor(Math.random()*99999);
@@ -551,6 +577,9 @@ function lostReloj(){
 function startPlay(){if(!S||!S.paused)return;S.paused=false;S.t0=Date.now();const pb=$('#playbox');if(pb)pb.remove();say('');draw();tick();clearInterval(window.__mt);window.__mt=setInterval(tick,1000)}
 function tick(){if(!S||S.done||S.paused)return;const s=Math.floor((Date.now()-S.t0)/1000),e=$('#time');if(e&&!G.opts.relax)e.textContent=clock(s);relojTick(s);if(!S.done&&s%5===0)saveGame()}
 const isFixed=p=>(p===0&&CFG[G.diff].given)||!!(S&&S.dead&&S.dead.includes(p));
+function outStory(dead){const sc=SCEN[G.scen],h=k=>(Math.imul(G.seed+k*7919,2654435761)>>>0)%1e6,ppl=G.people.slice(1).map(p=>p.job?`${p.low}, ${p.job}`:p.low);
+  const list=ppl.slice(0,-1).join('; ')+' '+yE(ppl[ppl.length-1])+' '+ppl[ppl.length-1];
+  return`${sc.intro[h(1)%sc.intro.length]} encontraron ${dead}. ${sc.close[h(2)%sc.close.length]}. ${cap(sc.en)} estaban ${list}. Sitúa a cada cual en el mapa y descubre quién ${G.vg==='f'?'la':'lo'} mató.`}
 function listNames(){const n=G.people.slice(1).map(p=>p.low);return n.slice(0,-1).join(', ')+' '+yE(n[n.length-1])+' '+n[n.length-1]}
 function layout(){
   
@@ -560,10 +589,10 @@ function layout(){
   const CH=G.chapter,ord=['Primera','Segunda','Tercera','Cuarta'];
   const story=CH&&CH.k>1?`${ord[CH.k-1]} noche. ${CH.k===2?'La tormenta no amaina y el puente sigue cortado.':'Es la última noche antes de que baje el río; mañana llegará la policía.'} Al amanecer, la puerta del cuarto donde habían encerrado a ${CH.prev} estaba entornada. Han encontrado ${dead}. Alguien temía lo que ${CH.prevG==='f'?'ella':'él'} pudiera contar. Por la tarde había llegado ${CH.newcomer}, empapad${CH.newG==='f'?'a':'o'} y sin saber nada. En la casa estaban ${listNames()}.`
     :CH?`Una tormenta ha cortado el único puente de Blackwood Hall y nadie podrá entrar ni salir en tres días. Esta noche, en plena cena, han encontrado ${dead}. En la casa estaban ${listNames()}. Algo te dice que no será el último crimen.`
-    :sc?sc.story(dead,listNames()):`Han encontrado ${dead}. En la casa estaban ${listNames()}. Sitúa a cada uno en el plano a partir de las declaraciones y descubre quién ${G.vg==='f'?'la':'lo'} mató.`;
+    :sc&&sc.out?outStory(dead):sc?sc.story(dead,listNames()):`Han encontrado ${dead}. En la casa estaban ${listNames()}. Sitúa a cada uno en el plano a partir de las declaraciones y descubre quién ${G.vg==='f'?'la':'lo'} mató.`;
   const badges=[G.daily?'Caso del día':'',G.weapon?`Arma: ${G.weapon.name}`:'',G.opts.liar?'Hay una declaración falsa':'',G.opts.reloj?'Contrarreloj':'',G.witness?'Testigo ocular':'',G.evidence?'Pistas físicas':'',G.opts.alibi?'Coartadas':'',G.opts.hora?'Una hora antes':'',G.chapter?`Capítulo ${G.chapter.k} de ${G.chapter.n}`:'',G.opts.relax?'Modo relajado':''].filter(Boolean);
   const num=G.code?`<button class="ccode" id="bCode" title="Copiar el código">Exp. ${G.code}</button>`:'';
-  $('#app').innerHTML=`<div class="top"><div><h1>${G.chapter?`Noche ${G.chapter.k} de ${G.chapter.n}`:sc?sc.title:G.daily?'Caso del día':'Caso '+cfg.label.toLowerCase()}</h1><div class="case">${G.chapter?sc.title:sc?sc.author+' · ':''}${G.chapter?'':G.daily?G.daily.label+' · '+num:num}${G.opts.relax?' · sin cronómetro':' · <span id="time">0:00</span>'}</div></div><button class="btn" id="bNew">Salir</button></div>
+  $('#app').innerHTML=`<div class="top"><div><h1>${G.chapter?`Noche ${G.chapter.k} de ${G.chapter.n}`:G.daily&&sc?'Caso del día: '+sc.short:sc?sc.title:G.daily?'Caso del día':'Caso '+cfg.label.toLowerCase()}</h1><div class="case">${G.chapter?sc.title:sc&&sc.author?sc.author+' · ':''}${G.chapter?'':G.daily?G.daily.label+' · '+num:num}${G.opts.relax?' · sin cronómetro':' · <span id="time">0:00</span>'}</div></div><button class="btn" id="bNew">Salir</button></div>
   <div class="story">${CH&&CH.k>1?recapHTML():''}<p>${esc(story)}</p>${CH&&CH.k>1?'<p><b>Manchas de sangre:</b> marcan dónde cayeron las víctimas de las noches anteriores. Se pueden pisar.</p>':''}${G.weapon?`<p>Falta el arma: <b>${esc(G.weapon.name)}</b>. Estaba en la sala del crimen, junto al asesino.</p>`:''}${G.opts.liar?'<p><b>Atención:</b> una de las declaraciones es falsa.</p>':''}${G.witness?`<p><b>Testigo:</b> ${esc(cap(G.witness.name))} estaba en ${cellTxt(G.witness.cell)} (la figura con el ojo). No cuenta como persona: no ocupa fila ni columna, pero nadie más pudo estar en su casilla.</p>`:''}${G.opts.hora?'<p><b>Una hora antes:</b> el crimen fue a las 23:00. Sabes dónde estaban algunos a las 22:00; en esa hora cada uno pudo quedarse en su habitación o pasar a una contigua (que comparta pared con ella).</p>':''}${G.evidence?'<p><b>Pistas físicas:</b> los indicios numerados del plano pertenecen cada uno a un único sospechoso. Descubre a quién por su retrato.</p>':''}${G.opts.reloj&&G.night?`<p><b>Día y noche:</b> en la abadía los días pasan, y cada amanecer trae un nuevo cadáver, y quien muere se lleva sus declaraciones. Cada muerte resta puntos; si mueren todos los inocentes, el asesino escapa.</p>`:''}${G.opts.reloj&&!G.night?`<p><b>Contrarreloj:</b> cada ${fmt(G.kiv)} el asesino vuelve a matar. Su cadáver aparece donde estaba y sus declaraciones se pierden con él: léelas mientras puedas. Cada muerte resta puntos. Si mueren todos los inocentes, escapa.</p>`:''}${badges.length?`<div class="badges">${badges.map(b=>`<span>${esc(b)}</span>`).join('')}</div>`:''}</div>
   ${S.paused?`<div class="playbox" id="playbox"><button class="btn pri play" id="bPlay">▶ Empezar la investigación</button><p>El reloj está parado y las declaraciones, ocultas. Lee la historia y las reglas, y estudia el plano con calma: fíjate en qué muebles se pueden pisar.</p></div>`:''}
   ${G.opts.reloj?'<div class="crono" id="crono" role="status" aria-live="polite"></div>':''}
@@ -626,7 +655,7 @@ function draw(){
   const hl=S.paused?[]:items.filter(x=>x.c.t==='was');if(hl.length)html+=`<div class="pc hrc"><div class="fx hr">22:00</div><div><small>Una hora antes · 22:00 (el crimen fue a las 23:00)</small><ul>${li(hl)}</ul></div></div>`;
   if(al.length)html+=`<div class="pc alc"><div class="fx">⇄</div><div><small>Coartadas</small><ul>${li(al)}</ul></div></div>`;
   html+=G.people.map((pp,p)=>{const dd=S.dead&&S.dead.includes(p),role=p===0?'Víctima':dd?(pp.g==='f'?'Asesinada':'Asesinado'):pp.g==='f'?'Sospechosa':'Sospechoso';
-    return`<div class="pc${dd?' dead':''}" data-p="${p}">${polaroid(pp,p)}<div><small>${role} · ${who(p)}</small>${quoteOf(p)}<ul>${list(p)}</ul></div></div>`}).join('');
+    return`<div class="pc${dd?' dead':''}" data-p="${p}">${polaroid(pp,p)}<div><small>${role}${pp.job?' · '+esc(pp.job.replace(/^(el|la) /,'')):''} · ${who(p)}</small>${quoteOf(p)}<ul>${list(p)}</ul></div></div>`}).join('');
   if(G.weapon)html+=`<div class="pc" data-p="${N}">${weaponCard(G)}<div><small>${esc(cap(G.weapon.name))} · ${who(N)}</small><ul>${list(N)}</ul></div></div>`;
   $('#people').innerHTML=html;
   saveGame();
@@ -733,6 +762,8 @@ const ACT_NEAR={piano:'tocaba distraídamente el piano',estanteria:'rebuscaba en
   carrito:'se servía algo del carrito',mostrador:'esperaba junto al mostrador',reloj:'comprobaba la hora en el reloj de pie, una y otra vez',armadura:'examinaba una vieja armadura',
   globo:'hacía girar el globo terráqueo',mesa:'jugaba un solitario sobre la mesa',banera:'se lavaba las manos con demasiado cuidado',planta:'fingía interesarse por las plantas',
   caldera:'echaba carbón a la caldera',sacas:'hurgaba entre las sacas de correo',baul:'registraba un viejo baúl',maniqui:'ajustaba un vestido sobre un maniquí',salvavidas:'contemplaba el agua apoyado en la borda'};
+Object.assign(ACT_ON,{tocon:['descansaba sentado en un tocón','afilaba una navaja sentado en un tocón'],pasadera:['cruzaba el arroyo saltando de piedra en piedra','se había quedado quieto sobre una pasadera, mirando el agua'],paja:['mordisqueaba una brizna sentado en una bala de paja'],bancop:['esperaba en un banco de piedra'],bancopq:['daba de comer a las palomas desde un banco'],felpudo:['buscaba las llaves en el felpudo'],redes:['remendaba unas redes'],barca:['achicaba agua de una barca','fumaba tumbado en una barca'],losa:['leía en voz baja el nombre de una losa'],grada:['miraba la pista vacía desde la grada'],banqueta:['se ataba los cordones en una banqueta'],caballito:['daba vueltas, solo, en un caballito del tiovivo']});
+Object.assign(ACT_NEAR,{hoguera:'avivaba la hoguera',tienda:'recogía algo a toda prisa en su tienda de campaña',pozo:'sacaba agua del pozo',yunque:'golpeaba el hierro en el yunque',fragua:'atizaba la fragua',espantapajaros:'enderezaba el espantapájaros',velador:'removía un café ya frío',quiosco:'hojeaba el periódico de la tarde',contenedor:'rebuscaba en un contenedor',faro:'vigilaba la luz del faro',noray:'amarraba un cabo a un noray',balanza:'pesaba la última caja de pescado',panteon:'rezaba ante un panteón',tumba:'dejaba flores en una tumba',cipres:'se resguardaba bajo un ciprés',noria:'miraba la noria inmóvil',puesto:'cerraba su puesto de feria',caravana:'entraba y salía de su caravana',diana:'recogía los dardos del tiro al blanco'});
 const ACT_ANY=['esperaba en silencio, con la mirada perdida','fumaba un cigarrillo tras otro','releía una carta arrugada','hacía como que no oía nada','apuntaba algo en una libreta','caminaba de un lado a otro'];
 const ACT_MONK=['desgranaba las cuentas de un rosario','murmuraba una oración','repasaba un pergamino a la luz de una vela','meditaba en silencio','vigilaba la puerta con recelo','recitaba salmos de memoria'];
 const LINKS=['Un detalle lo confirmaba:','Su propia declaración lo situaba allí:','Los hechos no dejaban dudas:','El detective lo había anotado:'];
@@ -875,7 +906,7 @@ function addNotebook(t,pts){const b=store.get(BOOK_K,[]),m=G.murderer,pm=G.peopl
     diff:CFG[G.diff].label,who:{name:pm.name,tag:pm.tag,ini:pm.ini,color:pm.color,bg:pm.bg,g:pm.g,av:pm.av},victim:G.victim,place:roomTxt(G.room[G.pos[0]]),
     weapon:G.weapon?G.weapon.name:'',motive:motiveOf(G),t,relax:!!G.opts.relax,pts,h:S.hints+S.dd});
   store.set(BOOK_K,b.slice(-300))}
-const bookTitle=g=>g.chapter?`Caso por capítulos · noche ${g.chapter.k}`:g.scen?SCEN[g.scen].title:g.daily?'Caso del día · '+g.daily.label:'Caso '+CFG[g.diff].label.toLowerCase();
+const bookTitle=g=>g.chapter?`Caso por capítulos · noche ${g.chapter.k}`:g.daily?'Caso del día · '+g.daily.label:g.scen?SCEN[g.scen].title:g.daily?'Caso del día · '+g.daily.label:'Caso '+CFG[g.diff].label.toLowerCase();
 function bookOpen(){const b=store.get(BOOK_K,[]);let e=G.code?b.find(x=>x.code===G.code&&x.st==='open'):null;
   if(!e){e={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),st:'open',code:G.code||'',sc:G.scen||'',lv:lvKey(G),title:bookTitle(G),diff:CFG[G.diff].label,fav:!!b.find(x=>x.code&&x.code===G.code&&x.fav)};b.push(e)}
   e.d=Date.now();G.bookId=e.id;store.set(BOOK_K,b.slice(-300))}
@@ -916,7 +947,7 @@ function notebookScreen(){
   $('#bBack').onclick=start;scrollTo(0,0)}
 /* ---------- estilos visuales ---------- */
 const THEME_K='murdoku-theme',THEMES_UI=[['clasico','Clásico','Biblioteca victoriana: pergamino, oro y retratos en sepia',['#17241d','#e8c766','#f3e8cf']],['noir','Cine negro','Gabardinas, pósits, polaroids e hilo rojo',['#121418','#c0392b','#f2e27d']],['cozy','Acogedor','Colores suaves, dibujos amables y letra redonda',['#f3e9ee','#e8813a','#5b8fd6']],['cyber','Cyberpunk','Neón, implantes y lluvia ácida en la ciudad',['#070a12','#00e5ff','#ff2a6d']],['retro','Retro 80','Recreativas, cartuchos, cintas VHS y sintetizadores',['#120626','#ff4fd8','#ffd23f']],['pixel','Pixel 16 bits','Aventura gráfica de los 90: sprites, paleta limitada y verbos',['#262b44','#feae34','#63c74d']]];
-function applyTheme(t,keep=true){t=THEMES_UI.some(x=>x[0]===t)?t:'clasico';window.MTHEME=t;document.body.className='t-'+t;setBoardTheme(t);if(keep)store.set(THEME_K,t)}
+function applyTheme(t,keep=true){t=THEMES_UI.some(x=>x[0]===t)||(!keep&&DAILY_STYLES.includes(t))?t:'clasico';window.MTHEME=t;document.body.className='t-'+t;setBoardTheme(t);if(keep)store.set(THEME_K,t)}
 applyTheme(store.get(THEME_K,'clasico'));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S&&S.cell>=0)closePop()});
 start();
