@@ -402,8 +402,8 @@ function start(){{const own=store.get(THEME_K,'clasico');if(window.MTHEME&&windo
   <div class="hero"><div><p class="intro">Cada partida es un caso nuevo: una casa con sus habitaciones y muebles, un cadáver y varios sospechosos con sus declaraciones. Sitúa a todos en el plano y señala al asesino.</p>
   ${contHTML}
   <nav class="hmenu" aria-label="Menú principal">
-    <button class="hm big" data-go="new"><b>Nuevo caso</b><span>Normal, por capítulos o especial</span></button>
-    <button class="hm daily-hm" data-go="daily"><b>Caso del día${done?' <i class="ok">resuelto</i>':''}</b><span class="teaser">Hoy: ${esc(di.teaser)}${di.mech?` · ${esc(di.mech)}`:''}.</span><span>${esc(di.label)} · el mismo para todos, con ranking</span></button>
+    <button class="hm big daily-hm" data-go="daily"><b>Caso del día${done?' <i class="ok">resuelto</i>':''}</b><span class="teaser">Hoy: ${esc(di.teaser)}${di.mech?` · ${esc(di.mech)}`:''}.</span><span>${esc(di.label)} · el mismo para todos, con ranking</span></button>
+    <button class="hm" data-go="new"><b>Nuevo caso</b><span>Normal, por capítulos o especial</span></button>
     <div class="hm2"><button class="hm" data-go="stats"><b>Estadísticas</b><span>${n?`${n} caso${n>1?'s':''} resuelto${n>1?'s':''}`:'Tus tiempos y progreso'}</span></button><button class="hm" data-go="book"><b>Cuaderno</b><span>${nb?`${nb} caso${nb>1?'s':''} archivado${nb>1?'s':''}`:'Tus casos cerrados'}</span></button></div>
     <div class="hm2"><button class="hm" data-go="style"><b>Estilo</b><span>${esc((THEMES_UI.find(x=>x[0]===window.MTHEME)||THEMES_UI[0])[1])}</span></button><button class="hm" data-go="rules"><b>Reglas</b><span>Cómo se juega</span></button></div>
   </nav></div>
