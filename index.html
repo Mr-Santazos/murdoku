@@ -618,6 +618,15 @@ body.t-pixel .avpick svg,body.t-pixel .dav svg,body.t-pixel .avprev svg{border-r
 body.t-pixel .note,body.t-pixel p{line-height:1.45}
 body.t-pixel a{color:#2ce8f5}
 body.t-pixel .pop,body.t-pixel #pop{border-radius:0}
+.nbtabs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+.nbtools .ccode{font-size:12px;white-space:nowrap}.nbtools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}.nbtools .btn{padding:6px 10px;font-size:13px}
+.star{background:none;border:0;font-size:22px;line-height:1;cursor:pointer;color:#b8a27a;padding:2px 4px}.star.on{color:#e0a800}.star:disabled{opacity:.3;cursor:default}
+.nbq{width:100%;aspect-ratio:.82;display:grid;place-items:center;font:700 54px Georgia,serif;opacity:.35;border:2px dashed currentColor;border-radius:6px}
+.nbc.open{opacity:.92}.nbc.open .stamp{border-color:#7a6a55;color:#7a6a55}
+.lnk{background:none;border:0;padding:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit}
+.reccode{white-space:pre-wrap;word-break:break-all;font:14px/1.6 ui-monospace,Menlo,Consolas,monospace;padding:10px;border:1px dashed currentColor;border-radius:6px;user-select:all}
+body.t-pixel .star{color:#5a6988}body.t-pixel .star.on{color:#fee761}body.t-pixel .nbq{border-radius:0;border:3px dashed #5a6988;font-family:'Press Start 2P',monospace;font-size:30px}
+body.t-pixel .reccode{border-radius:0;font-family:'Press Start 2P',monospace;font-size:10px;line-height:2}
 .instrow{margin:22px 0 8px}.instrow .hm{border-style:dashed}
 </style>
 </head>
@@ -1651,6 +1660,7 @@ ${G&&G.opts.liar?'<li><b>Mentiroso:</b> exactamente una de las declaraciones es 
 <li>Toca una declaración para tacharla.</li></ul>`;
 
 /* ---------- estadísticas (en este navegador) ---------- */
+let cloudFavs={save:list=>nube.put('favoritos',{favs:list},{doc:rkIds().id,public:false}),load:()=>nube.get('favoritos',rkIds().id).then(d=>(d&&d.data&&d.data.favs)||[]),code:()=>{const{id,key}=rkIds();return(id+key).match(/.{1,6}/g).join('-')},restore:c=>{const h=String(c||'').toLowerCase().replace(/[^0-9a-f]/g,'');if(h.length!==72)return false;store.set('murdoku-player',h.slice(0,24));store.set('murdoku-key',h.slice(24));return true}};
 let onSolved=e=>{if(!/^https:/.test(SHEETS_URL))return;const go=()=>nube.log('partidas',{...e,nombre:detName()||'Detective'}).catch(()=>{});go()};
 let homeExtras=()=>{const app=document.getElementById('app');if(!app||matchMedia('(display-mode: standalone)').matches||navigator.standalone)return;
   app.insertAdjacentHTML('beforeend',`<div class="instrow"><button class="hm" id="bInstall"><b>Instalar Murdoku</b><span>Como una app en tu pantalla de inicio, con su icono y sin barra del navegador</span></button></div>`);
@@ -2095,6 +2105,7 @@ async function newGame(diff,sc,opts={},daily=null){
   if(opts.chap||opts.chapter){G.chapter={...(opts.chapter||{k:1,n:3,ts:[],hs:[],nights:[],culprits:[],reserve:G.extras||[],newcomers:[]}),layout:{mask:G.mask,room:G.room,rooms:G.rooms,ov:G.ov},doors:G.doors};
     delete G.opts.obj;delete G.opts.extras;delete G.extras;const ex=[2,1,0][G.chapter.k-1]||0;if(ex&&G.reserve)G.clues.push(...G.reserve.splice(0,ex))}
   {const own=store.get(THEME_K,'clasico');G.theme=window.MTHEME;G.forceTheme=window.MTHEME!==own?window.MTHEME:null;G.code=opts.code||caseCode(G,G.theme)}
+  bookOpen();
   const n=G.N+(G.weapon?1:0);
   S={place:Array(n).fill(-1),marks:new Set(),notes:new Map(),struck:new Set(),hist:[],cell:-1,hints:0,dd:0,wrong:0,t0:Date.now(),done:false,flag:-1,dead:[],paused:true};
   if(CFG[diff].given)S.place[0]=G.pos[0];
@@ -2135,7 +2146,7 @@ function relojTick(s){if(!G.opts.reloj||S.done)return;
   if(G.night){const bz=$('.bz'),nt=(G.kiv-(s%G.kiv))<=G.night;if(bz){bz.classList.toggle('night',nt&&!S.done);if(S.dead.length>before){bz.classList.remove('dawn');void bz.offsetWidth;bz.classList.add('dawn')}}const c=$('#crono');if(c)c.classList.toggle('nt',nt)}
   const c=$('#crono');if(c&&!S.done)c.innerHTML=cronoHTML(s)}
 function lostReloj(){
-  S.done=true;clearSave();clearInterval(window.__mt);
+  S.done=true;clearSave();bookMark('lost');clearInterval(window.__mt);
   const st=loadStats(),k=lvKey(G);st.lost=st.lost||{};st.lost[k]=(st.lost[k]||0)+1;saveStats(st);
   try{onSolved({nivel:k,codigo:G.code||'',dificultad:G.diff,escenario:G.scen||'',semilla:G.seed,t:Math.floor((Date.now()-S.t0)/1000),resultado:'perdido',muertes:S.dead.length,mecanicas:Object.keys(G.opts||{}).filter(x=>G.opts[x]).join(',')})}catch(e){}
   const m=G.murderer;
@@ -2466,20 +2477,49 @@ function chapterFinal(){
 /* ---------- cuaderno del detective (en este navegador) ---------- */
 const BOOK_K='murdoku-cuaderno';
 const motiveOf=g=>MOTIVES[(Math.abs(Math.imul(g.seed+2*7919,2654435761))%1e6)%MOTIVES.length];
-function addNotebook(t,pts){const b=store.get(BOOK_K,[]),m=G.murderer,pm=G.people[m];
-  b.push({d:Date.now(),sc:G.scen||'',lv:lvKey(G),title:G.chapter?`Caso por capítulos · noche ${G.chapter.k}`:G.scen?SCEN[G.scen].title:G.daily?'Caso del día · '+G.daily.label:'Caso nº '+String(G.seed%100000).padStart(5,'0'),
+function addNotebook(t,pts){const b=store.get(BOOK_K,[]),m=G.murderer,pm=G.people[m],ix=G.bookId?b.findIndex(x=>x.id===G.bookId):-1,prev=ix>=0?b.splice(ix,1)[0]:{};
+  b.push({...prev,id:G.bookId||prev.id,st:'closed',code:G.code||'',d:Date.now(),sc:G.scen||'',lv:lvKey(G),title:bookTitle(G),
     diff:CFG[G.diff].label,who:{name:pm.name,tag:pm.tag,ini:pm.ini,color:pm.color,bg:pm.bg,g:pm.g,av:pm.av},victim:G.victim,place:roomTxt(G.room[G.pos[0]]),
     weapon:G.weapon?G.weapon.name:'',motive:motiveOf(G),t,relax:!!G.opts.relax,pts,h:S.hints+S.dd});
   store.set(BOOK_K,b.slice(-300))}
+const bookTitle=g=>g.chapter?`Caso por capítulos · noche ${g.chapter.k}`:g.scen?SCEN[g.scen].title:g.daily?'Caso del día · '+g.daily.label:'Caso '+CFG[g.diff].label.toLowerCase();
+function bookOpen(){const b=store.get(BOOK_K,[]);let e=G.code?b.find(x=>x.code===G.code&&x.st==='open'):null;
+  if(!e){e={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),st:'open',code:G.code||'',sc:G.scen||'',lv:lvKey(G),title:bookTitle(G),diff:CFG[G.diff].label,fav:!!b.find(x=>x.code&&x.code===G.code&&x.fav)};b.push(e)}
+  e.d=Date.now();G.bookId=e.id;store.set(BOOK_K,b.slice(-300))}
+function bookMark(st){const b=store.get(BOOK_K,[]),e=b.find(x=>x.id===G.bookId);if(e){e.st=st;e.d=Date.now();store.set(BOOK_K,b)}}
+function favList(){const seen=new Set();return store.get(BOOK_K,[]).filter(x=>x.fav&&x.code&&!seen.has(x.code)&&seen.add(x.code)).map(x=>({code:x.code,title:x.title,d:x.d}))}
+let favT=null;function favSync(){if(!cloudFavs)return;clearTimeout(favT);favT=setTimeout(()=>cloudFavs.save(favList()).then(()=>{const e=$('#favSt');if(e)e.firstChild.textContent='Favoritos guardados en la nube. '},()=>{const e=$('#favSt');if(e)e.firstChild.textContent='No se han podido guardar en la nube; se reintentará. '}),800)}
+async function favPull(){if(!cloudFavs)return 0;let r;try{r=await cloudFavs.load()}catch(e){return-1}if(!Array.isArray(r))return 0;const b=store.get(BOOK_K,[]);let n=0;
+  for(const f of r){if(!f||!f.code)continue;const has=b.filter(x=>x.code===f.code);if(has.length){if(!has.some(x=>x.fav)){has[has.length-1].fav=true;n++}}else{b.unshift({id:'f'+f.code,st:'saved',code:f.code,title:f.title||'Caso guardado',d:f.d||Date.now(),fav:true});n++}}
+  if(n)store.set(BOOK_K,b);return n}
+function playCode(code){const r=parseCode(code);if(r.err){say(r.err);return}const M=mods();guardNew(()=>{applyTheme(r.theme,false);newGame(r.diff,r.sc,{...r.opts,seed:r.seed,code:r.code,relax:M.relax})})}
+let nbF='all';
+function recoveryBox(){if(!cloudFavs)return;const c=cloudFavs.code();$('#mbox').innerHTML=`<h2>Código de recuperación</h2><p>Si se borran los datos de este navegador o cambias de dispositivo, pega este código para recuperar tus favoritos y tu puesto en el ranking. Guárdalo en un lugar seguro y no lo compartas.</p><pre class="reccode">${c}</pre><div class="tools"><button class="btn" id="rCopy">Copiar</button></div><h3 class="sec">Recuperar desde otro dispositivo</h3><input id="recIn" class="codein" placeholder="Pega aquí tu código" autocomplete="off" spellcheck="false"><p class="cerr" id="recErr"></p><div class="tools"><button class="btn pri" id="rGo">Recuperar</button><button class="btn" id="rX">Cerrar</button></div>`;
+  $('#modal').classList.add('open');$('#rX').onclick=()=>$('#modal').classList.remove('open');$('#rCopy').onclick=()=>{try{navigator.clipboard.writeText(c)}catch(e){}$('#rCopy').textContent='Copiado'};
+  $('#rGo').onclick=async()=>{const ok=cloudFavs.restore($('#recIn').value);if(!ok){$('#recErr').textContent='Ese código no es válido.';return}$('#recErr').textContent='Recuperando…';const n=await favPull();$('#modal').classList.remove('open');window.__favPulled=1;say(n<0?'No se ha podido conectar con la nube.':`Recuperado. ${n} favorito${n===1?'':'s'} nuevo${n===1?'':'s'}.`);notebookScreen()}}
 function notebookScreen(){
   S=null;G=null;clearInterval(window.__mt);
-  const b=store.get(BOOK_K,[]).slice().reverse(),done=new Set(b.map(x=>x.sc).filter(Boolean)),all=AUTHORS.flatMap(([a,ks])=>ks);
-  $('#app').innerHTML=`<div class="top"><div><h1>Cuaderno del detective</h1><div class="case">${b.length} caso${b.length===1?'':'s'} archivado${b.length===1?'':'s'} en este navegador</div></div><button class="btn" id="bBack">Volver</button></div>
+  if(cloudFavs&&!window.__favPulled){window.__favPulled=1;favPull().then(n=>{if(n>0)notebookScreen()})}
+  const b=store.get(BOOK_K,[]).slice().reverse(),done=new Set(b.filter(x=>(x.st||'closed')==='closed').map(x=>x.sc).filter(Boolean)),all=AUTHORS.flatMap(([a,ks])=>ks);
+  $('#app').innerHTML=`<div class="top"><div><h1>Cuaderno del detective</h1><div class="case">${b.filter(x=>(x.st||'closed')==='closed').length} resueltos · ${b.filter(x=>x.st==='open'||x.st==='lost').length} sin resolver · ${b.filter(x=>x.fav).length} ★</div></div><button class="btn" id="bBack">Volver</button></div>
   <h2 class="sec">Colección de escenarios · ${done.size} de ${all.length}</h2><div class="nbcol">${AUTHORS.map(([a,ks])=>ks.map(k=>`<span class="${done.has(k)?'on':''}" title="${esc(a)}">${done.has(k)?'✓ ':''}${esc(SCEN[k].title)}</span>`).join('')).join('')}</div>
-  ${b.length?`<h2 class="sec">Casos cerrados</h2><div class="nb">${b.map((x,k)=>`<article class="nbc"><div class="nbp">${polaroid({...x.who,tag:x.who.tag,av:x.who.av},k)}<span class="stamp">Culpable</span></div><div class="nbt"><small>${new Date(x.d).toLocaleDateString('es-ES',{day:'numeric',month:'long',year:'numeric'})} · ${esc(x.sc?'Especial':x.diff)}</small><h3>${esc(x.title)}</h3>
-    <p><b>${esc(x.who.name)}</b> mató a ${esc(x.victim)} en ${esc(x.place)}${x.weapon?` con ${esc(x.weapon)}`:''}.</p><p class="mot">Móvil: ${esc(x.motive)}.</p>${x.brain?`<p class="nbm">Quien movía los hilos: <b>${esc(x.brain)}</b>${x.found?' · descubierto por ti':''}</p>`:''}
-    <p class="nbm">${x.relax?'Sin cronómetro':fmt(x.t)}${x.h?` · ${x.h} pista${x.h>1?'s':''}`:' · sin pistas'}${x.pts!=null?` · ${x.pts} puntos`:''}</p></div></article>`).join('')}</div>`
-  :'<div class="story"><p>Todavía no has cerrado ningún caso. Cada vez que atrapes a un culpable, su ficha quedará archivada aquí.</p></div>'}`;
+  <div id="nbw"><div class="nbtabs">${[['all','Todos'],['closed','Resueltos'],['open','Abiertos'],['fav','★ Favoritos']].map(([k,l])=>`<button class="tab${k===nbF?' on':''}" data-nbf="${k}">${l}</button>`).join('')}</div>
+  ${cloudFavs?`<p class="note" id="favSt">Tus favoritos se guardan en la nube. <button class="lnk" id="bRec">Código de recuperación</button></p>`:''}
+  <div class="nb">${(()=>{const sv=getSave(),cur=sv&&sv.G&&sv.G.bookId,L=b.filter(x=>nbF==='all'||(nbF==='fav'?x.fav:nbF==='open'?(x.st==='open'||x.st==='lost'||x.st==='saved'):(x.st||'closed')==='closed'));
+    if(!L.length)return`<div class="story"><p>${nbF==='fav'?'Marca con la estrella los casos que quieras guardar.':nbF==='open'?'No tienes casos abiertos.':'Todavía no has cerrado ningún caso. Cada vez que atrapes a un culpable, su ficha quedará archivada aquí.'}</p></div>`;
+    return L.map((x,k)=>{const st=x.st||'closed',closed=st==='closed',dt=new Date(x.d).toLocaleDateString('es-ES',{day:'numeric',month:'long',year:'numeric'});
+      const tools=`<div class="nbtools">${x.code?`<button class="ccode" data-cp="${esc(x.code)}" title="Copiar el código">Exp. ${esc(x.code)}</button>`:''}<button class="star${x.fav?' on':''}" data-fav="${esc(x.id)}" ${x.code?'':'disabled'} aria-label="Favorito" title="${x.code?'Guardar en favoritos':'Este caso no tiene código'}">${x.fav?'★':'☆'}</button>${st!=='closed'&&cur===x.id?`<button class="btn" data-cont>Continuar</button>`:x.code?`<button class="btn" data-play="${esc(x.code)}">${closed?'Jugar de nuevo':'Reabrir'}</button>`:''}</div>`;
+      if(!closed)return`<article class="nbc open"><div class="nbp"><div class="nbq">?</div><span class="stamp">${st==='lost'?'Huyó':st==='saved'?'Guardado':'Abierto'}</span></div><div class="nbt"><small>${dt}${x.diff?' · '+esc(x.sc?'Especial':x.diff):''}</small><h3>${esc(x.title)}</h3><p>${st==='lost'?'El asesino acabó con todos antes de que lo detuvieras.':st==='saved'?'Caso recuperado de tus favoritos.':'Caso abierto · sin resolver.'}</p>${tools}</div></article>`;
+      return`<article class="nbc"><div class="nbp">${polaroid({...x.who,tag:x.who.tag,av:x.who.av},k)}<span class="stamp">Culpable</span></div><div class="nbt"><small>${dt} · ${esc(x.sc?'Especial':x.diff)}</small><h3>${esc(x.title)}</h3>
+    <p><b>${esc(x.who.name)}</b> mató ${/^el /i.test(x.victim)?'al '+esc(x.victim.slice(3)):'a '+esc(x.victim)} en ${esc(x.place)}${x.weapon?` con ${esc(x.weapon)}`:''}.</p><p class="mot">Móvil: ${esc(x.motive)}.</p>${x.brain?`<p class="nbm">Quien movía los hilos: <b>${esc(x.brain)}</b>${x.found?' · descubierto por ti':''}</p>`:''}
+    <p class="nbm">${x.relax?'Sin cronómetro':fmt(x.t)}${x.h?` · ${x.h} pista${x.h>1?'s':''}`:' · sin pistas'}${x.pts!=null?` · ${x.pts} puntos`:''}</p>${tools}</div></article>`}).join('')})()}</div></div>`;
+  $('#nbw').onclick=e=>{const t=e.target;
+    const f=t.closest('[data-nbf]');if(f){nbF=f.dataset.nbf;notebookScreen();return}
+    const cp=t.closest('[data-cp]');if(cp){const c=cp.dataset.cp;try{navigator.clipboard.writeText(c).then(()=>say('Código copiado: '+c),()=>say('Código: '+c))}catch(e){say('Código: '+c)}return}
+    const fv=t.closest('[data-fav]');if(fv&&!fv.disabled){const bb=store.get(BOOK_K,[]),e=bb.find(x=>x.id===fv.dataset.fav);if(e){const on=!e.fav;bb.forEach(x=>{if(x.code===e.code)x.fav=on});store.set(BOOK_K,bb);favSync();notebookScreen()}return}
+    const pl=t.closest('[data-play]');if(pl){playCode(pl.dataset.play);return}
+    if(t.closest('[data-cont]')){resume();return}
+    if(t.closest('#bRec'))recoveryBox()};
   $('#bBack').onclick=start;scrollTo(0,0)}
 /* ---------- estilos visuales ---------- */
 const THEME_K='murdoku-theme',THEMES_UI=[['clasico','Clásico','Biblioteca victoriana: pergamino, oro y retratos en sepia',['#17241d','#e8c766','#f3e8cf']],['noir','Cine negro','Gabardinas, pósits, polaroids e hilo rojo',['#121418','#c0392b','#f2e27d']],['cozy','Acogedor','Colores suaves, dibujos amables y letra redonda',['#f3e9ee','#e8813a','#5b8fd6']],['cyber','Cyberpunk','Neón, implantes y lluvia ácida en la ciudad',['#070a12','#00e5ff','#ff2a6d']],['retro','Retro 80','Recreativas, cartuchos, cintas VHS y sintetizadores',['#120626','#ff4fd8','#ffd23f']],['pixel','Pixel 16 bits','Aventura gráfica de los 90: sprites, paleta limitada y verbos',['#262b44','#feae34','#63c74d']]];
