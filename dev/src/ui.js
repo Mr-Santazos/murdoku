@@ -88,7 +88,7 @@ const NORMAL_STYLES=['clasico','noir','cozy','cyber','retro','pixel'];
 const DAILY_EPOCH=Date.UTC(2026,11,1),DAILY_GAP=28;
 const ENV_TXT={bosque:'un crimen en el bosque',aldea:'un crimen en la aldea',ciudad:'un crimen en la ciudad',puerto:'un crimen en el puerto',cementerio:'un crimen en el cementerio',feria:'un crimen en la feria'};
 const STYLE_TXT={acuarela:'pintado en acuarela',plano:'sobre un plano de arquitecto',grabado:'en blanco y negro de periódico',gotico:'en clave de terror gótico',western:'al estilo del lejano oeste',
-  clasico:'en estilo clásico',noir:'en cine negro',cozy:'en estilo acogedor',cyber:'en versión cyberpunk',retro:'con estética retro de los 80',pixel:'en pixel art de 16 bits'};
+  clasico:'en estilo clásico',noir:'en cine negro',cozy:'en tonos pastel',cyber:'en versión cyberpunk',retro:'con estética retro de los 80',pixel:'en pixel art de 16 bits'};
 const DAILY_MECH={5:['wit','con testigo ocular'],6:['ev','con pistas físicas'],0:['weapon','con arma del crimen']};
 const dayIndex=d=>Math.round((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-DAILY_EPOCH)/864e5);
 const DAILY_SEQ=[];
@@ -927,7 +927,7 @@ function notebookScreen(){
     if(t.closest('#bRec'))recoveryBox()};
   $('#bBack').onclick=start;scrollTo(0,0)}
 /* ---------- estilos visuales ---------- */
-const THEME_K='murdoku-theme',THEMES_UI=[['clasico','Clásico','Biblioteca victoriana: pergamino, oro y retratos en sepia',['#17241d','#e8c766','#f3e8cf']],['noir','Cine negro','Gabardinas, pósits, polaroids e hilo rojo',['#121418','#c0392b','#f2e27d']],['cozy','Acogedor','Colores suaves, dibujos amables y letra redonda',['#f3e9ee','#e8813a','#5b8fd6']],['cyber','Cyberpunk','Neón, implantes y lluvia ácida en la ciudad',['#070a12','#00e5ff','#ff2a6d']],['retro','Retro 80','Recreativas, cartuchos, cintas VHS y sintetizadores',['#120626','#ff4fd8','#ffd23f']],['pixel','Pixel 16 bits','Aventura gráfica de los 90: sprites, paleta limitada y verbos',['#262b44','#feae34','#63c74d']]];
+const THEME_K='murdoku-theme',THEMES_UI=[['clasico','Clásico','Biblioteca victoriana: pergamino, oro y retratos en sepia',['#17241d','#e8c766','#f3e8cf']],['noir','Cine negro','Gabardinas, pósits, polaroids e hilo rojo',['#121418','#c0392b','#f2e27d']],['cozy','Pastel','Colores pastel, dibujos amables y letra redonda',['#f3e9ee','#e8813a','#5b8fd6']],['cyber','Cyberpunk','Neón, implantes y lluvia ácida en la ciudad',['#070a12','#00e5ff','#ff2a6d']],['retro','Retro 80','Recreativas, cartuchos, cintas VHS y sintetizadores',['#120626','#ff4fd8','#ffd23f']],['pixel','Pixel 16 bits','Aventura gráfica de los 90: sprites, paleta limitada y verbos',['#262b44','#feae34','#63c74d']]];
 function applyTheme(t,keep=true){t=THEMES_UI.some(x=>x[0]===t)||(!keep&&DAILY_STYLES.includes(t))?t:'clasico';window.MTHEME=t;document.body.className='t-'+t;setBoardTheme(t);if(keep)store.set(THEME_K,t)}
 applyTheme(store.get(THEME_K,'clasico'));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S&&S.cell>=0)closePop()});

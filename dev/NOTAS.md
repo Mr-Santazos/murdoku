@@ -54,7 +54,7 @@ Formato `MECÁNICAS-NIVEL-AÑO-SEMILLA`, por ejemplo `TH-ME-1947-04242`.
 
 - Mecánicas: `HOM` si no hay ninguna; si no, letras en este orden: A arma, M mentiroso, R contrarreloj, T testigo, P pistas físicas, C coartadas, H una hora antes.
 - Nivel: FA, ME, DI; los entornos del diario BO (bosque), AL (aldea), CI (ciudad), PU (puerto), CE (cementerio), FE (feria); y los especiales (OE, NI, RA, NU, MS, VI, CM, NQ, SB, LP, CA, RM, FO, NR, AC). Tabla `LV_CODE` en ui.js.
-- Año → estilo (`CODE_YEARS`): grabado 1750–1799, gótico 1800–1849, western 1850–1886, clásico 1887–1939, cine negro 1940–1959, acogedor 1960–1979, retro 80 1980–1989, pixel 1990–1999, acuarela 2000–2039, plano 2040–2076, cyberpunk 2077–2099. Al abrir un código se juega con ese estilo y al salir se vuelve al del jugador.
+- Año → estilo (`CODE_YEARS`): grabado 1750–1799, gótico 1800–1849, western 1850–1886, clásico 1887–1939, cine negro 1940–1959, pastel 1960–1979, retro 80 1980–1989, pixel 1990–1999, acuarela 2000–2039, plano 2040–2076, cyberpunk 2077–2099. Al abrir un código se juega con ese estilo y al salir se vuelve al del jugador.
 - Un código con nivel de entorno (BO, AL…) se juega con `diff='diario'`: da exactamente el caso del día que tuvo esa semilla y ese estilo, por ejemplo `HOM-PU-1821-09003`.
 - Semilla: 5 cifras, de 00001 a 99999.
 - Los casos por capítulos no tienen código.
