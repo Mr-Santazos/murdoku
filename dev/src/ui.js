@@ -173,7 +173,7 @@ function rkRows(all,kind){const today=dkey(new Date());
   if(kind==='day')return all.filter(r=>r.days&&r.days[today]).map(r=>{const d=r.days[today];return{id:r.id,alias:r.alias,av:r.av,avc:r.avc,...d,sc:score(d)}}).sort((a,b)=>a.sc-b.sc);
   const wk=weekKeys();return all.map(r=>{const ds=wk.filter(k=>r.days&&r.days[k]).map(k=>r.days[k]);return{id:r.id,alias:r.alias,av:r.av,avc:r.avc,n:ds.length,sc:ds.reduce((a,d)=>a+score(d),0)}}).filter(r=>r.n).sort((a,b)=>b.n-a.n||a.sc-b.sc)}
 async function rankingScreen(tab='day'){
-  S=null;G=null;clearInterval(window.__mt);
+  S=null;G=null;clearInterval(window.__mt);{const own=store.get(THEME_K,'clasico');if(window.MTHEME!==own)applyTheme(own)}
   
   $('#app').innerHTML=`<div class="top"><div><h1>Ranking</h1><div class="case">Caso del día · ${esc(dailyInfo().label)}</div></div><div class="topr">${detChip(true)}<button class="btn" id="bBack">Volver</button></div></div>
   <div class="tabs"><button class="tab${tab==='day'?' on':''}" data-t="day">Hoy</button><button class="tab${tab==='week'?' on':''}" data-t="week">Esta semana</button></div>
@@ -882,7 +882,7 @@ function chapterFinal(){
 const BOOK_K='murdoku-cuaderno';
 const motiveOf=g=>MOTIVES[(Math.abs(Math.imul(g.seed+2*7919,2654435761))%1e6)%MOTIVES.length];
 function addNotebook(t,pts){const b=store.get(BOOK_K,[]),m=G.murderer,pm=G.people[m],ix=G.bookId?b.findIndex(x=>x.id===G.bookId):-1,prev=ix>=0?b.splice(ix,1)[0]:{};
-  b.push({...prev,id:G.bookId||prev.id,st:'closed',code:G.code||'',d:Date.now(),sc:G.scen||'',lv:lvKey(G),title:bookTitle(G),
+  b.push({...prev,id:G.bookId||prev.id||Date.now().toString(36),st:'closed',code:G.code||'',d:Date.now(),sc:G.scen||'',lv:lvKey(G),title:bookTitle(G),
     diff:CFG[G.diff].label,who:{name:pm.name,tag:pm.tag,ini:pm.ini,color:pm.color,bg:pm.bg,g:pm.g,av:pm.av},victim:G.victim,place:roomTxt(G.room[G.pos[0]]),
     weapon:G.weapon?G.weapon.name:'',motive:motiveOf(G),t,relax:!!G.opts.relax,pts,h:S.hints+S.dd});
   store.set(BOOK_K,b.slice(-300))}
@@ -904,6 +904,7 @@ function recoveryBox(){if(!cloudFavs)return;const c=cloudFavs.code();$('#mbox').
 function notebookScreen(){
   S=null;G=null;clearInterval(window.__mt);
   if(cloudFavs&&!window.__favPulled){window.__favPulled=1;favPull().then(n=>{if(n>0)notebookScreen()})}
+  {const bb=store.get(BOOK_K,[]);let ch=0;bb.forEach((x,i)=>{if(!x.id){x.id='n'+i.toString(36)+(x.d||0).toString(36);ch=1}});const ids=new Set();bb.forEach((x,i)=>{if(ids.has(x.id)){x.id+='d'+i;ch=1}ids.add(x.id)});if(ch)store.set(BOOK_K,bb)}
   const b=store.get(BOOK_K,[]).slice().reverse(),done=new Set(b.filter(x=>(x.st||'closed')==='closed').map(x=>x.sc).filter(Boolean)),all=AUTHORS.flatMap(([a,ks])=>ks);
   $('#app').innerHTML=`<div class="top"><div><h1>Cuaderno del detective</h1><div class="case">${b.filter(x=>(x.st||'closed')==='closed').length} resueltos · ${b.filter(x=>x.st==='open'||x.st==='lost').length} sin resolver · ${b.filter(x=>x.fav).length} ★</div></div><button class="btn" id="bBack">Volver</button></div>
   <h2 class="sec">Colección de escenarios · ${done.size} de ${all.length}</h2><div class="nbcol">${AUTHORS.map(([a,ks])=>ks.map(k=>`<span class="${done.has(k)?'on':''}" title="${esc(a)}">${done.has(k)?'✓ ':''}${esc(SCEN[k].title)}</span>`).join('')).join('')}</div>
