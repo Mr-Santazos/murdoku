@@ -887,10 +887,12 @@ function addNotebook(t,pts){const b=store.get(BOOK_K,[]),m=G.murderer,pm=G.peopl
     weapon:G.weapon?G.weapon.name:'',motive:motiveOf(G),t,relax:!!G.opts.relax,pts,h:S.hints+S.dd});
   store.set(BOOK_K,b.slice(-300))}
 const bookTitle=g=>g.chapter?`Caso por capítulos · noche ${g.chapter.k}`:g.daily?'Caso del día · '+g.daily.label:g.scen?SCEN[g.scen].title:g.daily?'Caso del día · '+g.daily.label:'Caso '+CFG[g.diff].label.toLowerCase();
-function bookOpen(){const b=store.get(BOOK_K,[]);let e=G.code?b.find(x=>x.code===G.code&&x.st==='open'):null;
+function bookOpen(){const b=store.get(BOOK_K,[]);let e=G.code?b.filter(x=>x.code===G.code).pop():null;
+  // si el caso ya está en el cuaderno (abierto, resuelto o perdido) no se vuelve a añadir
+  if(e){if(e.st==='saved')e.st='open';if(e.st==='open')e.d=Date.now();G.bookId=e.id;store.set(BOOK_K,b);return}
   if(!e){e={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),st:'open',code:G.code||'',sc:G.scen||'',lv:lvKey(G),title:bookTitle(G),diff:CFG[G.diff].label,fav:!!b.find(x=>x.code&&x.code===G.code&&x.fav)};b.push(e)}
   e.d=Date.now();G.bookId=e.id;store.set(BOOK_K,b.slice(-300))}
-function bookMark(st){const b=store.get(BOOK_K,[]),e=b.find(x=>x.id===G.bookId);if(e){e.st=st;e.d=Date.now();store.set(BOOK_K,b)}}
+function bookMark(st){const b=store.get(BOOK_K,[]),e=b.find(x=>x.id===G.bookId);if(e&&e.st!=='closed'){e.st=st;e.d=Date.now();store.set(BOOK_K,b)}}
 function favList(){const seen=new Set();return store.get(BOOK_K,[]).filter(x=>x.fav&&x.code&&!seen.has(x.code)&&seen.add(x.code)).map(x=>({code:x.code,title:x.title,d:x.d}))}
 let favT=null;function favSync(){if(!cloudFavs)return;clearTimeout(favT);favT=setTimeout(()=>cloudFavs.save(favList()).then(()=>{const e=$('#favSt');if(e)e.firstChild.textContent='Favoritos guardados en la nube. '},()=>{const e=$('#favSt');if(e)e.firstChild.textContent='No se han podido guardar en la nube; se reintentará. '}),800)}
 async function favPull(){if(!cloudFavs)return 0;let r;try{r=await cloudFavs.load()}catch(e){return-1}if(!Array.isArray(r))return 0;const b=store.get(BOOK_K,[]);let n=0;
@@ -904,7 +906,9 @@ function recoveryBox(){if(!cloudFavs)return;const c=cloudFavs.code();$('#mbox').
 function notebookScreen(){
   S=null;G=null;clearInterval(window.__mt);
   if(cloudFavs&&!window.__favPulled){window.__favPulled=1;favPull().then(n=>{if(n>0)notebookScreen()})}
-  {const bb=store.get(BOOK_K,[]);let ch=0;bb.forEach((x,i)=>{if(!x.id){x.id='n'+i.toString(36)+(x.d||0).toString(36);ch=1}});const ids=new Set();bb.forEach((x,i)=>{if(ids.has(x.id)){x.id+='d'+i;ch=1}ids.add(x.id)});if(ch)store.set(BOOK_K,bb)}
+  {const bb=store.get(BOOK_K,[]);let ch=0;bb.forEach((x,i)=>{if(!x.id){x.id='n'+i.toString(36)+(x.d||0).toString(36);ch=1}});const ids=new Set();bb.forEach((x,i)=>{if(ids.has(x.id)){x.id+='d'+i;ch=1}ids.add(x.id)});{const rank=x=>({closed:3,lost:2}[x.st||'closed']||1),best={};bb.forEach(x=>{if(!x.code)return;const k=x.code,o=best[k];if(!o||rank(x)>rank(o)||(rank(x)===rank(o)&&(x.d||0)>(o.d||0)))best[k]=x});
+    const fav={};bb.forEach(x=>{if(x.code&&x.fav)fav[x.code]=1});const nb=bb.filter(x=>!x.code||best[x.code]===x);nb.forEach(x=>{if(x.code&&fav[x.code])x.fav=true});if(nb.length!==bb.length){bb.length=0;bb.push(...nb);ch=1}}
+    if(ch)store.set(BOOK_K,bb)}
   const b=store.get(BOOK_K,[]).slice().reverse(),done=new Set(b.filter(x=>(x.st||'closed')==='closed').map(x=>x.sc).filter(Boolean)),all=AUTHORS.flatMap(([a,ks])=>ks);
   $('#app').innerHTML=`<div class="top"><div><h1>Cuaderno del detective</h1><div class="case">${b.filter(x=>(x.st||'closed')==='closed').length} resueltos · ${b.filter(x=>x.st==='open'||x.st==='lost').length} sin resolver · ${b.filter(x=>x.fav).length} ★</div></div><button class="btn" id="bBack">Volver</button></div>
   <h2 class="sec">Colección de escenarios · ${done.size} de ${all.length}</h2><div class="nbcol">${AUTHORS.map(([a,ks])=>ks.map(k=>`<span class="${done.has(k)?'on':''}" title="${esc(a)}">${done.has(k)?'✓ ':''}${esc(SCEN[k].title)}</span>`).join('')).join('')}</div>
