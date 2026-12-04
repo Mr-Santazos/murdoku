@@ -88,6 +88,32 @@ Un caso sorpresa cada día, el mismo para todos, de 5–10 minutos.
 - **Estilos exclusivos**: acuarela, plano de arquitecto, grabado de periódico (blanco y negro), gótico de terror y western.
 - Los casos normales y especiales no cambian: comprobado que 96 casos (todos los niveles, con y sin mecánicas) salen idénticos a la versión anterior. El caso del día sí cambia respecto al antiguo plan por día de la semana.
 
+## Pendiente: creador de casos y casos de la comunidad (plan acordado)
+
+Tres entregas, cada una en un chat nuevo. Todo el texto nuevo en español (los idiomas se harán al final, cuando el juego esté terminado: inglés, portugués e italiano).
+
+1. **Editor de casos**
+   - Desde la portada o «Nuevo caso». Cómodo en móvil.
+   - Tamaño del tablero; pintar habitaciones o zonas (interior y exterior, con los suelos existentes); colocar muebles y objetos de `OB`/`DECO`; marcar casillas fuera del mapa.
+   - Víctima, sospechosos (nombre, oficio, avatar), historia y título.
+   - Opción «Generar caso» desde una semilla para partir de algo y retocarlo.
+   - Declaraciones automáticas con el generador existente.
+   - Comprobación en vivo con `solve`/`unique`: solución única, varias soluciones (mostrar una alternativa) o contradicción. Dificultad estimada con `deduce`.
+   - Probar el caso antes de publicarlo.
+2. **Pintor de piezas y declaraciones guiadas**
+   - Muebles en lienzo de 20×20 y baldosas de suelo de 12×12, con la paleta de 32 colores (`PXPAL`), lápiz, goma, relleno, espejo y deshacer. Se guardan en el formato comprimido de `px.js`.
+   - Cada pieza lleva nombre con artículo y género («una tetera») y si se puede estar encima o bloquea.
+   - Se ven en pixel en todos los estilos.
+   - **Galería compartida:** las piezas creadas quedan disponibles en el editor para cualquier autor. Se guardan una vez en la hoja (colección propia) y los casos las referencian por id.
+   - Declaraciones a mano «guiadas»: el autor elige el tipo en menús (persona, relación, objeto, habitación u otra persona). El juego redacta la frase y el autor puede reescribirla con sus palabras sin cambiar la lógica. La comprobación en vivo sigue funcionando.
+   - Botón «Completar automáticamente» para las que falten.
+   - Frases de ambiente opcionales de texto libre, que no cuentan como pista y se muestran diferenciadas.
+3. **Comunidad**
+   - Publicar en la hoja de Google (`nube`, colección de casos). Cada caso con un código propio para compartir, del estilo `COM-7F3K`.
+   - Explorar: lista con título, autor, dificultad, valoración y número de partidas; filtros. Jugar, valorar (estrellas) y añadir al cuaderno y a favoritos.
+   - Moderación: poder retirar casos o piezas desde la hoja; filtro básico de palabras en títulos y nombres.
+   - Almacenamiento: no hace falta comprimir mucho. Guardar el caso completo en JSON compacto, porque el espacio de la hoja sobra.
+
 ## Pruebas
 
 `dev/herramientas/pruebas/` tiene ejemplos con puppeteer-core y Chrome (rutas absolutas del entorno original: ajustar `executablePath`, la ruta de `node_modules` y los ficheros de fuentes de @fontsource). Para el caso diario, en una copia de depuración: `await __dbg.ng('diario',{seed:4242},'bosque')` con el estilo puesto antes con `applyTheme('grabado',false)`. Para depurar se inyecta en una copia del HTML un objeto `window.__dbg` sustituyendo `function draw(){` por `window.__dbg={g:()=>G,s:()=>S,draw:()=>draw(),ng:(d,o,sc)=>newGame(d,sc||"",o)};function draw(){`.
