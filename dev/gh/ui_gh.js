@@ -622,13 +622,13 @@ function layout(){
   ${G.opts.reloj?'<div class="crono" id="crono" role="status" aria-live="polite"></div>':''}
   <div class="game"><div><button class="vclean" id="bClean" aria-pressed="false" title="Ver el mapa sin X ni notas">Ocultar marcas</button><div class="bz"><div class="board" id="board"></div><button class="zr" id="zr" hidden>Ver plano entero</button></div>
   <p class="tipb">Toca una casilla para colocar a alguien, apuntar una nota o marcarla como vacía.${G.N>8?'<span class="pinch"> Pellizca el plano con dos dedos para ampliarlo.</span>':''}</p>
-  <div class="tools"><button class="btn" id="bUndo">Deshacer</button><button class="btn" id="bHint">Pista</button><button class="btn pri" id="bCheck">Comprobar</button></div>
+  <div class="tools"><button class="btn" id="bReset" title="Quitar todos los peones, X, notas y tachones">Limpiar</button><button class="btn" id="bUndo">Deshacer</button><button class="btn" id="bHint">Pista</button><button class="btn pri" id="bCheck">Comprobar</button></div>
   <div class="status" id="status" role="status"></div>
   <details class="rules leg"><summary>Muebles: cuáles se pueden pisar</summary><div class="legend"><b>Se puede pisar</b>${leg(o=>OB[o][3])}</div><div class="legend"><b>Bloquean la casilla</b>${leg(o=>!OB[o][3])}</div></details></div>
   <div><details class="rules"><summary>Reglas</summary>${rulesHTML()}</details><h2>Personas y declaraciones</h2><div class="people" id="people"></div></div></div>`;
   {const bc=$('#bCode');if(bc)bc.onclick=()=>{const t=G.code;const ok=()=>say('Código copiado: '+t);try{navigator.clipboard.writeText(t).then(ok,()=>say('Código: '+t))}catch(e){say('Código: '+t)}}}
   $('#bNew').onclick=()=>{if(G.test){clearInterval(window.__mt);S=null;edBack();return}const com=!!G.com;saveGame();clearInterval(window.__mt);S=null;if(com)comHome();else start();scrollTo(0,0)};
-  $('#bClean').onclick=()=>{S.clean=!S.clean;const b=$('#bClean');b.textContent=S.clean?'Mostrar marcas':'Ocultar marcas';b.setAttribute('aria-pressed',S.clean);b.classList.toggle('on',S.clean);draw()};$('#bUndo').onclick=undo;$('#bHint').onclick=()=>{if(S.paused){say('Pulsa «Empezar la investigación» para comenzar.',true);return}hintMenu()};$('#bCheck').onclick=()=>{if(S.paused){say('Pulsa «Empezar la investigación» para comenzar.',true);return}check()};
+  $('#bClean').onclick=()=>{S.clean=!S.clean;const b=$('#bClean');b.textContent=S.clean?'Mostrar marcas':'Ocultar marcas';b.setAttribute('aria-pressed',S.clean);b.classList.toggle('on',S.clean);draw()};$('#bReset').onclick=resetBoard;$('#bUndo').onclick=undo;$('#bHint').onclick=()=>{if(S.paused){say('Pulsa «Empezar la investigación» para comenzar.',true);return}hintMenu()};$('#bCheck').onclick=()=>{if(S.paused){say('Pulsa «Empezar la investigación» para comenzar.',true);return}check()};
   const bp=$('#bPlay');if(bp)bp.onclick=startPlay;
   setupZoom();
   $('#board').onclick=e=>{const b=e.target.closest('[data-i]');if(b)tap(+b.dataset.i)};
@@ -686,6 +686,8 @@ function draw(){
 }
 function say(m,err){const s=$('#status');if(!s)return;s.textContent=m;s.className='status'+(err?' err':'')}
 function snap(){S.hist.push({place:S.place.slice(),marks:[...S.marks],notes:[...S.notes].map(([k,v])=>[k,v.slice()]),struck:[...S.struck]});if(S.hist.length>300)S.hist.shift()}
+function resetBoard(){if(S.done||S.paused)return;const any=S.place.some((c,p)=>c>=0&&!isFixed(p))||S.marks.size||S.notes.size||S.struck.size;if(!any){say('El plano ya está limpio.');return}
+  snap();S.place=S.place.map((c,p)=>isFixed(p)?c:-1);S.marks=new Set();S.notes=new Map();S.struck=new Set();S.flag=-1;applyDead();closePop();say('Plano limpio. Si ha sido sin querer, pulsa Deshacer.')}
 function undo(){if(S.done)return;const h=S.hist.pop();if(!h){say('No hay nada que deshacer.');return}S.place=h.place;S.marks=new Set(h.marks);S.notes=new Map(h.notes);if(h.struck)S.struck=new Set(h.struck);S.flag=-1;applyDead();say('');draw()}
 /* ---------- menú de casilla ---------- */
 function tap(i){
@@ -984,9 +986,9 @@ function notebookScreen(){
     if(ch)store.set(BOOK_K,bb)}
   const b=store.get(BOOK_K,[]).slice().reverse(),done=new Set(b.filter(x=>(x.st||'closed')==='closed').map(x=>x.sc).filter(Boolean)),all=AUTHORS.flatMap(([a,ks])=>ks);
   $('#app').innerHTML=`<div class="top"><div><h1>Cuaderno del detective</h1><div class="case">${b.filter(x=>(x.st||'closed')==='closed').length} resueltos · ${b.filter(x=>x.st==='open'||x.st==='lost').length} sin resolver · ${b.filter(x=>x.fav).length} ★</div></div><button class="btn" id="bBack">Volver</button></div>
-  <details class="nbcold"><summary><h2 class="sec">Colección de escenarios · ${done.size} de ${all.length}</h2></summary><div class="nbcol">${AUTHORS.map(([a,ks])=>ks.map(k=>`<span class="${done.has(k)?'on':''}" title="${esc(a)}">${done.has(k)?'✓ ':''}${esc(SCEN[k].title)}</span>`).join('')).join('')}</div></details>
-  <div id="nbw">${nbFilterHTML(b)}<div class="nbtabs">${[['all','Todos'],['closed','Resueltos'],['open','Abiertos'],['fav','★ Favoritos']].map(([k,l])=>`<button class="tab${k===nbF?' on':''}" data-nbf="${k}">${l}</button>`).join('')}</div>
-  ${cloudFavs?`<p class="note" id="favSt">Tus favoritos se guardan en la nube. <button class="lnk" id="bRec">Código de recuperación</button></p>`:''}
+  <button class="btn nbcolbtn" id="bCol">Colección de escenarios · ${done.size} de ${all.length} ›</button>
+  <div id="nbw"><div class="nbtabs">${[['all','Todos'],['closed','Resueltos'],['open','Abiertos'],['fav','★ Favoritos']].map(([k,l])=>`<button class="tab${k===nbF?' on':''}" data-nbf="${k}">${l}</button>`).join('')}${cloudFavs?`<span class="favnote" id="favSt">Tus favoritos se guardan en la nube. <button class="lnk" id="bRec">Código de recuperación</button></span>`:''}</div>
+  ${nbFilterHTML(b)}
   <div class="nb">${(()=>{const sv=getSave(),cur=sv&&sv.G&&sv.G.bookId,L=b.filter(nbMatch).filter(x=>nbF==='all'||(nbF==='fav'?x.fav:nbF==='open'?(x.st==='open'||x.st==='lost'||x.st==='saved'):(x.st||'closed')==='closed'));
     if(!L.length)return`<div class="story"><p>${Object.values(nbQ).some(Boolean)?'Ningún caso coincide con los filtros.':nbF==='fav'?'Marca con la estrella los casos que quieras guardar.':nbF==='open'?'No tienes casos abiertos.':'Todavía no has cerrado ningún caso. Cada vez que atrapes a un culpable, su ficha quedará archivada aquí.'}</p></div>`;
     return L.map((x,k)=>{const st=x.st||'closed',closed=st==='closed',dt=new Date(x.d).toLocaleDateString('es-ES',{day:'numeric',month:'long',year:'numeric'});
@@ -995,6 +997,7 @@ function notebookScreen(){
       return`<article class="nbc"><div class="nbp">${polaroid({...x.who,tag:x.who.tag,av:x.who.av},k)}<span class="stamp">Culpable</span></div><div class="nbt"><small>${dt} · ${esc(x.sc?'Especial':x.diff)}</small><h3>${esc(x.title)}</h3>
     <p><b>${esc(x.who.name)}</b> mató ${/^el /i.test(x.victim)?'al '+esc(x.victim.slice(3)):'a '+esc(x.victim)} en ${esc(x.place)}${x.weapon?` con ${esc(x.weapon)}`:''}.</p><p class="mot">Móvil: ${esc(x.motive)}.</p>${x.brain?`<p class="nbm">Quien movía los hilos: <b>${esc(x.brain)}</b>${x.found?' · descubierto por ti':''}</p>`:''}
     <p class="nbm">${x.relax?'Sin cronómetro':fmt(x.t)}${x.h?` · ${x.h} pista${x.h>1?'s':''}`:' · sin pistas'}${x.pts!=null?` · ${x.pts} puntos`:''}</p>${tools}</div></article>`}).join('')})()}</div></div>`;
+  $('#bCol').onclick=()=>{$('#mbox').innerHTML=`<h2>Colección de escenarios</h2><p class="note">${done.size} de ${all.length} resueltos. Los casos especiales se juegan desde «Nuevo caso › Especial».</p>${AUTHORS.map(([a,ks])=>`<h3 class="sec">${esc(a)}</h3><div class="nbcol">${ks.map(k=>`<span class="${done.has(k)?'on':''}">${done.has(k)?'✓ ':''}${esc(SCEN[k].title)}</span>`).join('')}</div>`).join('')}<div class="tools"><button class="btn" id="colX">Cerrar</button></div>`;$('#modal').classList.add('open');$('#colX').onclick=()=>$('#modal').classList.remove('open')};
   $('#nbw').onchange=e=>{const q=e.target.closest('[data-nbq]');if(q){nbQ[q.dataset.nbq]=q.value;notebookScreen()}};
   $('#nbw').onclick=e=>{const t=e.target;if(t.closest('[data-nbclr]')){nbQ={tipo:'',dif:'',mec:'',est:''};notebookScreen();return}
     const f=t.closest('[data-nbf]');if(f){nbF=f.dataset.nbf;notebookScreen();return}
