@@ -984,7 +984,7 @@ function notebookScreen(){
     if(ch)store.set(BOOK_K,bb)}
   const b=store.get(BOOK_K,[]).slice().reverse(),done=new Set(b.filter(x=>(x.st||'closed')==='closed').map(x=>x.sc).filter(Boolean)),all=AUTHORS.flatMap(([a,ks])=>ks);
   $('#app').innerHTML=`<div class="top"><div><h1>Cuaderno del detective</h1><div class="case">${b.filter(x=>(x.st||'closed')==='closed').length} resueltos · ${b.filter(x=>x.st==='open'||x.st==='lost').length} sin resolver · ${b.filter(x=>x.fav).length} ★</div></div><button class="btn" id="bBack">Volver</button></div>
-  <h2 class="sec">Colección de escenarios · ${done.size} de ${all.length}</h2><div class="nbcol">${AUTHORS.map(([a,ks])=>ks.map(k=>`<span class="${done.has(k)?'on':''}" title="${esc(a)}">${done.has(k)?'✓ ':''}${esc(SCEN[k].title)}</span>`).join('')).join('')}</div>
+  <details class="nbcold"><summary><h2 class="sec">Colección de escenarios · ${done.size} de ${all.length}</h2></summary><div class="nbcol">${AUTHORS.map(([a,ks])=>ks.map(k=>`<span class="${done.has(k)?'on':''}" title="${esc(a)}">${done.has(k)?'✓ ':''}${esc(SCEN[k].title)}</span>`).join('')).join('')}</div></details>
   <div id="nbw">${nbFilterHTML(b)}<div class="nbtabs">${[['all','Todos'],['closed','Resueltos'],['open','Abiertos'],['fav','★ Favoritos']].map(([k,l])=>`<button class="tab${k===nbF?' on':''}" data-nbf="${k}">${l}</button>`).join('')}</div>
   ${cloudFavs?`<p class="note" id="favSt">Tus favoritos se guardan en la nube. <button class="lnk" id="bRec">Código de recuperación</button></p>`:''}
   <div class="nb">${(()=>{const sv=getSave(),cur=sv&&sv.G&&sv.G.bookId,L=b.filter(nbMatch).filter(x=>nbF==='all'||(nbF==='fav'?x.fav:nbF==='open'?(x.st==='open'||x.st==='lost'||x.st==='saved'):(x.st||'closed')==='closed'));

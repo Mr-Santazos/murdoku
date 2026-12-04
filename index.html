@@ -816,6 +816,7 @@ body.t-pixel .cmc{border-radius:0}body.t-pixel .lvb{border-radius:0;font:8px 'Pr
 body.t-pixel .pzt,body.t-pixel .pzpal button,body.t-pixel .pzcv canvas{border-radius:0}
 .nbfilt{margin:6px 0 10px}.nbfilt summary{cursor:pointer;font-weight:700;padding:6px 0}.nbfg{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;margin-top:6px}.nbfg label{display:flex;flex-direction:column;gap:3px;font-size:13px}.nbfg select{font:inherit;font-size:15px;padding:7px 8px;border-radius:8px;border:1px solid rgba(0,0,0,.25);background:rgba(255,255,255,.85);color:#222}.nbfg .btn{grid-column:1/-1;justify-self:start}
 body.t-pixel .nbfg select{border-radius:0;border:0;box-shadow:0 0 0 3px #3a4466;background:#181425;color:#ead4aa}body.t-pixel .nbfilt summary{font:400 10px/2 'Press Start 2P',monospace;color:#feae34}
+.nbcold>summary{list-style:none;cursor:pointer}.nbcold>summary::-webkit-details-marker{display:none}.nbcold>summary h2{display:inline-flex;align-items:center;gap:.4em}.nbcold>summary h2::after{content:'▸';font-size:.8em;transition:transform .2s}.nbcold[open]>summary h2::after{transform:rotate(90deg)}
 .instrow{margin:22px 0 8px}.instrow .hm{border-style:dashed}
 </style>
 </head>
@@ -3117,7 +3118,7 @@ function notebookScreen(){
     if(ch)store.set(BOOK_K,bb)}
   const b=store.get(BOOK_K,[]).slice().reverse(),done=new Set(b.filter(x=>(x.st||'closed')==='closed').map(x=>x.sc).filter(Boolean)),all=AUTHORS.flatMap(([a,ks])=>ks);
   $('#app').innerHTML=`<div class="top"><div><h1>Cuaderno del detective</h1><div class="case">${b.filter(x=>(x.st||'closed')==='closed').length} resueltos · ${b.filter(x=>x.st==='open'||x.st==='lost').length} sin resolver · ${b.filter(x=>x.fav).length} ★</div></div><button class="btn" id="bBack">Volver</button></div>
-  <h2 class="sec">Colección de escenarios · ${done.size} de ${all.length}</h2><div class="nbcol">${AUTHORS.map(([a,ks])=>ks.map(k=>`<span class="${done.has(k)?'on':''}" title="${esc(a)}">${done.has(k)?'✓ ':''}${esc(SCEN[k].title)}</span>`).join('')).join('')}</div>
+  <details class="nbcold"><summary><h2 class="sec">Colección de escenarios · ${done.size} de ${all.length}</h2></summary><div class="nbcol">${AUTHORS.map(([a,ks])=>ks.map(k=>`<span class="${done.has(k)?'on':''}" title="${esc(a)}">${done.has(k)?'✓ ':''}${esc(SCEN[k].title)}</span>`).join('')).join('')}</div></details>
   <div id="nbw">${nbFilterHTML(b)}<div class="nbtabs">${[['all','Todos'],['closed','Resueltos'],['open','Abiertos'],['fav','★ Favoritos']].map(([k,l])=>`<button class="tab${k===nbF?' on':''}" data-nbf="${k}">${l}</button>`).join('')}</div>
   ${cloudFavs?`<p class="note" id="favSt">Tus favoritos se guardan en la nube. <button class="lnk" id="bRec">Código de recuperación</button></p>`:''}
   <div class="nb">${(()=>{const sv=getSave(),cur=sv&&sv.G&&sv.G.bookId,L=b.filter(nbMatch).filter(x=>nbF==='all'||(nbF==='fav'?x.fav:nbF==='open'?(x.st==='open'||x.st==='lost'||x.st==='saved'):(x.st||'closed')==='closed'));
