@@ -15,7 +15,7 @@ acuarela:{ink:'#4a3b52',frame:'#f7f0e3',frameLine:'#b9a68e',wall:'#5b4a63',wallL
   fx:hx((h,s,l)=>[h,s*.75,.34+l*.62]),bgfx:hx((h,s,l)=>[h,s*.35,.7+l*.25]),furn:hx((h,s,l)=>[h,s*.85,.18+l*.78]),
   defs:u=>`<filter id="${u}wc" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="2" seed="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="5" xChannelSelector="R" yChannelSelector="G"/></filter>${paperF(u+'pp',[.55,.42,.32],.018,1.7)}`,
   post:(u,S)=>`<rect x="-4" y="-4" width="${S+8}" height="${S+8}" filter="url(#${u}pp)" opacity=".55" style="mix-blend-mode:multiply"/>`},
-plano:{ink:'#e8f1ff',frame:'#123a6b',frameLine:'#e8f1ff',wall:'#e8f1ff',wallLine:null,overlay:null,grain:0,sat:1,pill:'blue',door:'#e8f1ff',mark:'#ffd23f',font:'Architects Daughter,Courier New,monospace',zone:'#e8f1ff',
+plano:{markHalo:'#0d2a4f',ink:'#e8f1ff',frame:'#123a6b',frameLine:'#e8f1ff',wall:'#e8f1ff',wallLine:null,overlay:null,grain:0,sat:1,pill:'blue',door:'#e8f1ff',mark:'#ffd23f',font:'Architects Daughter,Courier New,monospace',zone:'#e8f1ff',
   fx:hx((h,s,l)=>[212,.55,.24+l*.14]),bgfx:hx((h,s,l)=>[214,.6,.12+l*.05]),furn:hx((h,s,l)=>[hueTo(h,208,.85),.42+s*.15,.3+l*.32]),
   defs:u=>`<pattern id="${u}grid" width="60" height="60" patternUnits="userSpaceOnUse"><path d="M12 0v60M24 0v60M36 0v60M48 0v60M0 12h60M0 24h60M0 36h60M0 48h60" stroke="#e8f1ff" stroke-opacity=".09" stroke-width="1"/><path d="M0 0h60v60" fill="none" stroke="#e8f1ff" stroke-opacity=".2" stroke-width="1.2"/></pattern>`,
   post:(u,S)=>`<rect x="-4" y="-4" width="${S+8}" height="${S+8}" fill="url(#${u}grid)"/><path d="M0 -14h${S}M0 -18v8M${S} -18v8" stroke="#e8f1ff" stroke-width="1.2" opacity=".7"/>`},
