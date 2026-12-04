@@ -1,6 +1,8 @@
 import re
 U='https://script.google.com/macros/s/AKfycbzUrsRz_80tQTuQQXI5EmYGG4Ga_oOcqf3tlBxv3bBT7PFQDUYH-31Lky-sry2vz2aCAQ/exec'
 u=open('src/ui.js').read()
+# creador.js va dentro del bloque principal de ui.js, justo antes del start() final
+k=u.index('\nstart();\n}\n');u=u[:k+1]+open('src/creador.js').read()+u[k:]
 g=open('gh/ui_gh.js').read()
 # take the server block from the previous gh build
 i=g.index("/* === RANKING EN GOOGLE SHEETS ===");j=g.index("// nombres de cuenta de quienes")

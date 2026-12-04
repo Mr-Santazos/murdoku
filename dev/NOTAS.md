@@ -25,7 +25,8 @@ Genera `dev/murdoku.html` (claude.ai) y `index.html` (GitHub). No editar esos do
   - `estilos.js`: los cinco estilos exclusivos del diario (`DAILY_STYLES`): sus entradas en `BT`, conversión de colores (`fx`, `bgfx`, `furn`), capas extra (`defs`, `post`) y rótulos de zona (`PILLS`).
   - `render.js`: dibujo del tablero (`boardSVG`), avatares (`avatarSVG`, `cyberize`, `retroize`, `pixelize`), estilos del tablero (`BT`, `setBoardTheme`), peones y cadáver.
   - `ui.js`: toda la interfaz (inicio, menús, partida, cuaderno, estadísticas, ranking, códigos de expediente, cuaderno y favoritos).
-- Orden de los scripts: motor = `ob_old` + `ob_new` + `engine` + `data2` + `diario`; dibujo = `px` + `render` + `estilos`; interfaz = `ui`. Lo que se declara con `const` dentro de `ui.js` vive en un bloque y no se ve desde los otros scripts (por eso `DAILY_STYLES` está en `estilos.js`).
+  - `creador.js`: el creador de casos (editor, comprobación en vivo, prueba). `build.py` y `build_gh.py` lo meten **dentro del bloque principal de `ui.js`**, justo antes del `start();` final, para que vea `G`, `S`, `store`, `sheet`, `layout`, etc.
+- Orden de los scripts: motor = `ob_old` + `ob_new` + `engine` + `data2` + `diario`; dibujo = `px` + `render` + `estilos`; interfaz = `ui` (con `creador` dentro). Lo que se declara con `const` dentro de `ui.js` vive en un bloque y no se ve desde los otros scripts (por eso `DAILY_STYLES` está en `estilos.js`).
 - **La cabecera HTML y TODO el CSS** están al principio de `dev/murdoku.html`, hasta `<script id="eng">`. `build.py` reutiliza esa cabecera; para tocar estilos se edita esa parte de `dev/murdoku.html` y se reconstruye.
 - `build_gh.py` toma `ui.js` y le cambia el bloque del ranking de Claude por el de Google Sheets (lo saca de `dev/gh/ui_gh.js`, la versión anterior ya construida), añade el botón de instalar, el service worker y los favoritos en la nube (`cloudFavs`).
 - El primer `<script>` (motor) se ejecuta también en un Web Worker para generar casos sin bloquear.
@@ -88,11 +89,11 @@ Un caso sorpresa cada día, el mismo para todos, de 5–10 minutos.
 - **Estilos exclusivos**: acuarela, plano de arquitecto, grabado de periódico (blanco y negro), gótico de terror y western.
 - Los casos normales y especiales no cambian: comprobado que 96 casos (todos los niveles, con y sin mecánicas) salen idénticos a la versión anterior. El caso del día sí cambia respecto al antiguo plan por día de la semana.
 
-## Pendiente: creador de casos y casos de la comunidad (plan acordado)
+## Creador de casos y casos de la comunidad (plan acordado; entrega 1 hecha)
 
 Tres entregas, cada una en un chat nuevo. Todo el texto nuevo en español (los idiomas se harán al final, cuando el juego esté terminado: inglés, portugués e italiano).
 
-1. **Editor de casos**
+1. **Editor de casos** (HECHA, ver abajo)
    - Desde la portada o «Nuevo caso». Cómodo en móvil.
    - Tamaño del tablero; pintar habitaciones o zonas (interior y exterior, con los suelos existentes); colocar muebles y objetos de `OB`/`DECO`; marcar casillas fuera del mapa.
    - Víctima, sospechosos (nombre, oficio, avatar), historia y título.
@@ -114,6 +115,23 @@ Tres entregas, cada una en un chat nuevo. Todo el texto nuevo en español (los i
    - Moderación: poder retirar casos o piezas desde la hoja; filtro básico de palabras en títulos y nombres.
    - Almacenamiento: no hace falta comprimir mucho. Guardar el caso completo en JSON compacto, porque el espacio de la hoja sobra.
 
+## Creador de casos: lo que hay (entrega 1)
+
+Entrada: botón «Creador de casos» en la portada y en «Nuevo caso» (`go('creador')` → `creadorHome()`).
+
+- **Casos guardados** en el navegador, clave `murdoku-creador` = `{list:[caso…]}` (máx. 30), se guardan solos en cada cambio (`edSave`). Pantalla inicial con «Caso en blanco» (tamaño 5–9, interior o exterior), «Partir de un caso generado» (Fácil/Medio/Difícil o entorno del diario + semilla; `edFromGame`) y la lista con Abrir / Duplicar / Borrar.
+- **Formato del caso** (JSON, pensado para guardarlo tal cual en la hoja en la entrega 3): `{id,v:1,title,story,place,N,out,bg,dress,mask[0/1],room[],rooms[{th,n:[art,nombre,rótulo]}],obj[],vic:{name,g,av},ppl:[{name,g,job,av}],pos[] (la solución; 0 = víctima),clues[],reserve[],target,seed,d,st}`. `th` es una clave de `THEMES` y da el suelo, los colores y si la zona exterior es cubierta (`indoor`); el nombre y el rótulo son libres.
+- **Del caso a la partida**: `edGame(c)` monta un `G` con `diff:'creador'` (`CFG.creador`, cadáver a la vista) y `scen:'creador'`; `edScen(c)` rellena `SCEN.creador` en tiempo de ejecución (`custom:true`, título, `short` = lugar del crimen, `bg` de alrededores, `out`, `edge`/`edgeRule`, `story`). En `render.js`, un escenario sin `bg` se dibuja como una casa normal.
+- **Pestañas**: Plano (herramientas Habitaciones/Zonas con pintado arrastrando, Muebles con sugerencias de la sala y catálogo completo con buscador, Fuera del mapa, Personas = la solución; ajustes de tamaño, interior/exterior y alrededores), Personas (víctima con artículo, sospechosos con nombre, oficio, sexo y retrato; vestuario de época con `dressFor`), Historia (título, texto, lugar del crimen), Declaraciones, Probar.
+- **Comprobación en vivo** (`edCheck`, con retardo de 260 ms): primero los fallos del plano (`edIssues`: falta colocar a alguien, misma fila o columna, encima de algo que bloquea, el asesino no está a solas con la víctima, menos de dos salas; avisos: salas partidas, iniciales repetidas). Después `solve(G,clues,2,90000)`: única y es la del autor (`ok`), varias (`multi`, se muestra otra solución y en qué cambia), única pero distinta (`other`), ninguna (`none`), presupuesto agotado (`big`). Las declaraciones que no se cumplen en la solución del autor salen en rojo. Banda de estado fija arriba.
+- **Dificultad estimada**: `estimateDiff` (engine.js) a partir de `deduce`: puntos = rondas + 2·tanteos (+6 si se atasca) + (N−7); ≤6 fácil, ≤11 media, ≤20 difícil, más, muy difícil.
+- **Declaraciones automáticas**: `generate('creador',seed,undefined,opts)` → `generateCustom` (se ejecuta en el worker con `genAsync`). Usa `generate0` con `opts.layout`, `opts.obj`, `opts.pos` (solución fija), `opts.people`, `opts.victim` y `opts.cfg` (CFG de la dificultad pedida con el N del caso); prueba 10 semillas y se queda con la de solución única, asesino deducido al final (`customScore`) y nivel estimado igual al pedido. La reserva sirve para «Añadir declaración» (marca con ★ las que descartan la otra solución) y para las pistas al jugar. Se pueden borrar declaraciones una a una (pasan a la reserva).
+- **Probar**: `edPlay()` monta la partida con `G.test=true` (no guarda partida, ni estadísticas, ni cuaderno); al acusar bien sale `edWin` con tiempo, pistas y el cierre narrado; «Salir» o «Volver al editor» vuelven a la pestaña Probar (`edBack`). Solo se puede probar con solución única.
+- Cambios en el motor que **no alteran** ningún caso existente (comprobado con 70 casos de todos los niveles, mecánicas, especiales y diario): `solve` devuelve también `sols` (hasta `limit` soluciones), `generate0` acepta `opts.cfg` y `opts.pos`, y `generate` despacha `'creador'`.
+- Sin mecánicas (arma, testigo…) en los casos creados, de momento.
+
 ## Pruebas
 
 `dev/herramientas/pruebas/` tiene ejemplos con puppeteer-core y Chrome (rutas absolutas del entorno original: ajustar `executablePath`, la ruta de `node_modules` y los ficheros de fuentes de @fontsource). Para el caso diario, en una copia de depuración: `await __dbg.ng('diario',{seed:4242},'bosque')` con el estilo puesto antes con `applyTheme('grabado',false)`. Para depurar se inyecta en una copia del HTML un objeto `window.__dbg` sustituyendo `function draw(){` por `window.__dbg={g:()=>G,s:()=>S,draw:()=>draw(),ng:(d,o,sc)=>newGame(d,sc||"",o)};function draw(){`.
+
+Creador de casos: `dev/herramientas/pruebas/creador_flujo.js` recorre el editor entero (generar, varias soluciones, añadir, solución distinta, regenerar, probar y ganar). Para comprobar que el motor no cambia los casos existentes, comparar `generate(...)` de la versión anterior y la nueva en node (`vm`) con el primer `<script>` de `dev/murdoku.html`.

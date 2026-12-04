@@ -171,9 +171,9 @@ function solve(G,clues,limit,budget=12000){
   for(let p=0;p<N;p++){const u=un[p];dom[p]=G.free.filter(i=>{for(const m of u)if(!m[i])return false;return true});if(!dom[p].length)return{count:0,complete:true}}
   const wun=wcl.filter(c=>!isBin(c)).map(okOf),wbin=wcl.filter(isBin);
   const binOf=range(N).map(()=>[]);for(const c of clues)if(isBin(c)&&!isW(c)){binOf[c.p].push(c);binOf[c.q].push(c)}
-  const asg=Array(N).fill(-1),rc=Array(G.rooms.length).fill(0),usedR=[],usedC=[];let count=0,nodes=0,abort=false,sol=null;
+  const asg=Array(N).fill(-1),rc=Array(G.rooms.length).fill(0),usedR=[],usedC=[],sols=[];let count=0,nodes=0,abort=false,sol=null;
   function leaf(){for(const c of cnt)if((rc[c.R]===c.k)===!!c.neg)return 0;const vr=R[asg[0]];let n=0,mur=-1;for(let q=0;q<N;q++)if(R[asg[q]]===vr){n++;if(q)mur=q}if(n!==2)return 0;
-    if(WI<0){if(!sol)sol=asg.slice();return 1}
+    if(WI<0){if(!sol)sol=asg.slice();if(sols.length<limit)sols.push(asg.slice());return 1}
     let k=0;for(const w of nbs(N,asg[mur])){if(R[w]!==vr||!canStand(G.obj[w])||asg.includes(w))continue;
       if(!wun.every(m=>m[w]))continue;if(!wbin.every(c=>c.p===WI?binary(G,c,w,asg[c.q]):binary(G,c,asg[c.p],w)))continue;
       if(!sol)sol=asg.concat([w]);k++}
@@ -196,7 +196,7 @@ function solve(G,clues,limit,budget=12000){
       const stop=!fail&&rec(nd);
       asg[p]=-1;rc[R[i]]--;usedR[r]=usedC[c]=0;if(stop)return true}
     return false}
-  rec(dom);return{count,complete:!abort,sol};
+  rec(dom);return{count,complete:!abort,sol,sols};
 }
 // ¿se cumple la pista en una solución concreta?
 function holds(G,c,pos){if(isCount(c)){let n=0;for(let p=0;p<G.N;p++)if(G.room[pos[p]]===c.R)n++;return(n===c.k)!==c.neg}return isBin(c)?binary(G,c,pos[c.p],pos[c.q]):unary(G,c,pos[c.p])}
@@ -276,17 +276,19 @@ function murderScore(G){if(G.opts&&(G.opts.layout||G.opts.liar))return 99;const[
   return range(G.N).slice(1).filter(p=>p!==m&&fx[p]<known).length}
 function generate(diff,seed,scen,opts={}){
   if(diff==='diario')return generateDaily(seed,scen,opts);
+  if(diff==='creador')return generateCustom(seed,opts);
   let best=null,bs=-9;
   for(let k=0;k<12;k++){const G=generate0(diff,seed+k*7919,scen,opts);G.seed=seed;const sc=murderScore(G);
     if(sc>bs){best=G;bs=sc}if(sc>=Math.ceil((G.N-2)*.6))break}
   return best}
 function generate0(diff,seed,scen,opts={}){
-  rnd=mulberry(seed);const cfg=CFG[diff],N=cfg.N,SC=scen?SCEN[scen]:null;let L;
+  rnd=mulberry(seed);const cfg=opts.cfg||CFG[diff],N=cfg.N,SC=scen?SCEN[scen]:null;let L;
   const mk=()=>SC&&SC.out?layoutOut(scen):SC&&SC.chap?layoutTpl(scen):diff!=='agatha'?layoutHouse(N,cfg.K):scen==='tren'?layoutTrain(N):scen==='barco'?layoutShip(N):scen==='mansion'?layoutMansion(N):scen==='avion'?layoutPlane(N):layoutTpl(scen);
   for(let t=0;;t++){
     if(opts.layout)L=opts.layout;else if(!L||t%30===0)L=mk();
     var G={N,mask:L.mask,room:L.room,rooms:L.rooms,ov:L.ov,hulls:L.hulls||[],diff,seed,scen,opts};G.cells=range(N*N).filter(i=>G.mask[i]);if(opts.obj)G.blk=opts.obj.map(o=>!!o&&OB[o][3]!==1);
-    G.pos=placeSolution(G);if(!G.pos){if(!opts.layout)L=null;continue}if(G.pos.filter(i=>G.room[i]===G.room[G.pos[0]]).length!==2)continue;
+    if(opts.pos&&t>0)return null;
+    G.pos=opts.pos?opts.pos.slice():placeSolution(G);if(!G.pos){if(!opts.layout)L=null;continue}if(G.pos.filter(i=>G.room[i]===G.room[G.pos[0]]).length!==2)continue;
     if(opts.weapon){const vr=G.room[G.pos[0]],m=range(N).find(p=>p&&G.room[G.pos[p]]===vr);if(!nbs(N,G.pos[m]).some(j=>G.room[j]===vr&&!G.pos.includes(j)&&!G.ov[j]))continue}
     if(opts.alibi&&!range(N).some(p=>p&&range(N).some(q=>q>p&&G.room[G.pos[p]]===G.room[G.pos[q]])))continue;
     break}
@@ -390,3 +392,21 @@ function generate0(diff,seed,scen,opts={}){
   G.reserve=shuffle(reserve).slice(0,60);
   return G;
 }
+
+/* ----- creador de casos: declaraciones automáticas y dificultad estimada ----- */
+// nivel 1 fácil, 2 media, 3 difícil, 4 muy difícil; score crece con las rondas de deducción y los tanteos
+function estimateDiff(G,clues){const[known,fx,trials,rounds]=deduce(G,clues),stuck=fx.some(x=>x===Infinity)||known===Infinity;
+  const score=rounds+2*trials+(stuck?6:0)+Math.max(0,G.N-7);
+  return{score,rounds,trials,stuck,level:score<=6?1:score<=11?2:score<=20?3:4}}
+function customScore(G){const[known,fx]=deduce(G,G.clues),m=G.murderer;
+  const self=G.cells.filter(i=>canStand(G.obj[i])&&G.clues.every(c=>isBin(c)||isCount(c)||c.lie||c.p!==m||c.t==='given'||unary(G,c,i)));
+  if(self.length&&self.every(i=>G.room[i]===G.room[G.pos[0]]))return -1;
+  return range(G.N).slice(1).filter(p=>p!==m&&fx[p]<known).length}
+// opts: layout, obj, pos (solución del autor), people, victim, target ('facil'|'medio'|'dificil'), N
+function generateCustom(seed,opts){const want={facil:1,medio:2,dificil:3}[opts.target]||2,base=CFG[opts.target]||CFG.medio;
+  const cfg={...base,N:opts.N,given:true,label:'Creado'};let best=null,bs=-1e9;
+  for(let k=0;k<10;k++){const G=generate0('creador',seed+k*7919,undefined,{layout:opts.layout,obj:opts.obj,pos:opts.pos,people:opts.people,victim:opts.victim,cfg});if(!G)return null;
+    G.doors=[];const u=unique(G,G.clues,80000),e=estimateDiff(G,G.clues),ms=customScore(G);G.est=e;
+    const sc=(u?100:0)+(ms<0?-30:ms*2)-Math.abs(Math.min(e.level,4)-want)*8;
+    if(sc>bs){best=G;bs=sc}if(u&&ms>=Math.ceil((G.N-2)*.6)&&e.level===want)break}
+  if(best)best.seed=seed;return best}
