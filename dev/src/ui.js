@@ -13,7 +13,8 @@ const colL=k=>'ABCDEFGHIJKL'[k],cellTxt=i=>colL(i%G.N)+(Math.floor(i/G.N)+1);
 const yE=n=>/^(i|hi)(?![aeiouáéó])/i.test(n)?'e':'y';
 const PLUR={'mesa de billar':'mesas de billar','caja fuerte':'cajas fuertes','globo terráqueo':'globos terráqueos','mesita de noche':'mesitas de noche','reloj de pie':'relojes de pie','barra de bar':'barras de bar','cuadro de mandos':'cuadros de mandos','banco de trabajo':'bancos de trabajo','rollo de cuerda':'rollos de cuerda','mesa de macetas':'mesas de macetas','mesa de laboratorio':'mesas de laboratorio','mesa de juego':'mesas de juego','salvavidas':'salvavidas'};
 function plural(w){if(PLUR[w])return PLUR[w];if(/í$/.test(w))return w+'es';if(/[aeiouáéó]$/.test(w))return w+'s';const nb=/[ns]$/.test(w)?w.replace(/[áéíóú](?=[^aeiouáéíóú]*$)/,m=>({á:'a',é:'e',í:'i',ó:'o',ú:'u'})[m]):w;return nb+'es'}
-function txt(c){return txt0(c).replace(/\b(de|a) el /g,(m,w)=>w==='de'?'del ':'al ')}
+function txt(c){if(c.tx)return c.tx; // redacción propia del autor (creador de casos); la lógica sigue en los demás campos
+  return txt0(c).replace(/\b(de|a) el /g,(m,w)=>w==='de'?'del ':'al ')}
 function txt0(c){const n=c.p>=0?nm(c.p,true):'',ng=c.neg,sc=G.scen?SCEN[G.scen]:null;switch(c.t){
   case'room':return`${n} ${ng?'no ':''}estaba en ${roomTxt(c.R)}.`;
   case'row':return`${n} estaba en la fila ${c.v+1}.`;case'col':return`${n} estaba en la columna ${colL(c.v)}.`;
@@ -827,7 +828,9 @@ function accuse(){
 
 /* ---------- caso por capítulos: Tres noches en Blackwood Hall ---------- */
 const QUOTES=['Desde lo de anoche no he pegado ojo.','Solo quiero que baje el río y llegue la policía.','Anoche oí pasos en el pasillo, pero no me atreví a salir.','No pienso quedarme a solas con nadie de esta casa.','Esto no tiene nada que ver conmigo, se lo aseguro.','Alguien está mintiendo, y no soy yo.','He cerrado mi puerta con llave las dos noches.','Esta casa nunca me gustó.'];
-function quoteOf(p){const CH=G.chapter;if(!CH||CH.k<2||p<1)return'';const pp=G.people[p];
+// frases de ambiente de los casos creados: no son pistas y se muestran aparte
+function quoteOf(p){const am=(G.amb||[]).filter(a=>a.p===p).map(a=>`<p class="quote amb"><span class="ambt">Ambiente · no es pista</span>«${esc(a.tx)}»</p>`).join('');return am+quoteOf0(p)}
+function quoteOf0(p){const CH=G.chapter;if(!CH||CH.k<2||p<1)return'';const pp=G.people[p];
   const q=CH.newcomers.includes(pp.tag)&&CH.newcomers[CH.newcomers.length-1]===pp.tag?'Acabo de llegar: apenas conozco la casa, y a nadie de aquí.':QUOTES[(Math.abs(Math.imul(G.seed+p*31,2654435761))>>>3)%QUOTES.length];
   return`<p class="quote">«${esc(q)}»</p>`}
 function recapHTML(){const CH=G.chapter;

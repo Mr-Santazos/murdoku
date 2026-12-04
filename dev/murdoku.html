@@ -786,6 +786,19 @@ body.t-pixel .vclean{border-radius:0;font:8px 'Press Start 2P',monospace;backgro
 .edlist{display:grid;gap:12px}.edcase{color:var(--ink);display:grid;grid-template-columns:110px minmax(0,1fr);gap:12px;align-items:start;background:var(--panel);border:2.5px solid var(--line);border-radius:14px;padding:10px}.edcase h3{margin:0;font-size:19px}.edcase small{color:var(--mute)}
 .edth svg{width:100%;height:auto;display:block}#app .btn:disabled{opacity:.45;cursor:default}.edset{margin-top:14px}
 body.t-pixel .edchip,body.t-pixel .edo,body.t-pixel .edfl button,body.t-pixel .edin,body.t-pixel .edp,body.t-pixel .edcard,body.t-pixel .edst,body.t-pixel .edcase{border-radius:0}
+/* creador: pintor de piezas, galería, declaraciones guiadas y ambiente */
+.pzwrap{max-width:480px;margin:0 auto}.pzcv canvas{width:100%;height:auto;aspect-ratio:1;display:block;touch-action:none;border:3px solid var(--line);border-radius:8px;background:#fff}
+.pztools{display:flex;gap:5px;margin:8px 0;flex-wrap:wrap}.pzt{flex:1 0 21%;display:flex;flex-direction:column;align-items:center;min-height:52px;padding:4px 2px;border:2px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);font:inherit}
+.pzt span{font-size:20px;line-height:24px}.pzt small{font-size:11px}.pzt.on{background:var(--ink);color:var(--bg)}
+.pzpal{display:grid;grid-template-columns:repeat(8,1fr);gap:5px;margin:8px 0}.pzpal button{aspect-ratio:1;border:2px solid rgba(0,0,0,.4);border-radius:6px;min-height:34px;padding:0}.pzpal button.on{outline:3px solid var(--red);outline-offset:2px;transform:scale(1.08)}
+.pzprev{max-width:420px;margin:0 auto;text-align:center}.pzprev svg{width:100%;height:auto;display:block;border:2px solid var(--line);border-radius:6px}.pzprev svg[viewBox="0 0 180 180"]{max-width:200px;margin:0 auto}.pzprev small{color:var(--mute);font-size:12.5px}
+.pzinfo{display:grid;grid-template-columns:110px minmax(0,1fr);gap:12px;align-items:center}.pzinfo svg.big{width:110px;height:110px;border:2px solid var(--line);border-radius:8px}
+.edfl i.st{font-style:normal;font-size:9.5px;background:#2f7a45;color:#fff;border-radius:4px;padding:0 4px}.edfl i.pend{background:#b8860b}
+.edchip i.tl{overflow:hidden;padding:0}.edchip i.tl svg{width:100%;height:100%;display:block}
+.edtag{font-style:normal;font-size:11px;font-weight:700;border:1.5px solid var(--line);border-radius:999px;padding:0 6px;margin-left:2px;color:var(--mute);white-space:nowrap}.edtag.amb{border-style:dashed}
+.edlog{display:block;color:var(--mute);font-size:12.5px;font-weight:400;font-style:italic}.edpc li.amb>span:first-child{font-style:italic}.edbt{white-space:nowrap}.edin.ta.short{min-height:76px}
+.quote.amb{border-left:3px dashed currentColor;padding-left:8px}.quote .ambt{display:block;font-style:normal;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;opacity:.75}
+body.t-pixel .pzt,body.t-pixel .pzpal button,body.t-pixel .pzcv canvas{border-radius:0}
 </style>
 </head>
 <body>
@@ -848,6 +861,10 @@ dictafono:['dictáfono','un dictáfono','ningún dictáfono',0,`<rect x="10" y="
 const canStand=o=>!o||OB[o][3]===1;
 const BLOCKISH=o=>!o||OB[o][3]===0;
 const STAND=Object.keys(OB).filter(o=>OB[o][3]);
+// piezas pintadas por los autores en el creador de casos: se registran en OB con la clave u_<id>.
+// d=[nombre, "un X", "ningún X", se puede pisar, plural]. No cambia nada de los casos que no las usan.
+function regPiece(k,d){if(!OB[k])OB[k]=[d[0],d[1],d[2],d[3]?1:0,''];else{OB[k][0]=d[0];OB[k][1]=d[1];OB[k][2]=d[2];OB[k][3]=d[3]?1:0}
+  const i=STAND.indexOf(k);if(OB[k][3]&&i<0)STAND.push(k);else if(!OB[k][3]&&i>=0)STAND.splice(i,1);if(d[4])NOCOUNT.add(k);else NOCOUNT.delete(k)}
 
 // habitaciones: n=[artículo, nombre en frase, etiqueta], f=suelo, c=colores, b=muebles que bloquean {tipo:máximo}, s=muebles pisables {tipo:máximo}
 const THEMES={
@@ -1207,6 +1224,8 @@ function generate0(diff,seed,scen,opts={}){
   {const it=pool.splice(0);while(it.length){let tot=0;for(const x of it)tot+=x.w;let t=rnd()*tot,j=0;for(;j<it.length-1;j++){t-=it[j].w;if(t<0)break}pool.push(it[j]);it.splice(j,1)}}
   {let ex=0;for(let j=0;j<pool.length;j++)if(pool[j].c.t==='rhas'&&pool[j].c.k!=null&&++ex>4){pool.splice(j,1);j--}}
   let clues=cfg.given?[{t:'given',p:0,cell:pos[0]}]:[];
+  const fixK=c=>[c.t,c.p,c.q,c.R,c.o,c.v,c.d,c.k,!!c.neg].join('|'),fixed=new Set();
+  if(opts.fixed)for(const c of opts.fixed){if(c.t==='given')continue;const x={...c,_fix:1};delete x._ok;clues.push(x);fixed.add(fixK(x))}
   if(G.evidence)G.evidence.forEach(x=>clues.push({t:'ev',p:x.p,e:x.cell,k:x.kind,n:x.n,keep:2}));
   if(opts.alibi){const aw=shuffle(pool.filter(x=>x.c.alibi)).slice(0,2);aw.forEach(x=>{clues.push(x.c);pool.splice(pool.indexOf(x),1)})}
   if(opts.hora){const hw=shuffle(pool.filter(x=>x.c.t==='was')).slice(0,3);hw.forEach(x=>{clues.push(x.c);pool.splice(pool.indexOf(x),1)})}
@@ -1214,11 +1233,11 @@ function generate0(diff,seed,scen,opts={}){
     if((T==='on|rhas'||T==='rhas|on')&&a.o===b.o)return true;if(T==='rhas|rhas'&&a.o===b.o)return true;
     if(T==='room|rhas'||T==='rhas|room')return true;return false};
   const clash=(c,set)=>set.some(x=>obv(c,x));
-  let since=0;for(const {c} of pool){if(clash(c,clues))continue;clues.push(c);if(clues.length>=N&&++since>=2){since=0;if(unique(G,clues,60000))break}}
+  let since=0;for(const {c} of pool){if(clash(c,clues)||(fixed.size&&fixed.has(fixK(c))))continue;clues.push(c);if(clues.length>=N&&++since>=2){since=0;if(unique(G,clues,60000))break}}
   {let nw=0,na=0,nh=0;for(const c of clues){if(c.keep===1){if(c.t==='wit'&&++nw>3)c.keep=0;if(c.alibi&&++na>2)c.keep=0;if(c.t==='was'&&++nh>4)c.keep=0}}}
   const removed=[];
   // al quitar pistas sobrantes se prueban primero las de norte/oeste, para que queden menos
-  for(const c of shuffle(clues.filter(c=>c.t!=='given'&&!c.keep)).sort((x,y)=>(/north|west/.test(y.t)?1:0)-(/north|west/.test(x.t)?1:0))){const t=clues.filter(x=>x!==c);if(unique(G,t)){clues=t;removed.push(c)}}
+  for(const c of shuffle(clues.filter(c=>c.t!=='given'&&!c.keep&&!c._fix)).sort((x,y)=>(/north|west/.test(y.t)?1:0)-(/north|west/.test(x.t)?1:0))){const t=clues.filter(x=>x!==c);if(unique(G,t)){clues=t;removed.push(c)}}
   removed.filter(c=>!c.neg).filter(c=>!clash(c,clues)).slice(0,cfg.extras).forEach(c=>{if(!clash(c,clues))clues.push(c)});
   // reserva de declaraciones verdaderas para las pistas
   const inUse=new Set(clues);let reserve=removed.filter(c=>!inUse.has(c)).concat(pool.map(x=>x.c).filter(c=>!inUse.has(c)&&!removed.includes(c)));
@@ -1236,6 +1255,7 @@ function generate0(diff,seed,scen,opts={}){
       reserve=reserve.filter(c=>c!==addc);set.push(addc);chk.push(addc)}
     if(!chk.length)clues=set;else G.opts={...opts,liar:false}}
   G.clues=shuffle(clues.slice()).sort((a,b)=>(a.t==='given'?-1:0)-(b.t==='given'?-1:0));
+  if(fixed.size){G.clues.forEach(c=>delete c._fix);reserve=reserve.filter(c=>!fixed.has(fixK(c)))}
   G.reserve=shuffle(reserve).slice(0,60);
   return G;
 }
@@ -1250,9 +1270,9 @@ function customScore(G){const[known,fx]=deduce(G,G.clues),m=G.murderer;
   if(self.length&&self.every(i=>G.room[i]===G.room[G.pos[0]]))return -1;
   return range(G.N).slice(1).filter(p=>p!==m&&fx[p]<known).length}
 // opts: layout, obj, pos (solución del autor), people, victim, target ('facil'|'medio'|'dificil'), N
-function generateCustom(seed,opts){const want={facil:1,medio:2,dificil:3}[opts.target]||2,base=CFG[opts.target]||CFG.medio;
+function generateCustom(seed,opts){if(opts.pieces)for(const k in opts.pieces)regPiece(k,opts.pieces[k]);const want={facil:1,medio:2,dificil:3}[opts.target]||2,base=CFG[opts.target]||CFG.medio;
   const cfg={...base,N:opts.N,given:true,label:'Creado'};let best=null,bs=-1e9;
-  for(let k=0;k<10;k++){const G=generate0('creador',seed+k*7919,undefined,{layout:opts.layout,obj:opts.obj,pos:opts.pos,people:opts.people,victim:opts.victim,cfg});if(!G)return null;
+  for(let k=0;k<10;k++){const G=generate0('creador',seed+k*7919,undefined,{layout:opts.layout,obj:opts.obj,pos:opts.pos,people:opts.people,victim:opts.victim,cfg,fixed:opts.fixed});if(!G)return null;
     G.doors=[];const u=unique(G,G.clues,80000),e=estimateDiff(G,G.clues),ms=customScore(G);G.est=e;
     const sc=(u?100:0)+(ms<0?-30:ms*2)-Math.abs(Math.min(e.level,4)-want)*8;
     if(sc>bs){best=G;bs=sc}if(u&&ms>=Math.ceil((G.N-2)*.6)&&e.level===want)break}
@@ -1757,14 +1777,19 @@ function weaponCard(G){return`<div class="pol" style="--r:-1.2deg"><div class="p
 function hash(a,b){let h=(a*374761393+b*668265263)|0;h=(h^(h>>>13))*1274126177;return((h^(h>>>16))>>>0)/4294967296}
 const PILLS={};
 const FLATOB=new Set(['alfombra','agua','pasadera','barca','boya','juncos']);
+// baldosas de suelo pintadas por los autores (creador de casos): id -> cadena comprimida de 12×12, como las de px.js
+const TILES={};
+function tilePat(id,tid,b){const g=pxDecode(TILES[tid]),tf=b.floor===3?null:b.fx?b.fx:b.floor===2?retroHex:b.floor?cyberHex:null,cols=PXPAL.map(c=>tf?tf(c):c);
+  const n={};g.forEach(v=>{if(v>=0)n[v]=(n[v]||0)+1});const base=Object.keys(n).sort((x,y)=>n[y]-n[x])[0]|0;
+  return`<pattern id="${id}" width="60" height="60" patternUnits="userSpaceOnUse"><rect width="60" height="60" fill="${cols[base]}"/><g shape-rendering="crispEdges">${pxGrid(g,cols,12,5)}</g></pattern>`}
 function boardSVG(G,place,opt={}){const b=bt();
   const N=G.N,PD=opt.big?42:PAD,S=N*CS,T=S+PD*2,R=G.room,M=G.mask,who=Array(N*N).fill(-1),uid='b'+G.seed;place.forEach((i,p)=>{if(i>=0)who[i]=p});
   const bad=opt.bad||new Set(),xy=i=>[(i%N)*CS,Math.floor(i/N)*CS],sc=G.scen&&SCEN[G.scen]&&SCEN[G.scen].bg?SCEN[G.scen]:null;
-  const ths=[...new Set(G.rooms.map(r=>r.th))];
-  let s=`<svg viewBox="0 0 ${T} ${T}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Plano"${opt.minw?` style="min-width:${opt.minw}px"`:''}><defs>${ths.map(th=>b.floor===3?patPx(uid+th,THEMES[th].f,pxPair(THEMES[th].c)):patDef(uid+th,THEMES[th].f,b.fx?THEMES[th].c.map(b.fx):b.floor===2?THEMES[th].c.map(retroHex):b.floor?THEMES[th].c.map(cyberHex):THEMES[th].c)).join('')}${b.floor===3?patPx(uid+'stairs','stairs',pxPair(['#d9c6b0','#a8744a'])):patDef(uid+'stairs','stairs',['#d9c6b0','#a8744a'])}${sc?bpx(b,uid+'bg',{island:'water',churchyard:'lawn',street:'cobble',snowabbey:'snow'}[sc.bg]||sc.bg)+bpx(b,uid+'sand','sand')+bpx(b,uid+'court',sc.bg==='snowabbey'?'snow':'cobble'):''}<pattern id="${uid}grain" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="3" cy="5" r=".8" fill="#6b4e16" opacity=".18"/><circle cx="15" cy="2" r=".6" fill="#6b4e16" opacity=".14"/><circle cx="10" cy="16" r=".9" fill="#6b4e16" opacity=".16"/><circle cx="21" cy="20" r=".7" fill="#6b4e16" opacity=".14"/><circle cx="19" cy="10" r=".5" fill="#fff" opacity=".25"/></pattern>${b.defs?b.defs(uid):''}<filter id="${uid}sat"><feColorMatrix type="saturate" values="${b.sat}"/></filter><filter id="${uid}sh" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="3" stdDeviation="0" flood-color="${INK}" flood-opacity=".3"/></filter></defs><rect width="${T}" height="${T}" rx="${window.MTHEME==='cozy'?14:b.floor===3?0:6}" fill="${b.frame}"/>${b.floor===3?`<rect x="3" y="3" width="${T-6}" height="${T-6}" fill="none" stroke="#3a4466" stroke-width="3" shape-rendering="crispEdges"/>`:b.frameLine?`<rect x="1.5" y="1.5" width="${T-3}" height="${T-3}" rx="5" fill="none" stroke="${b.frameLine}" stroke-opacity=".55" stroke-width="1.2"/>`:''}<g transform="translate(${PD} ${PD})"><g${b.gf?` filter="url(#${uid}${b.gf})"`:b.sat<1?` filter="url(#${uid}sat)"`:''}>`;
+  const rk=r=>r.tile&&TILES[r.tile]?'t_'+r.tile:r.th,ths=[...new Set(G.rooms.map(rk))];
+  let s=`<svg viewBox="0 0 ${T} ${T}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Plano"${opt.minw?` style="min-width:${opt.minw}px"`:''}><defs>${ths.map(th=>th.startsWith('t_')?tilePat(uid+th,th.slice(2),b):b.floor===3?patPx(uid+th,THEMES[th].f,pxPair(THEMES[th].c)):patDef(uid+th,THEMES[th].f,b.fx?THEMES[th].c.map(b.fx):b.floor===2?THEMES[th].c.map(retroHex):b.floor?THEMES[th].c.map(cyberHex):THEMES[th].c)).join('')}${b.floor===3?patPx(uid+'stairs','stairs',pxPair(['#d9c6b0','#a8744a'])):patDef(uid+'stairs','stairs',['#d9c6b0','#a8744a'])}${sc?bpx(b,uid+'bg',{island:'water',churchyard:'lawn',street:'cobble',snowabbey:'snow'}[sc.bg]||sc.bg)+bpx(b,uid+'sand','sand')+bpx(b,uid+'court',sc.bg==='snowabbey'?'snow':'cobble'):''}<pattern id="${uid}grain" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="3" cy="5" r=".8" fill="#6b4e16" opacity=".18"/><circle cx="15" cy="2" r=".6" fill="#6b4e16" opacity=".14"/><circle cx="10" cy="16" r=".9" fill="#6b4e16" opacity=".16"/><circle cx="21" cy="20" r=".7" fill="#6b4e16" opacity=".14"/><circle cx="19" cy="10" r=".5" fill="#fff" opacity=".25"/></pattern>${b.defs?b.defs(uid):''}<filter id="${uid}sat"><feColorMatrix type="saturate" values="${b.sat}"/></filter><filter id="${uid}sh" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="3" stdDeviation="0" flood-color="${INK}" flood-opacity=".3"/></filter></defs><rect width="${T}" height="${T}" rx="${window.MTHEME==='cozy'?14:b.floor===3?0:6}" fill="${b.frame}"/>${b.floor===3?`<rect x="3" y="3" width="${T-6}" height="${T-6}" fill="none" stroke="#3a4466" stroke-width="3" shape-rendering="crispEdges"/>`:b.frameLine?`<rect x="1.5" y="1.5" width="${T-3}" height="${T-3}" rx="5" fill="none" stroke="${b.frameLine}" stroke-opacity=".55" stroke-width="1.2"/>`:''}<g transform="translate(${PD} ${PD})"><g${b.gf?` filter="url(#${uid}${b.gf})"`:b.sat<1?` filter="url(#${uid}sat)"`:''}>`;
   if(sc)s+=`<rect x="-4" y="-4" width="${S+8}" height="${S+8}" rx="6" fill="url(#${uid}bg)"/>`;
   for(const h of G.hulls||[])s+=`<path d="${h}" fill="#fbf8f4" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/><path d="${h}" fill="none" stroke="#b3122a" stroke-width="2" transform="translate(0 3)" opacity=".7"/>`;
-  for(let i=0;i<N*N;i++){if(!M[i])continue;const[x,y]=xy(i);s+=`<rect x="${x}" y="${y}" width="${CS}" height="${CS}" fill="url(#${uid}${G.ov[i]||G.rooms[R[i]].th})"/>`}
+  for(let i=0;i<N*N;i++){if(!M[i])continue;const[x,y]=xy(i);s+=`<rect x="${x}" y="${y}" width="${CS}" height="${CS}" fill="url(#${uid}${G.ov[i]||rk(G.rooms[R[i]])})"/>`}
   // líneas finas entre casillas jugables
   let g='';for(let i=0;i<N*N;i++){if(!M[i])continue;const[x,y]=xy(i),c=i%N,r=Math.floor(i/N);if(c<N-1&&M[i+1]&&R[i]===R[i+1])g+=`M${x+CS} ${y}v${CS}`;if(r<N-1&&M[i+N]&&R[i]===R[i+N])g+=`M${x} ${y+CS}h${CS}`}
   s+=`<path d="${g}" stroke="${INK}" stroke-opacity=".28" stroke-width="1.2"/>`;
@@ -2103,7 +2128,8 @@ const colL=k=>'ABCDEFGHIJKL'[k],cellTxt=i=>colL(i%G.N)+(Math.floor(i/G.N)+1);
 const yE=n=>/^(i|hi)(?![aeiouáéó])/i.test(n)?'e':'y';
 const PLUR={'mesa de billar':'mesas de billar','caja fuerte':'cajas fuertes','globo terráqueo':'globos terráqueos','mesita de noche':'mesitas de noche','reloj de pie':'relojes de pie','barra de bar':'barras de bar','cuadro de mandos':'cuadros de mandos','banco de trabajo':'bancos de trabajo','rollo de cuerda':'rollos de cuerda','mesa de macetas':'mesas de macetas','mesa de laboratorio':'mesas de laboratorio','mesa de juego':'mesas de juego','salvavidas':'salvavidas'};
 function plural(w){if(PLUR[w])return PLUR[w];if(/í$/.test(w))return w+'es';if(/[aeiouáéó]$/.test(w))return w+'s';const nb=/[ns]$/.test(w)?w.replace(/[áéíóú](?=[^aeiouáéíóú]*$)/,m=>({á:'a',é:'e',í:'i',ó:'o',ú:'u'})[m]):w;return nb+'es'}
-function txt(c){return txt0(c).replace(/\b(de|a) el /g,(m,w)=>w==='de'?'del ':'al ')}
+function txt(c){if(c.tx)return c.tx; // redacción propia del autor (creador de casos); la lógica sigue en los demás campos
+  return txt0(c).replace(/\b(de|a) el /g,(m,w)=>w==='de'?'del ':'al ')}
 function txt0(c){const n=c.p>=0?nm(c.p,true):'',ng=c.neg,sc=G.scen?SCEN[G.scen]:null;switch(c.t){
   case'room':return`${n} ${ng?'no ':''}estaba en ${roomTxt(c.R)}.`;
   case'row':return`${n} estaba en la fila ${c.v+1}.`;case'col':return`${n} estaba en la columna ${colL(c.v)}.`;
@@ -2917,7 +2943,9 @@ function accuse(){
 
 /* ---------- caso por capítulos: Tres noches en Blackwood Hall ---------- */
 const QUOTES=['Desde lo de anoche no he pegado ojo.','Solo quiero que baje el río y llegue la policía.','Anoche oí pasos en el pasillo, pero no me atreví a salir.','No pienso quedarme a solas con nadie de esta casa.','Esto no tiene nada que ver conmigo, se lo aseguro.','Alguien está mintiendo, y no soy yo.','He cerrado mi puerta con llave las dos noches.','Esta casa nunca me gustó.'];
-function quoteOf(p){const CH=G.chapter;if(!CH||CH.k<2||p<1)return'';const pp=G.people[p];
+// frases de ambiente de los casos creados: no son pistas y se muestran aparte
+function quoteOf(p){const am=(G.amb||[]).filter(a=>a.p===p).map(a=>`<p class="quote amb"><span class="ambt">Ambiente · no es pista</span>«${esc(a.tx)}»</p>`).join('');return am+quoteOf0(p)}
+function quoteOf0(p){const CH=G.chapter;if(!CH||CH.k<2||p<1)return'';const pp=G.people[p];
   const q=CH.newcomers.includes(pp.tag)&&CH.newcomers[CH.newcomers.length-1]===pp.tag?'Acabo de llegar: apenas conozco la casa, y a nadie de aquí.':QUOTES[(Math.abs(Math.imul(G.seed+p*31,2654435761))>>>3)%QUOTES.length];
   return`<p class="quote">«${esc(q)}»</p>`}
 function recapHTML(){const CH=G.chapter;
@@ -3089,11 +3117,11 @@ function edScen(c){const out=!!c.out,place=edPlace(c);
 function edStory(c,dead,names){return`Han encontrado ${dead}. ${cap(c.out?'en '+edPlace(c):'en '+edPlace(c))} estaban ${names}. Sitúa a cada uno en el plano a partir de las declaraciones y descubre quién ${c.vic.g==='f'?'la':'lo'} mató.`}
 function edPeople(c){return[{name:'La víctima',low:'la víctima',tag:cap(edVTag(c.vic.name)),g:c.vic.g,color:'#ece6df',bg:'#bdb4ae',av:c.vic.av}]
   .concat(c.ppl.map((x,k)=>({name:cap(x.name.trim()||'Sin nombre'),low:edLow(x.name)||'sin nombre',tag:cap(edTag(x.name)||'?'),g:x.g,ini:edIni(x.name),job:x.job.trim()||undefined,color:COLORS[k],bg:COLORS[k],av:x.av})))}
-function edGame(c){const N=c.N,g={N,mask:c.mask.map(Boolean),room:c.room.slice(),rooms:c.rooms.map(r=>({th:r.th,n:r.n.slice()})),ov:{},hulls:[],doors:[],obj:c.obj.slice(),diff:'creador',scen:'creador',seed:c.seed||1,opts:{},custom:true};
+function edGame(c){const N=c.N,g={N,mask:c.mask.map(Boolean),room:c.room.slice(),rooms:c.rooms.map(r=>({th:r.th,n:r.n.slice(),...(r.tile?{tile:r.tile}:{})})),ov:{},hulls:[],doors:[],obj:c.obj.slice(),diff:'creador',scen:'creador',seed:c.seed||1,opts:{},custom:true};
   g.cells=range(N*N).filter(i=>g.mask[i]);g.people=edPeople(c);g.victim=c.vic.name.trim()||'la víctima';g.vg=c.vic.g;g.pos=c.pos.slice();
   g.radj=g.rooms.map(()=>[]);for(const i of g.cells)for(const j of nbs(N,i))if(g.mask[j]&&g.room[j]!==g.room[i]&&g.radj[g.room[i]]&&!g.radj[g.room[i]].includes(g.room[j]))g.radj[g.room[i]].push(g.room[j]);
   const vr=g.pos[0]>=0?g.room[g.pos[0]]:-1,inV=range(N).filter(p=>p&&g.pos[p]>=0&&g.room[g.pos[p]]===vr);g.murderer=inV.length===1?inV[0]:-1;
-  g.clues=c.clues.map(strip);g.reserve=c.reserve.map(strip);edScen(c);return g}
+  g.clues=c.clues.map(strip);g.reserve=c.reserve.map(strip);g.amb=(c.amb||[]).filter(a=>a.tx&&a.tx.trim()&&a.p<N).map(a=>({p:a.p,tx:a.tx.trim()}));edScen(c);return g}
 /* ---------- casos nuevos ---------- */
 function edBlank(N,out){edSeedRnd();const th=out?'claro':'salon',ppl=NAME_POOL(N-1).map(([n,g])=>({name:n,g,job:'',av:null})),v=pick(VICTIMS);
   const c={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),v:1,title:'',story:'',place:'',N,out:!!out,bg:out?'bosqueBg':'',dress:'',
@@ -3137,7 +3165,7 @@ function edCheck(){const c=ED,iss=edIssues(c),err=iss.filter(x=>x[0]==='err');co
 const ED_ST={ok:['ok','✓ Solución única'],multi:['warn','⚠ Hay más de una solución'],none:['err','✕ Las declaraciones se contradicen'],other:['err','✕ La única solución no es la tuya'],
   nocl:['warn','Faltan las declaraciones'],big:['warn','⚠ Demasiadas posibilidades'],err:['err','✕ El plano no está completo']};
 function edStatusHTML(){const r=edChk;if(!r)return'';const[k,t]=ED_ST[r.state];
-  const sub=r.state==='err'?esc(r.iss.find(x=>x[0]==='err')[1]):r.state==='ok'?`Dificultad estimada: <b>${ED_LV[r.est.level-1]}</b>`:r.state==='nocl'?'Pulsa «Generar declaraciones»':r.state==='multi'?'Añade o cambia declaraciones':r.state==='big'?'Añade declaraciones para poder comprobarlo':'Revisa las declaraciones marcadas';
+  const sub=r.state==='err'?esc(r.iss.find(x=>x[0]==='err')[1]):r.state==='ok'?`Dificultad estimada: <b>${ED_LV[r.est.level-1]}</b>`:r.state==='nocl'?'Escríbelas o pulsa «Generar declaraciones»':r.state==='multi'?'Añade o cambia declaraciones':r.state==='big'?'Añade declaraciones para poder comprobarlo':'Revisa las declaraciones marcadas';
   return`<button class="edst ${k}" id="edSt"><b>${t}</b><span>${sub}</span></button>`}
 function edRecheck(now){clearTimeout(edT);const go=()=>{edCheck();edSave();const s=$('#edStW');if(s)s.innerHTML=edStatusHTML();if(edTab==='decl'||edTab==='probar')edPane()};if(now)go();else edT=setTimeout(go,260)}
 /* ---------- tablero del editor ---------- */
@@ -3188,11 +3216,12 @@ function edBindBoard(){const b=$('#edBoard');if(!b)return;
 function creadorHome(){S=null;G=null;clearInterval(window.__mt);ED=null;const L=edLoad().list;
   $('#app').innerHTML=`<div class="top"><div><h1>Creador de casos</h1><div class="case">Diseña un caso, comprueba que tiene una sola solución y juégalo</div></div><button class="btn" id="edHome">Volver</button></div>
   <div class="menu edmenu"><button class="hm" id="edNew"><b>Caso en blanco ›</b><span>Elige el tamaño y dibuja el plano desde cero</span></button>
-  <button class="hm" id="edGen"><b>Partir de un caso generado ›</b><span>El juego crea un caso con una semilla y tú lo retocas</span></button></div>
+  <button class="hm" id="edGen"><b>Partir de un caso generado ›</b><span>El juego crea un caso con una semilla y tú lo retocas</span></button>
+  <button class="hm" id="edPz"><b>Pintor de piezas ›</b><span>Muebles y suelos en píxeles, y la galería que comparten todos los autores</span></button></div>
   <h2 class="sec">Tus casos</h2>${L.length?`<div class="edlist">${L.map(x=>`<article class="edcase"><div class="edth">${edThumb(x)}</div><div><h3>${esc(x.title.trim()||'Caso sin título')}</h3><small>${x.N}×${x.N} · ${x.out?'exterior':'interior'} · ${new Date(x.d).toLocaleDateString('es-ES',{day:'numeric',month:'short'})}${x.st?' · '+(x.st==='ok'?'✓ listo':'en obras'):''}</small>
     <div class="nbtools"><button class="btn pri" data-eo="${x.id}">Abrir</button><button class="btn" data-ec="${x.id}">Duplicar</button><button class="btn" data-ex="${x.id}">Borrar</button></div></div></article>`).join('')}</div>`:'<div class="story"><p>Todavía no has creado ningún caso. Se guardan solos en este navegador mientras los editas.</p></div>'}`;
   $('#edHome').onclick=()=>{start();scrollTo(0,0)};
-  $('#edNew').onclick=edNewSheet;$('#edGen').onclick=edGenSheet;
+  $('#edNew').onclick=edNewSheet;$('#edGen').onclick=edGenSheet;$('#edPz').onclick=pzHome;
   $('#app').querySelectorAll('[data-eo],[data-ec],[data-ex]').forEach(b=>b.onclick=()=>{const s=edLoad(),id=b.dataset.eo||b.dataset.ec||b.dataset.ex,x=s.list.find(y=>y.id===id);if(!x)return;
     if(b.dataset.eo)edOpen(JSON.parse(JSON.stringify(x)));
     else if(b.dataset.ec){const y=JSON.parse(JSON.stringify(x));y.id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);y.title=(y.title.trim()||'Caso sin título')+' (copia)';s.list.unshift(y);store.set(ED_K,s);creadorHome()}
@@ -3218,7 +3247,7 @@ function edGenSheet(){sheetStack=[];let kind='medio',seed=edRand();
       seed=+v;$('#egGo').disabled=true;$('#egGo').textContent='Generando…';
       const g=CFG[kind]?await genAsync([kind,seed,undefined,{}]):await genAsync(['diario',seed,kind,{}]);closeSheet();
       const c=edFromGame(g,kind);c.title=c.title+' · '+String(seed).padStart(5,'0');edOpen(c)}};draw()}
-function edOpen(c){ED=c;edTab='plano';edTool='rooms';edSel=0;edWho=0;edAltOn=false;edChk=null;
+function edOpen(c){ED=c;c.amb=c.amb||[];pzEnsure(c);edTab='plano';edTool='rooms';edSel=0;edWho=0;edAltOn=false;edChk=null;
   if(!c.ppl.every(x=>x.av))c.ppl.forEach(x=>{if(!x.av)x.av=edAv(x.g,x.name,c.dress)});
   edCheck();edSave();edScreen();scrollTo(0,0)}
 function edBack(){if(!ED){creadorHome();return}G=null;S=null;edTab='probar';edScreen();scrollTo(0,0)}
@@ -3250,7 +3279,7 @@ function edPlano(p){const c=ED;
   $('#edBg').onchange=e=>{c.bg=e.target.value;edSave();edDrawBoard()}}
 function edPanel(){const c=ED,p=$('#edPanel');if(!p)return;
   if(edTool==='rooms'){p.innerHTML=`<p class="tipb">Elige ${c.out?'una zona':'una habitación'} y pinta las casillas arrastrando el dedo por el plano. Vuelve a tocarla para cambiarle el nombre o el suelo.</p>
-    <div class="edchips">${c.rooms.map((rm,R)=>{const n=c.room.filter((x,i)=>c.mask[i]&&x===R).length;return`<button class="edchip${R===edSel?' on':''}" data-r="${R}"><i style="background:linear-gradient(135deg,${THEMES[rm.th].c[0]} 50%,${THEMES[rm.th].c[1]} 50%)"></i><b>${esc(rm.n[2])}</b><small>${n}</small></button>`}).join('')}<button class="edchip add" id="edRadd">+ Nueva</button></div>
+    <div class="edchips">${c.rooms.map((rm,R)=>{const n=c.room.filter((x,i)=>c.mask[i]&&x===R).length;return`<button class="edchip${R===edSel?' on':''}" data-r="${R}">${rm.tile&&TILES[rm.tile]?`<i class="tl">${pzIcon({k:'s',id:rm.tile})}</i>`:`<i style="background:linear-gradient(135deg,${THEMES[rm.th].c[0]} 50%,${THEMES[rm.th].c[1]} 50%)"></i>`}<b>${esc(rm.n[2])}</b><small>${n}</small></button>`}).join('')}<button class="edchip add" id="edRadd">+ Nueva</button></div>
     <div class="tools"><button class="btn" id="edRed">Editar ${esc(c.rooms[edSel].n[2])}</button>${c.rooms.length>1?`<button class="btn" id="edRdel">Borrar</button>`:''}</div>`;
     p.querySelector('.edchips').onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;const R=+b.dataset.r;if(R===edSel){edRoomSheet(R);return}edSel=R;edCleanRooms();edDrawBoard();edPanel()};
     $('#edRadd').onclick=()=>{const used=new Set(c.rooms.map(r=>r.th)),list=c.out?ED_OUTZ.filter(k=>!THEMES[k].wet):ED_HOUSE,th=list.find(k=>!used.has(k))||list[0];
@@ -3258,11 +3287,12 @@ function edPanel(){const c=ED,p=$('#edPanel');if(!p)return;
     $('#edRed').onclick=()=>edRoomSheet(edSel);
     const d=$('#edRdel');if(d)d.onclick=()=>confirmBox('¿Borrar '+esc(c.rooms[edSel].n[0]+' '+c.rooms[edSel].n[1])+'?','Sus casillas pasan a la sala vecina y se quitan las declaraciones que hablaban de ella.','Borrar','Cancelar',()=>{edDropRoom(edSel);edCleanRooms();edPlano($('#edPane'));edRecheck(true)})}
   else if(edTool==='obj'){const th=THEMES[c.rooms[edSel]?c.rooms[edSel].th:'salon'],sug=[...new Set((th.must||[]).concat(Object.keys(th.b||{}),Object.keys(th.s||{}),Object.keys(c.obj.reduce((a,o)=>(o&&(a[o]=1),a),{}))))].filter(o=>OB[o]&&o!=='testigo'&&o!=='sangre');
+    const own=pzStore().mine.map(pzKey).filter(k=>OB[k]&&!sug.includes(k));const usedU=c.obj.filter((o,i,a)=>o&&o.startsWith('u_')&&a.indexOf(o)===i);for(const o of usedU){const j=sug.indexOf(o);if(j>=0)sug.splice(j,1)}sug.splice(0,0,...usedU);sug.push(...own.slice(0,6));
     if(!sug.includes(edObj))sug.unshift(edObj);
     p.innerHTML=`<p class="tipb">${edErase?'Toca un mueble del plano para quitarlo.':`Toca una casilla para poner <b>${esc(OB[edObj][1])}</b> (${OB[edObj][3]?'se puede pisar':'bloquea la casilla'}); tócala otra vez para quitarlo.`}</p>
-    <div class="edobjs"><button class="edo${edErase?' on':''}" data-oe="1"><span class="ic">⌫</span><small>Goma</small></button>${sug.slice(0,14).map(o=>`<button class="edo${!edErase&&o===edObj?' on':''}" data-o="${o}" title="${esc(OB[o][0])}"><svg viewBox="0 0 60 60">${OB[o][4]}</svg><small>${esc(OB[o][0])}</small>${OB[o][3]?'<i class="st">pisable</i>':''}</button>`).join('')}<button class="edo more" id="edOall"><span class="ic">…</span><small>Todos</small></button></div>`;
+    <div class="edobjs"><button class="edo${edErase?' on':''}" data-oe="1"><span class="ic">⌫</span><small>Goma</small></button>${sug.slice(0,20).map(o=>`<button class="edo${!edErase&&o===edObj?' on':''}" data-o="${o}" title="${esc(OB[o][0])}"><svg viewBox="0 0 60 60">${OB[o][4]}</svg><small>${esc(OB[o][0])}</small>${OB[o][3]?'<i class="st">pisable</i>':''}</button>`).join('')}<button class="edo more" id="edOall"><span class="ic">…</span><small>Todos</small></button><button class="edo more" id="edOpaint"><span class="ic">🎨</span><small>Pintar uno</small></button></div>`;
     p.querySelector('.edobjs').onclick=e=>{const b=e.target.closest('[data-o],[data-oe]');if(!b)return;if(b.dataset.oe){edErase=!edErase}else{edObj=b.dataset.o;edErase=false}edPanel()};
-    $('#edOall').onclick=edObjSheet}
+    $('#edOall').onclick=edObjSheet;$('#edOpaint').onclick=()=>edPaintObj(null)}
   else if(edTool==='mask'){p.innerHTML=`<p class="tipb">Toca o arrastra para sacar casillas del mapa (rayadas) o volver a meterlas. Sirven para dar forma al plano: una L, un patio, un río…</p>`}
   else{const P=edPeople(c);p.innerHTML=`<p class="tipb">Esta es la <b>solución</b> del caso. Elige a alguien y toca su casilla: una persona por fila y por columna, y el asesino a solas con la víctima en su ${c.out?'zona':'habitación'}.</p>
     <div class="edchips ppl">${P.map((x,k)=>`<button class="edchip${k===edWho?' on':''}" data-w="${k}"><span class="mi">${avatarSVG(x)}</span><b>${esc(k?x.tag:'Víctima')}</b><small>${c.pos[k]>=0?cellTxt(c.pos[k]):'—'}</small></button>`).join('')}</div>
@@ -3286,18 +3316,28 @@ function edRoomSheet(R){const c=ED,rm=c.rooms[R];sheetStack=[];
     <p class="note">El nombre sale en las declaraciones («estaba en ${esc(rm.n[0]+' '+rm.n[1])}»); el rótulo, en el plano.</p>
     <p>Tipo y suelo: al elegir uno cambian el suelo y, si no los has tocado, el nombre y el rótulo.${c.out?' Las zonas cubiertas (cabaña, iglesia…) se dibujan con muros.':''}</p>
     ${c.out?grp('Al aire libre',ED_OUTZ)+grp('Casa',ED_HOUSE):grp('Casa',ED_HOUSE)+grp('Al aire libre',ED_OUTZ)}${grp('Otros lugares',others)}
+    <h3 class="sec">Suelo pintado</h3><p class="note">Opcional: una baldosa de la galería en lugar del suelo del tipo (el tipo sigue decidiendo los colores, los muros y si la zona es cubierta).</p><div class="edfl" id="erTl"></div>
+    <div class="tools"><button class="btn sm" id="erTp">🎨 Pintar una baldosa</button></div>
     <div class="tools"><button class="btn pri" id="erOk">Hecho</button></div>`);
+  const tiles=()=>{const t=pzStore(),ids=new Set(t.mine.concat((galCache||[]).map(d=>d.id)).concat(Object.keys(t.all)));const L=[...ids].map(id=>t.all[id]).filter(d=>d&&d.k==='s');
+    $('#erTl').innerHTML=`<button class="${rm.tile?'':'on'}" data-tl=""><svg viewBox="0 0 60 60"><defs>${patDef('edtn',THEMES[rm.th].f,THEMES[rm.th].c)}</defs><rect width="60" height="60" fill="url(#edtn)"/></svg><small>El del tipo</small></button>${L.map(d=>`<button class="${rm.tile===d.id?'on':''}" data-tl="${d.id}">${pzIcon(d)}<small>${esc(d.n)}</small></button>`).join('')}`};
+  tiles();galLoad().then(()=>{if($('#erTl'))tiles()});
+  $('#erTl').onclick=e=>{const b=e.target.closest('[data-tl]');if(!b)return;if(b.dataset.tl)rm.tile=b.dataset.tl;else delete rm.tile;tiles();edDrawBoard()};
+  $('#erTp').onclick=()=>{closeSheet();pzPaint(pzNew('s'),d=>{if(d&&d.k==='s')rm.tile=d.id;edScreen();edRoomSheet(R)})};
   const upd=()=>{rm.n=[$('#erA').value,$('#erN').value.trim()||THEMES[rm.th].n[1],$('#erL').value.trim()||cap($('#erN').value.trim())||THEMES[rm.th].n[2]]};
   $('#mbox').querySelectorAll('[data-th]').forEach(b=>b.onclick=()=>{const old=THEMES[rm.th].n,k=b.dataset.th,touched=$('#erN').value.trim()!==old[1];rm.th=k;
     if(!touched){$('#erA').value=THEMES[k].n[0];$('#erN').value=THEMES[k].n[1];$('#erL').value=THEMES[k].n[2]}else if($('#erL').value.trim()===old[2])$('#erL').value=THEMES[k].n[2];
     $('#mbox').querySelectorAll('[data-th]').forEach(x=>x.classList.toggle('on',x===b));upd();edDrawBoard()});
   $('#erOk').onclick=()=>{upd();closeSheet();edPlano($('#edPane'));edRecheck(true)}}
-function edObjSheet(){sheetStack=[];const all=Object.keys(OB).filter(o=>o!=='testigo'&&o!=='sangre').sort((a,b)=>OB[a][0].localeCompare(OB[b][0],'es'));
+function edObjSheet(){sheetStack=[];const all=Object.keys(OB).filter(o=>o!=='testigo'&&o!=='sangre'&&!o.startsWith('u_')).sort((a,b)=>OB[a][0].localeCompare(OB[b][0],'es'));
+  const pzs=()=>{const t=pzStore(),ids=new Set(t.mine.concat((galCache||[]).map(d=>d.id)).concat(Object.keys(t.all)));return[...ids].map(id=>t.all[id]).filter(d=>d&&d.k==='m'&&OB[pzKey(d.id)])};
   const card=o=>`<button data-ob="${o}" class="${o===edObj?'on':''}"><svg viewBox="0 0 60 60">${OB[o][4]}</svg><small>${esc(OB[o][0])}</small></button>`;
-  sheet('Muebles y objetos',`<input id="eoQ" class="edin" placeholder="Buscar: mesa, pozo, barca…" autocomplete="off"><div id="eoL">${''}</div>`);
+  sheet('Muebles y objetos',`<input id="eoQ" class="edin" placeholder="Buscar: mesa, pozo, barca…" autocomplete="off"><div class="tools"><button class="btn sm" id="eoPaint">🎨 Pintar un mueble nuevo</button></div><div id="eoL">${''}</div>`);
   const draw=q=>{q=(q||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');const f=all.filter(o=>!q||OB[o][0].toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').includes(q));
-    $('#eoL').innerHTML=`<h3 class="sec">Se puede estar encima</h3><div class="edfl obj">${f.filter(o=>OB[o][3]).map(card).join('')||'<p class="note">Nada.</p>'}</div><h3 class="sec">Bloquean la casilla</h3><div class="edfl obj">${f.filter(o=>!OB[o][3]).map(card).join('')||'<p class="note">Nada.</p>'}</div>`};
-  draw('');$('#eoQ').oninput=e=>draw(e.target.value);
+    const nq=x=>x.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''),gp=pzs().filter(d=>!q||nq(d.n).includes(q)),gcard=d=>card(pzKey(d.id)).replace('</small>',`</small><i class="st">${d.st?'pisable':'galería'}</i>`);
+    $('#eoL').innerHTML=`<h3 class="sec">Pintados por los autores</h3>${gp.length?`<div class="edfl obj">${gp.map(gcard).join('')}</div>`:`<p class="note">${galBusy?'Abriendo la galería…':galErr?'La galería no está disponible ahora mismo.':'Nada.'}</p>`}<h3 class="sec">Se puede estar encima</h3><div class="edfl obj">${f.filter(o=>OB[o][3]).map(card).join('')||'<p class="note">Nada.</p>'}</div><h3 class="sec">Bloquean la casilla</h3><div class="edfl obj">${f.filter(o=>!OB[o][3]).map(card).join('')||'<p class="note">Nada.</p>'}</div>`};
+  draw('');$('#eoQ').oninput=e=>draw(e.target.value);$('#eoPaint').onclick=()=>{closeSheet();edPaintObj(null)};
+  galLoad().then(()=>{if($('#eoQ'))draw($('#eoQ').value)});
   $('#eoL').onclick=e=>{const b=e.target.closest('[data-ob]');if(!b)return;edObj=b.dataset.ob;edErase=false;closeSheet();edPanel()}}
 /* ---- pestaña Personas ---- */
 function edGente(p){const c=ED,P=edPeople(c);
@@ -3328,43 +3368,18 @@ function edHistoria(p){const c=ED;
 const edVicTo=c=>{const v=c.vic.name.trim()||'la víctima';return/^(el|la) /i.test(v)?v.replace(/^el /i,'al ').replace(/^la /i,'a la '):'a '+v};
 function listNames2(c){const n=edPeople(c).slice(1).map(p=>p.low);return n.slice(0,-1).join(', ')+' '+yE(n[n.length-1])+' '+n[n.length-1]}
 /* ---- pestaña Declaraciones ---- */
-function edDecl(p){const c=ED,r=edChk||edCheck();G=edGame(c);
-  const P=G.people,fal=new Set(r.false),groups=[[-1,'Hechos comprobados']].concat(P.map((x,k)=>[k,k?x.name:'La víctima']));
-  let head='';
-  if(r.state==='err')head=`<div class="edcard err"><b>Antes de las declaraciones, termina el plano:</b><ul>${r.iss.filter(x=>x[0]==='err').map(x=>`<li>${esc(x[1])}</li>`).join('')}</ul></div>`;
-  else if(r.state==='ok'){const e=r.est;head=`<div class="edcard ok"><b>✓ El caso tiene una única solución, y es la tuya.</b><p>Dificultad estimada: <b>${ED_LV[e.level-1]}</b>. Un detective que deduce paso a paso lo resuelve en ${e.rounds} ronda${e.rounds===1?'':'s'} de deducción${e.trials?` y necesita probar ${e.trials} hipótesis`:' sin tantear'}${e.stuck?', pero alguna casilla solo sale probando a fondo':''}.</p></div>`}
-  else if(r.state==='multi'||r.state==='other'){const alt=r.alt,diff=range(c.N).filter(k=>alt[k]!==c.pos[k]);
-    head=`<div class="edcard ${r.state==='multi'?'warn':'err'}"><b>${r.state==='multi'?'⚠ Las declaraciones admiten más de una solución.':'✕ Las declaraciones solo admiten una solución, pero no es la tuya.'}</b><p>${r.state==='multi'?'Además de la tuya, esta otra colocación también las cumple todas':'Esta es la única colocación que las cumple'}:</p>
-      <ul>${diff.map(k=>`<li>${esc(cap(P[k].low))}: ${cellTxt(alt[k])}${r.state==='multi'?` en vez de ${cellTxt(c.pos[k])}`:` (en tu solución, ${cellTxt(c.pos[k])})`}</li>`).join('')}</ul>
-      <button class="btn sm" id="edAltB">${edAltOn?'Ocultar el plano':'Ver en el plano'}</button>${edAltOn?`<div class="board edalt">${edBoardHTML(c,alt,new Set(diff.map(k=>alt[k])))}</div>`:''}
-      <p class="note">${r.state==='multi'?'Añade una declaración que descarte la otra solución (abajo, «Añadir declaración»), o vuelve a generarlas.':'Revisa las declaraciones marcadas en rojo: no se cumplen en tu solución.'}</p></div>`}
-  else if(r.state==='none')head=`<div class="edcard err"><b>✕ Ninguna colocación cumple todas las declaraciones a la vez.</b><p>${fal.size?'Las marcadas en rojo no se cumplen en tu solución: bórralas o vuelve a generarlas.':'Revisa las declaraciones.'}</p></div>`;
-  else if(r.state==='big')head=`<div class="edcard warn"><b>⚠ Hay demasiadas posibilidades para comprobarlo.</b><p>Añade más declaraciones o genéralas automáticamente.</p></div>`;
-  else head=`<div class="edcard warn"><b>Todavía no hay declaraciones.</b><p>El juego puede escribirlas a partir de tu plano y tu solución: elige la dificultad y pulsa «Generar declaraciones».</p></div>`;
-  const warns=r.iss.filter(x=>x[0]==='warn');
-  const list=groups.map(([k,t])=>{const cl=c.clues.map((x,ci)=>({x,ci})).filter(({x})=>x.p===k);if(!cl.length)return'';
-    return`<div class="pc edpc">${k>=0?polaroid(P[k],k):'<div class="fx">?</div>'}<div><small>${esc(t)}</small><ul>${cl.map(({x,ci})=>`<li class="${fal.has(ci)?'bad':''}">${esc(txt(x))}${fal.has(ci)?' <i>no se cumple en tu solución</i>':''}${x.t==='given'?'':` <button class="edx" data-del="${ci}" aria-label="Borrar la declaración">✕</button>`}</li>`).join('')}</ul></div></div>`}).join('');
-  p.innerHTML=`${head}${warns.length?`<div class="edcard note"><ul>${warns.map(x=>`<li>${esc(x[1])}</li>`).join('')}</ul></div>`:''}
-  <h3 class="sec">Declaraciones automáticas</h3><p class="note">El generador elige declaraciones que llevan a tu solución, y solo a ella.</p>
-  <div class="edseg" id="edTg">${[['facil','Fácil'],['medio','Media'],['dificil','Difícil']].map(([k,l])=>`<button class="tab${k===c.target?' on':''}" data-tg="${k}">${l}</button>`).join('')}</div>
-  <div class="tools"><button class="btn pri" id="edAuto" ${r.state==='err'||edBusy?'disabled':''}>${edBusy?'Generando…':c.clues.length>1?'Volver a generar':'Generar declaraciones'}</button>${c.clues.length>1?'<button class="btn" id="edClr">Borrar todas</button>':''}</div>
-  <h3 class="sec">Declaraciones · ${c.clues.filter(x=>x.t!=='given').length}</h3>${list||'<p class="note">Ninguna todavía.</p>'}
-  ${r.state!=='err'&&c.clues.length?'<div class="tools"><button class="btn" id="edAdd">Añadir declaración ›</button></div>':''}`;
-  $('#edTg').onclick=e=>{const b=e.target.closest('[data-tg]');if(!b)return;c.target=b.dataset.tg;edSave();$('#edTg').querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===b))};
-  $('#edAuto').onclick=edAuto;
-  const cl=$('#edClr');if(cl)cl.onclick=()=>confirmBox('¿Borrar todas las declaraciones?','Se quedará solo la casilla del cadáver.','Borrar','Cancelar',()=>{c.clues=c.clues.filter(x=>x.t==='given');edRecheck(true)});
-  const ab=$('#edAltB');if(ab)ab.onclick=()=>{edAltOn=!edAltOn;edDecl(p)};
-  const ad=$('#edAdd');if(ad)ad.onclick=edAddSheet;
-  p.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const k=+b.dataset.del,x=c.clues[k];c.clues.splice(k,1);if(!c.reserve.some(y=>JSON.stringify(y)===JSON.stringify(strip(x))))c.reserve.unshift(strip(x));edRecheck(true)})}
-async function edAuto(){const c=ED;if(edBusy)return;const iss=edIssues(c).filter(x=>x[0]==='err');if(iss.length){say(iss[0][1],true);return}
+/* (la pestaña Declaraciones está en declaraciones.js) */
+async function edAuto(keepAll){const c=ED;if(edBusy)return;const iss=edIssues(c).filter(x=>x[0]==='err');if(iss.length){say(iss[0][1],true);return}
+  const g0=edGame(c),fixed=c.clues.filter(x=>x.t!=='given'&&(keepAll===true||x.m)),bad=fixed.filter(x=>!holds(g0,x,c.pos));
+  if(bad.length){say('Antes, corrige o borra las declaraciones marcadas en rojo: no se cumplen en tu solución.',true);return}
   edBusy=true;edPane();const seed=edRand();
-  const opts={layout:{mask:c.mask.map(Boolean),room:c.room.slice(),rooms:c.rooms.map(r=>({th:r.th,n:r.n.slice()})),ov:{}},obj:c.obj.slice(),pos:c.pos.slice(),people:edPeople(c),victim:[c.vic.name.trim(),c.vic.g],target:c.target,N:c.N};
+  const opts={layout:{mask:c.mask.map(Boolean),room:c.room.slice(),rooms:c.rooms.map(r=>({th:r.th,n:r.n.slice(),...(r.tile?{tile:r.tile}:{})})),ov:{}},obj:c.obj.slice(),pos:c.pos.slice(),people:edPeople(c),victim:[c.vic.name.trim(),c.vic.g],target:c.target,N:c.N,pieces:pzForWorker(c),fixed:fixed.map(strip)};
   let g=null;try{g=await genAsync(['creador',seed,undefined,opts])}catch(e){g=null}edBusy=false;
   if(!g||!g.clues){say('No he podido generar las declaraciones con este plano.',true);edPane();return}
   c.clues=g.clues.map(strip);c.reserve=(g.reserve||[]).map(strip);c.seed=seed;edAltOn=false;edRecheck(true);
-  say(edChk.state==='ok'?`Listo: ${c.clues.length-1} declaraciones, dificultad ${ED_LV[edChk.est.level-1].toLowerCase()}.`:'Generadas, pero el caso aún no tiene solución única: añade alguna declaración.',edChk.state!=='ok')}
+  const nf=c.clues.length-1-fixed.length;say(edChk.state==='ok'?(fixed.length?`Listo: ${nf} declaraciones nuevas junto a las ${fixed.length} que ya había; dificultad ${ED_LV[edChk.est.level-1].toLowerCase()}.`:`Listo: ${c.clues.length-1} declaraciones, dificultad ${ED_LV[edChk.est.level-1].toLowerCase()}.`):'Generadas, pero el caso aún no tiene solución única: añade alguna declaración.',edChk.state!=='ok')}
 function edAddSheet(){const c=ED,g=edGame(c);G=g;sheetStack=[];
-  const have=new Set(c.clues.map(x=>JSON.stringify(strip(x)))),cand=c.reserve.filter(x=>!have.has(JSON.stringify(strip(x)))&&(x.p==null||x.p<c.N)&&(x.q==null||x.q<c.N)&&(x.R==null||x.R<c.rooms.length)&&holds(g,x,c.pos));
+  const have=new Set(c.clues.map(edKey)),cand=c.reserve.filter(x=>!have.has(edKey(x))&&(x.p==null||x.p<c.N)&&(x.q==null||x.q<c.N)&&(x.R==null||x.R<c.rooms.length)&&holds(g,x,c.pos));
   const alt=edChk&&edChk.alt,kills=x=>alt?!holds(g,x,alt):false;
   const sorted=cand.map((x,k)=>({x,k})).sort((a,b)=>kills(b.x)-kills(a.x));
   sheet('Añadir declaración',`<p>Declaraciones verdaderas en tu solución que el generador dejó en reserva.${alt?' Las marcadas con ★ descartan la otra solución.':''}</p>
@@ -3390,6 +3405,317 @@ function edWin(p){const s=Math.floor((Date.now()-S.t0)/1000),h=S.hints+S.dd;
   $('#modal').classList.add('open');$('#mbox').scrollTop=0;
   $('#eBack').onclick=()=>{$('#modal').classList.remove('open');clearInterval(window.__mt);edBack()};
   $('#eAgain').onclick=()=>{$('#modal').classList.remove('open');edPlay()}}
+// pintar un mueble desde el plano y dejarlo elegido
+function edPaintObj(base){pzPaint(base||pzNew('m'),d=>{if(d&&d.k==='m'){edObj=pzKey(d.id);edErase=false}edTab='plano';edTool='obj';edScreen()})}
+/* ===================== PIEZAS PINTADAS Y GALERÍA =====================
+   Muebles de 20×20 y baldosas de suelo de 12×12 pintados por los autores con la paleta de px.js (PXPAL).
+   Cada pieza: {id,k:'m'|'s',n:nombre,a:artículo (un|una|unos|unas),s1:singular (si es plural),st:se puede pisar,px:cadena comprimida,au:autor,d:fecha}.
+   Los muebles se registran en OB con la clave u_<id> (regPiece en engine.js); las baldosas, en TILES (render.js) y una sala las usa con rooms[R].tile=id.
+   Copia local: clave murdoku-piezas = {all:{id:pieza}, mine:[ids], pend:[ids sin subir]}.
+   Galería compartida: en claude.ai, colección piezas con un documento por autor ({pz:{id:pieza}});
+   en GitHub, la colección piezas de la hoja, un documento por pieza (id = huella del contenido, así cada pieza se guarda una sola vez). */
+const PZ_K='murdoku-piezas',PZ_R={m:20,s:12};
+const pzStore=()=>{const s=store.get(PZ_K,null);return s&&s.all?{all:s.all,mine:s.mine||[],pend:s.pend||[]}:{all:{},mine:[],pend:[]}};
+const pzKey=id=>'u_'+id;
+const pzPlural=d=>d.a==='unos'||d.a==='unas';
+const pzOB=d=>{const pl=pzPlural(d),masc=d.a==='un'||d.a==='unos';return[d.n,d.a+' '+d.n,(masc?'ningún ':'ninguna ')+(pl?(d.s1||d.n):d.n),d.st?1:0,pl?1:0]};
+// huella del contenido (FNV-1a de 32 bits, dos vueltas): la misma pieza da siempre el mismo id
+function pzHash(d){const s=[d.k,d.n,d.a||'',d.s1||'',d.st?1:0,d.px].join('|');let h1=0x811c9dc5,h2=0x9e3779b9;
+  for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);h1=Math.imul(h1^c,16777619);h2=Math.imul(h2^c,2246822519)^(h2>>>13)}
+  return'p'+(h1>>>0).toString(36)+(h2>>>0).toString(36)}
+function pzEnc(g){let s='',i=0;while(i<g.length){const v=g[i];let j=i;while(j<g.length&&g[j]===v)j++;const n=j-i;s+=(n>1?n:'')+(v<0?'.':'abcdefghijklmnopqrstuvwxyzABCDEF'[v]);i=j}return s}
+// comprueba una pieza que llega de fuera (galería o caso ajeno) antes de usarla
+function pzValid(d){if(!d||typeof d!=='object')return null;const k=d.k==='s'?'s':d.k==='m'?'m':null;if(!k)return null;
+  const id=String(d.id||'');if(!/^p[0-9a-z]{4,16}$/.test(id))return null;const px=String(d.px||'');if(!/^[0-9.a-zA-F]{1,2000}$/.test(px))return null;
+  let g;try{g=pxDecode(px)}catch(e){return null}const R=PZ_R[k];if(g.length!==R*R)return null;if(k==='s'&&g.some(v=>v<0))return null;
+  const n=String(d.n||'').replace(/[<>]/g,'').trim().slice(0,28);if(!n)return null;
+  const o={id,k,n,px,au:String(d.au||'').replace(/[<>]/g,'').slice(0,24),d:+d.d||0};
+  if(k==='m'){o.a=['un','una','unos','unas'].includes(d.a)?d.a:'un';o.st=d.st?1:0;if(pzPlural(o))o.s1=String(d.s1||'').replace(/[<>]/g,'').trim().slice(0,28)||n}
+  return o}
+let pzThemeT=null;
+function pzReg(d,noTheme){if(!d)return;if(d.k==='s'){TILES[d.id]=d.px;return}
+  const k=pzKey(d.id),svg=pxSvg(pxDecode(d.px));regPiece(k,pzOB(d));PXS['OB.'+k]=d.px;ORIG.OB[k]=svg;OB[k][4]=svg;
+  if(!noTheme){clearTimeout(pzThemeT);pzThemeT=setTimeout(()=>setBoardTheme(window.MTHEME||'clasico'),0)}}
+function pzRegAll(){const s=pzStore();Object.values(s.all).forEach(d=>pzReg(d,true));setBoardTheme(window.MTHEME||'clasico')}
+function pzKeep(d,mine){const s=pzStore();s.all[d.id]=d;if(mine&&!s.mine.includes(d.id))s.mine.unshift(d.id);store.set(PZ_K,s);pzReg(d)}
+const pzGet=id=>pzStore().all[id]||null;
+// piezas que usa un caso (para el worker y para comprobar que están todas)
+function pzUsed(c){const ids=new Set();c.obj.forEach(o=>{if(o&&o.startsWith('u_'))ids.add(o.slice(2))});c.rooms.forEach(r=>{if(r.tile)ids.add(r.tile)});return[...ids]}
+function pzForWorker(c){const o={};c.obj.forEach(k=>{if(k&&k.startsWith('u_')&&OB[k])o[k]=OB[k].slice(0,3).concat([OB[k][3],NOCOUNT.has(k)?1:0])});return o}
+// pieza que falta (copia local borrada y sin conexión): se dibuja una caja con interrogación para no romper el caso
+const PZ_MISSING='42.16a3.a16ia2.ah14eha2.ah14eha2.ah5e4h5eha2.ah4eh4eh4eha2.ah9eh4eha2.ah8eh5eha2.ah7eh6eha2.ah6eh7eha2.ah14eha2.ah6eh7eha2.ah14eha2.ah14eha3.a14ha5.14a42.';
+function pzEnsure(c){const miss=pzUsed(c).filter(id=>!pzGet(id));
+  miss.forEach(id=>{if(c.rooms.some(r=>r.tile===id))TILES[id]=TILES[id]||'144e';if(c.obj.includes(pzKey(id))&&!OB[pzKey(id)])pzReg({id,k:'m',n:'pieza perdida',a:'una',st:0,px:PZ_MISSING})});
+  if(miss.length)galLoad(true).then(()=>{if(ED===c&&miss.some(id=>pzGet(id))){edRecheck(true);if($('#edBoard'))edDrawBoard()}}).catch(()=>{});return miss}
+
+/* ---------- galería compartida ---------- */
+let galCache=null,galAt=0,galBusy=null,galErr='';
+const galGH=()=>typeof nube!=='undefined';
+async function galEnv(){if(galGH())return/^https:/.test(SHEETS_URL)?{gh:true}:null;const env=await rkEnv();return env.db&&env.uid?env:null}
+async function galLoad(force){if(galCache&&!force&&Date.now()-galAt<120000)return galCache;if(galBusy)return galBusy;
+  galBusy=(async()=>{galErr='';const env=await galEnv();if(!env){galErr='sin conexión con la galería';return galCache||[]}
+    let raw=[];
+    if(env.gh)raw=(await nube.list('piezas',{limit:500})).map(d=>({...(d.data||{}),id:d.doc}));
+    else{const snap=await withTimeout(env.db.collection('piezas').limit(1000).get());snap.docs.forEach(x=>{if(!x.exists)return;const pz=(x.data()||{}).pz||{};Object.keys(pz).forEach(id=>raw.push({...pz[id],id}))})}
+    const out=[],s=pzStore();
+    for(const r of raw){const d=pzValid(r);if(!d||pzHash(d)!==d.id)continue;out.push(d);if(!s.all[d.id])s.all[d.id]=d;pzReg(d,true)}
+    store.set(PZ_K,s);setBoardTheme(window.MTHEME||'clasico');galCache=out.sort((a,b)=>(b.d||0)-(a.d||0));galAt=Date.now();return galCache})()
+    .catch(e=>{galErr=String(e&&(e.code||e.message)||e);return galCache||[]}).finally(()=>{galBusy=null});
+  return galBusy}
+async function galSave(d){const env=await galEnv();if(!env)throw new Error('sin conexión');
+  if(env.gh){try{await nube.put('piezas',d,{doc:d.id,public:true})}catch(e){if(String(e.message)!=='ajeno')throw e}}// «ajeno»: otro autor ya subió exactamente la misma pieza
+  else{const ref=env.db.doc('piezas/'+env.uid),cur=await withTimeout(ref.get()),pz={...((cur.exists&&cur.data().pz)||{})};if(pz[d.id])return;pz[d.id]=d;await withTimeout(ref.set({pz}))}
+  if(galCache&&!galCache.some(x=>x.id===d.id))galCache.unshift(d)}
+// sube las que se quedaron sin subir (sin conexión, sin permiso…)
+async function galFlush(){const s=pzStore();if(!s.pend.length)return 0;let n=0;
+  for(const id of s.pend.slice()){const d=s.all[id];if(!d)continue;try{await galSave(d);n++;const t=pzStore();t.pend=t.pend.filter(x=>x!==id);store.set(PZ_K,t)}catch(e){galErr=String(e&&(e.code||e.message)||e);break}}return n}
+
+/* ---------- pintor ---------- */
+let PZ=null; // estado del pintor: {d,g,R,col,tool,mir,und,red,back}
+function pzNew(k){const R=PZ_R[k];return k==='s'?{k,n:'',px:pzEnc(Array(R*R).fill(11))}:{k,n:'',a:'una',st:0,px:pzEnc(Array(R*R).fill(-1))}}
+function pzPaint(base,back){const d=base?{...base}:pzNew('m');delete d.id;d.au='';const R=PZ_R[d.k];
+  PZ={d,g:pxDecode(d.px),R,col:d.k==='s'?3:0,tool:'pen',mir:false,und:[],red:[],back:back||creadorHome,dirty:false};pzScreen();scrollTo(0,0)}
+const PZ_TOOLS=[['pen','✏️','Lápiz'],['era','⌫','Goma'],['fill','🪣','Relleno'],['pick','💧','Cuentagotas']];
+function pzScreen(){const P=PZ,d=P.d,mu=d.k==='m';
+  $('#app').innerHTML=`<div class="top"><div><h1>${mu?'Pintar un mueble':'Pintar una baldosa'}</h1><div class="case">${mu?'Lienzo de 20×20: lo que dejes sin pintar es transparente':'Baldosa de 12×12: se repite en cada casilla del suelo'}</div></div><button class="btn" id="pzX">Cancelar</button></div>
+  <div class="pzwrap"><div class="pzcv"><canvas id="pzC" width="480" height="480" aria-label="Lienzo"></canvas></div>
+   <div class="pztools" role="toolbar">${PZ_TOOLS.filter(t=>mu||t[0]!=='era').map(([k,i,l])=>`<button class="pzt${P.tool===k?' on':''}" data-pt="${k}" aria-pressed="${P.tool===k}"><span>${i}</span><small>${l}</small></button>`).join('')}
+    <button class="pzt${P.mir?' on':''}" id="pzMir" aria-pressed="${P.mir}"><span>⇹</span><small>Espejo</small></button>
+    <button class="pzt" id="pzFlip"><span>↔</span><small>Voltear</small></button>
+    <button class="pzt" id="pzUndo"><span>↶</span><small>Deshacer</small></button>
+    <button class="pzt" id="pzRedo"><span>↷</span><small>Rehacer</small></button></div>
+   <div class="pzpal" id="pzPal">${PXPAL.map((c,k)=>`<button data-pc="${k}" style="background:${c}" class="${k===P.col?'on':''}" aria-label="Color ${k+1}"></button>`).join('')}</div>
+   <div class="tools"><button class="btn sm" id="pzFrom">Partir de…</button><button class="btn sm" id="pzClr">Empezar de cero</button></div>
+   <p class="note">${P.mir?'Espejo activado: lo que pintas a un lado se repite al otro.':'Con «Espejo», lo que pintas a un lado se repite al otro, para piezas simétricas.'}</p></div>
+  <h3 class="sec">Así se verá</h3><div class="pzprev" id="pzPrev"></div>
+  <h3 class="sec">${mu?'Nombre y comportamiento':'Nombre'}</h3><div id="pzF"></div>
+  <div class="tools"><button class="btn pri big" id="pzOk">Guardar y compartir en la galería</button></div>
+  <p class="note">Al guardarla, la pieza se sube a la galería y cualquier autor podrá usarla en sus casos. Una vez compartida ya no se puede cambiar, pero sí copiar para hacer otra versión.</p><div class="status" id="status" role="status"></div>`;
+  pzFields();pzDraw();pzPrev();pzBind()}
+function pzFields(){const d=PZ.d,f=$('#pzF');if(!f)return;
+  if(d.k==='s'){f.innerHTML=`<input id="pzN" class="edin" maxlength="28" value="${esc(d.n)}" placeholder="Mármol verde, tarima clara…"><p class="note">Para encontrarla en la galería. Las baldosas no salen en las declaraciones.</p>`;$('#pzN').oninput=e=>{d.n=e.target.value;PZ.dirty=true};return}
+  const pl=pzPlural(d),ob=pzOB({...d,n:d.n.trim()||'tetera',s1:(d.s1||'').trim()});
+  f.innerHTML=`<div class="edrow"><span>Artículo</span><div class="edseg sm" id="pzA">${['un','una','unos','unas'].map(a=>`<button class="tab${a===d.a?' on':''}" data-a="${a}">${a}</button>`).join('')}</div></div>
+   <div class="edrow"><span>Nombre</span><input id="pzN" class="edin" maxlength="28" value="${esc(d.n)}" placeholder="${pl?'cajas de té':'tetera'}"></div>
+   ${pl?`<div class="edrow"><span>En singular</span><input id="pzS" class="edin" maxlength="28" value="${esc(d.s1||'')}" placeholder="caja de té"></div>`:''}
+   <div class="edrow"><span>Encima</span><div class="edseg sm" id="pzSt"><button class="tab${d.st?' on':''}" data-st="1">Se puede estar encima</button><button class="tab${d.st?'':' on'}" data-st="0">Bloquea la casilla</button></div></div>
+   <p class="note" id="pzEj">En las declaraciones: «Ana estaba junto a ${esc(ob[1])}» · «…en una habitación sin ${esc(ob[2])}»${d.st?` · «Ana estaba sobre ${esc(ob[1])}»`:''}.</p>`;
+  $('#pzA').onclick=e=>{const b=e.target.closest('[data-a]');if(b){d.a=b.dataset.a;PZ.dirty=true;pzFields()}};
+  $('#pzSt').onclick=e=>{const b=e.target.closest('[data-st]');if(b){d.st=+b.dataset.st;PZ.dirty=true;pzFields()}};
+  const ej=()=>{const o=pzOB({...d,n:d.n.trim()||'tetera',s1:(d.s1||'').trim()});$('#pzEj').textContent=`En las declaraciones: «Ana estaba junto a ${o[1]}» · «…en una habitación sin ${o[2]}»${d.st?` · «Ana estaba sobre ${o[1]}»`:''}.`};
+  $('#pzN').oninput=e=>{d.n=e.target.value;PZ.dirty=true;ej()};const s=$('#pzS');if(s)s.oninput=e=>{d.s1=e.target.value;PZ.dirty=true;ej()}}
+function pzDraw(){const P=PZ,cv=$('#pzC');if(!cv)return;const x=cv.getContext('2d'),R=P.R,u=cv.width/R;x.clearRect(0,0,cv.width,cv.height);
+  for(let i=0;i<R*R;i++){const cx=(i%R)*u,cy=Math.floor(i/R)*u,v=P.g[i];
+    if(v<0){x.fillStyle=((i%R)+Math.floor(i/R))%2?'#d9d4cf':'#f1eeea';x.fillRect(cx,cy,u,u)}else{x.fillStyle=PXPAL[v];x.fillRect(cx,cy,u,u)}}
+  x.strokeStyle='rgba(0,0,0,.18)';x.lineWidth=1;x.beginPath();for(let k=1;k<R;k++){x.moveTo(k*u+.5,0);x.lineTo(k*u+.5,cv.height);x.moveTo(0,k*u+.5);x.lineTo(cv.width,k*u+.5)}x.stroke();
+  if(P.mir){x.strokeStyle='rgba(228,59,68,.8)';x.lineWidth=2;x.setLineDash([6,5]);x.beginPath();x.moveTo(cv.width/2,0);x.lineTo(cv.width/2,cv.height);x.stroke();x.setLineDash([])}}
+function pzPrev(){const P=PZ,el=$('#pzPrev');if(!el)return;const d=P.d,b=bt();
+  if(d.k==='s'){TILES.__pre=pzEnc(P.g);el.innerHTML=`<svg viewBox="0 0 180 180"><defs>${tilePat('pzpre','__pre',b)}</defs><rect width="180" height="180" fill="url(#pzpre)"/><path d="M60 0v180M120 0v180M0 60h180M0 120h180" stroke="${INK}" stroke-opacity=".28" stroke-width="1.2"/></svg><small>Así queda el suelo de una sala de 3×3 casillas</small>`;return}
+  const svg=pxSvg(P.g),floors=['salon','cocina','dormitorio','claro'];
+  el.innerHTML=`<svg viewBox="0 0 240 60"><defs>${floors.map(th=>b.floor===3?patPx('pzf'+th,THEMES[th].f,pxPair(THEMES[th].c)):patDef('pzf'+th,THEMES[th].f,THEMES[th].c)).join('')}</defs>${floors.map((th,k)=>`<rect x="${k*60}" y="0" width="60" height="60" fill="url(#pzf${th})"/><g transform="translate(${k*60} 0)">${svg}</g>`).join('')}</svg><small>Sobre distintos suelos, al tamaño de una casilla</small>`}
+function pzBind(){const P=PZ,cv=$('#pzC');
+  const cell=e=>{const r=cv.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)/r.width*P.R),y=Math.floor((e.clientY-r.top)/r.height*P.R);return x<0||y<0||x>=P.R||y>=P.R?-1:y*P.R+x};
+  const snap=()=>{P.und.push(P.g.slice());if(P.und.length>60)P.und.shift();P.red=[]};
+  const set=(i,v)=>{const R=P.R,x=i%R,y=Math.floor(i/R);P.g[i]=v;if(P.mir)P.g[y*R+(R-1-x)]=v};
+  const flood=(i,v)=>{const R=P.R,from=P.g[i];if(from===v)return;const st=[i];while(st.length){const j=st.pop();if(P.g[j]!==from)continue;P.g[j]=v;const x=j%R,y=Math.floor(j/R);if(x)st.push(j-1);if(x<R-1)st.push(j+1);if(y)st.push(j-R);if(y<R-1)st.push(j+R)}};
+  // con espejo, también se rellena la zona simétrica (solo si es del mismo color que la original)
+  const fill=(i,v)=>{const R=P.R,from=P.g[i],m=Math.floor(i/R)*R+(R-1-i%R);flood(i,v);if(P.mir&&P.g[m]===from)flood(m,v)};
+  let down=false,last=-1;
+  cv.onpointerdown=e=>{const i=cell(e);if(i<0)return;e.preventDefault();
+    if(P.tool==='pick'){const v=P.g[i];if(v>=0){P.col=v;P.tool='pen';pzScreen()}return}
+    snap();P.dirty=true;const v=P.tool==='era'?-1:P.col;if(P.tool==='fill'){fill(i,v);pzDraw();pzPrev();return}
+    down=true;last=i;set(i,v);pzDraw();try{cv.setPointerCapture(e.pointerId)}catch(x){}};
+  cv.onpointermove=e=>{if(!down)return;const i=cell(e);if(i<0||i===last)return;
+    // une los puntos para que un trazo rápido no deje huecos
+    const R=P.R,x0=last%R,y0=Math.floor(last/R),x1=i%R,y1=Math.floor(i/R),n=Math.max(Math.abs(x1-x0),Math.abs(y1-y0)),v=P.tool==='era'?-1:P.col;
+    for(let k=1;k<=n;k++)set(Math.round(y0+(y1-y0)*k/n)*R+Math.round(x0+(x1-x0)*k/n),v);last=i;pzDraw();e.preventDefault()};
+  const up=()=>{if(down){down=false;pzPrev()}};cv.onpointerup=up;cv.onpointercancel=up;
+  $('#app').querySelector('.pztools').onclick=e=>{const b=e.target.closest('[data-pt]');if(b){P.tool=b.dataset.pt;pzScreen()}};
+  $('#pzMir').onclick=()=>{P.mir=!P.mir;pzScreen()};
+  $('#pzFlip').onclick=()=>{snap();P.dirty=true;const R=P.R;P.g=P.g.map((v,i)=>P.g[Math.floor(i/R)*R+(R-1-i%R)]);pzDraw();pzPrev()};
+  $('#pzUndo').onclick=()=>{if(!P.und.length)return;P.red.push(P.g.slice());P.g=P.und.pop();pzDraw();pzPrev()};
+  $('#pzRedo').onclick=()=>{if(!P.red.length)return;P.und.push(P.g.slice());P.g=P.red.pop();pzDraw();pzPrev()};
+  $('#pzPal').onclick=e=>{const b=e.target.closest('[data-pc]');if(!b)return;P.col=+b.dataset.pc;if(P.tool==='era'||P.tool==='pick')P.tool='pen';pzScreen()};
+  $('#pzClr').onclick=()=>{snap();P.dirty=true;P.g=pxDecode(pzNew(P.d.k).px);pzDraw();pzPrev()};
+  $('#pzFrom').onclick=pzFromSheet;
+  $('#pzX').onclick=()=>{const go=()=>{const b=P.back;PZ=null;b()};if(P.dirty)confirmBox('¿Salir sin guardar?','Perderás lo que has pintado.','Salir','Seguir pintando',go);else go()};
+  $('#pzOk').onclick=pzSave}
+// pasa a la cuadrícula de 12×12 un suelo de patPx (rectángulos de 5 unidades)
+function pzFromFloor(th){const T=THEMES[th],svg=patPx('x',T.f,pxPair(T.c)),g=Array(144).fill(0);
+  svg.replace(/<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)" fill="(#[0-9a-fA-F]{6})"\/>/g,(m,x,y,w,h,c)=>{let v=PXPAL.indexOf(c.toLowerCase());if(v<0)v=PXPAL.indexOf(pxNear(c));
+    for(let yy=y/5;yy<(+y+ +h)/5&&yy<12;yy++)for(let xx=x/5;xx<(+x+ +w)/5&&xx<12;xx++)g[yy*12+xx]=v});return g}
+function pzFromSheet(){const P=PZ,mu=P.d.k==='m';sheetStack=[];
+  const mine=Object.values(pzStore().all).filter(d=>d.k===P.d.k);
+  const btn=(key,svg,lbl)=>`<button data-fr="${esc(key)}"><svg viewBox="0 0 60 60">${svg}</svg><small>${esc(lbl)}</small></button>`;
+  let body='<p>La pieza elegida se copia en el lienzo para que la retoques.</p>';
+  if(mine.length)body+=`<h3 class="sec">De la galería y tus piezas</h3><div class="edfl obj">${mine.map(d=>btn('g:'+d.id,mu?pxSvg(pxDecode(d.px)):`<defs>${tilePat('fr'+d.id,d.id,BT.pixel)}</defs><rect width="60" height="60" fill="url(#fr${d.id})"/>`,d.n)).join('')}</div>`;
+  if(mu){const ks=Object.keys(PXS).filter(k=>k.startsWith('OB.')&&!k.startsWith('OB.u_')&&OB[k.slice(3)]&&k!=='OB.testigo'&&k!=='OB.sangre').sort((a,b)=>OB[a.slice(3)][0].localeCompare(OB[b.slice(3)][0],'es'));
+    body+=`<h3 class="sec">Muebles del juego</h3><div class="edfl obj">${ks.map(k=>btn('o:'+k,pxSvg(pxDecode(PXS[k])),OB[k.slice(3)][0])).join('')}</div>`}
+  else{const ks=[...new Set(Object.keys(THEMES).map(k=>THEMES[k].f+'|'+THEMES[k].c.join()))].map(x=>Object.keys(THEMES).find(k=>THEMES[k].f+'|'+THEMES[k].c.join()===x));
+    body+=`<h3 class="sec">Suelos del juego</h3><div class="edfl">${ks.map(th=>btn('t:'+th,patPx('fs'+th,THEMES[th].f,pxPair(THEMES[th].c)).replace('<pattern','<defs><pattern').replace(/<\/pattern>$/,'</pattern></defs>')+`<rect width="60" height="60" fill="url(#fs${th})"/>`,THEMES[th].n[2])).join('')}</div>`}
+  sheet('Partir de una pieza',body);
+  $('#mbox').querySelectorAll('[data-fr]').forEach(b=>b.onclick=()=>{const v=b.dataset.fr,t=v.slice(0,1),k=v.slice(2);P.und.push(P.g.slice());P.red=[];P.dirty=true;
+    if(t==='g'){const d=pzGet(k);P.g=pxDecode(d.px);if(mu&&!P.d.n){P.d.a=d.a;P.d.st=d.st}}else if(t==='o'){P.g=pxDecode(PXS[k]);const o=OB[k.slice(3)];if(!P.d.n)P.d.st=o[3]?1:0}else P.g=pzFromFloor(k);
+    closeSheet();pzScreen()})}
+async function pzSave(){const P=PZ,d=P.d,mu=d.k==='m';d.n=d.n.trim().replace(/[<>]/g,'');if(d.s1)d.s1=d.s1.trim().replace(/[<>]/g,'');
+  if(!d.n){say('Ponle un nombre a la pieza.',true);$('#pzN').focus();return}
+  if(mu&&!P.g.some(v=>v>=0)){say('El lienzo está vacío: pinta algo antes de guardar.',true);return}
+  if(mu&&OB[Object.keys(OB).find(k=>!k.startsWith('u_')&&OB[k][0].toLowerCase()===d.n.toLowerCase())])say('Ya hay un mueble del juego con ese nombre: en las declaraciones se confundirían. Mejor elige otro.',true);
+  d.px=pzEnc(P.g);d.au=(typeof detName==='function'&&detName()||'').slice(0,24);d.d=Date.now();if(!mu){delete d.a;delete d.st;delete d.s1}else if(!pzPlural(d))delete d.s1;else d.s1=d.s1||d.n;
+  d.id=pzHash(d);const v=pzValid(d);if(!v){say('No he podido guardar la pieza.',true);return}
+  pzKeep(v,true);const b=$('#pzOk');b.disabled=true;b.textContent='Subiendo a la galería…';let ok=true;
+  try{await galSave(v)}catch(e){ok=false;const s=pzStore();if(!s.pend.includes(v.id))s.pend.push(v.id);store.set(PZ_K,s);galErr=String(e&&(e.code||e.message)||e)}
+  const back=P.back;PZ=null;back(v);say(ok?`«${v.n}» está en la galería.`:`«${v.n}» se ha guardado en este navegador; se subirá a la galería cuando haya conexión.`,!ok)}
+
+/* ---------- pantalla de piezas (desde el creador) ---------- */
+let pzTab='m';
+function pzHome(){S=null;G=null;const s=pzStore();
+  $('#app').innerHTML=`<div class="top"><div><h1>Pintor de piezas</h1><div class="case">Muebles y suelos en píxeles para tus casos</div></div><button class="btn" id="pzBack">Volver</button></div>
+  <div class="menu edmenu"><button class="hm" id="pzNm"><b>Pintar un mueble ›</b><span>Lienzo de 20×20 con la paleta de 32 colores</span></button><button class="hm" id="pzNs"><b>Pintar una baldosa ›</b><span>Suelo de 12×12 que se repite por la sala</span></button></div>
+  <div class="tabs"><button class="tab${pzTab==='m'?' on':''}" data-pz="m">Muebles</button><button class="tab${pzTab==='s'?' on':''}" data-pz="s">Suelos</button></div>
+  <div id="pzL"><p class="loading">Abriendo la galería…</p></div><div class="status" id="status" role="status"></div>`;
+  $('#pzBack').onclick=creadorHome;$('#pzNm').onclick=()=>pzPaint(pzNew('m'),pzHome);$('#pzNs').onclick=()=>pzPaint(pzNew('s'),pzHome);
+  $('#app').querySelector('.tabs').onclick=e=>{const b=e.target.closest('[data-pz]');if(b){pzTab=b.dataset.pz;pzHome()}};
+  const list=()=>{const t=pzStore(),gal=galCache||[],ids=new Set(gal.map(d=>d.id)),mine=t.mine.map(id=>t.all[id]).filter(d=>d&&d.k===pzTab),others=gal.filter(d=>d.k===pzTab&&!t.mine.includes(d.id));
+    const card=d=>`<button data-pv="${d.id}">${pzIcon(d)}<small>${esc(d.n)}</small>${t.pend.includes(d.id)?'<i class="st pend">sin subir</i>':d.k==='m'&&d.st?'<i class="st">pisable</i>':''}</button>`;
+    $('#pzL').innerHTML=`<h3 class="sec">Tus piezas · ${mine.length}</h3>${mine.length?`<div class="edfl obj">${mine.map(card).join('')}</div>`:'<p class="note">Todavía no has pintado ninguna.</p>'}
+      ${t.pend.length?`<div class="edcard warn"><p>${t.pend.length===1?'Hay una pieza':'Hay '+t.pend.length+' piezas'} sin subir a la galería.</p><button class="btn sm" id="pzRetry">Subirlas ahora</button></div>`:''}
+      <h3 class="sec">Galería de la comunidad · ${others.length}</h3>${others.length?`<div class="edfl obj">${others.map(card).join('')}</div>`:`<p class="note">${galErr?'No se ha podido abrir la galería ('+esc(galErr)+'). Tus piezas siguen en este navegador.':'Aún no hay piezas de otros autores.'}</p>`}`;
+    $('#pzL').onclick=e=>{const b=e.target.closest('[data-pv]');if(b)pzInfo(b.dataset.pv,pzHome)};
+    const r=$('#pzRetry');if(r)r.onclick=async()=>{r.disabled=true;r.textContent='Subiendo…';const n=await galFlush();say(n?`Subidas: ${n}.`:'No se ha podido conectar con la galería.',!n);list()}};
+  list();galLoad(true).then(()=>{if($('#pzL'))list()});galFlush().then(n=>{if(n&&$('#pzL'))list()});scrollTo(0,0)}
+function pzIcon(d){return d.k==='m'?`<svg viewBox="0 0 60 60">${OB[pzKey(d.id)]?OB[pzKey(d.id)][4]:pxSvg(pxDecode(d.px))}</svg>`:`<svg viewBox="0 0 60 60"><defs>${tilePat('ic'+d.id,d.id,bt())}</defs><rect width="60" height="60" fill="url(#ic${d.id})"/></svg>`}
+function pzInfo(id,back){const d=pzGet(id);if(!d)return;sheetStack=[];const o=d.k==='m'?pzOB(d):null;
+  sheet(esc(cap(d.n)),`<div class="pzinfo">${pzIcon(d).replace('<svg ','<svg class="big" ')}<div>${o?`<p><b>${esc(cap(o[1]))}</b> · ${o[3]?'se puede estar encima':'bloquea la casilla'}</p>`:'<p><b>Baldosa de suelo</b></p>'}
+    <p class="note">${d.au?'Pintada por '+esc(d.au):'Autor anónimo'}${d.d?' · '+new Date(d.d).toLocaleDateString('es-ES',{day:'numeric',month:'short',year:'numeric'}):''}</p></div></div>
+    <div class="tools"><button class="btn pri" id="pzCopy">Hacer una copia para retocarla</button></div>`);
+  $('#pzCopy').onclick=()=>{closeSheet();pzPaint({...d,n:d.n},back)}}
+pzRegAll();
+/* ===================== DECLARACIONES (pestaña del creador) =====================
+   Automáticas (generateCustom), escritas a mano de forma guiada (el autor elige el tipo en menús, el juego la redacta
+   y el autor puede reescribirla con sus palabras en c.tx sin cambiar la lógica), «Completar automáticamente»
+   (fixed = las que ya hay) y frases de ambiente (c.amb=[{p,tx}], no son pistas: el solucionador no las ve).
+   Las escritas o retocadas a mano llevan m:1 y se conservan al volver a generar. */
+const edAutoTxt=x=>txt({...x,tx:''});
+const edKey=x=>[x.t,x.p,x.q,x.R,x.o,x.v,x.d,x.k,!!x.neg].join('|');
+const edHab=c=>c.out?'zona':'habitación';
+const edObjs=c=>[...new Set(c.obj.filter(o=>o&&o!=='testigo'&&o!=='sangre'&&OB[o]))].sort((a,b)=>OB[a][0].localeCompare(OB[b][0],'es'));
+function edTypes(c){const H=edHab(c);return[
+  ['room',`Estaba (o no) en una ${H}`,'Dónde estaba'],['row','Estaba en una fila','Dónde estaba'],['col','Estaba en una columna','Dónde estaba'],
+  ['half','Estaba en una mitad del plano','Dónde estaba'],['edge',c.out?'Estaba (o no) en el linde del mapa':'Estaba (o no) junto a una pared exterior','Dónde estaba'],['corner',`Estaba (o no) en una esquina de su ${H}`,'Dónde estaba'],
+  ['on','Estaba (o no) sobre un objeto','Objetos'],['adj','Estaba (o no) junto a un objeto','Objetos'],['rhas',`Estaba en una ${H} con (o sin) un objeto`,'Objetos'],
+  ['rowobj','En su fila había (o no) un objeto','Objetos'],['colobj','En su columna había (o no) un objeto','Objetos'],
+  ['same',`Estaba en la misma ${H} que otra persona (o no)`,'Otra persona'],['north','Estaba más al norte que otra persona','Otra persona'],
+  ['west','Estaba más al oeste que otra persona','Otra persona'],['diag','Estaba (o no) en diagonal junto a otra persona','Otra persona']]}
+// valores iniciales: los que hacen verdadera la declaración en la solución del autor, para que solo tenga que retocar
+function edDefaults(c,g,t,p){const N=c.N;if(p<0)return{t:'count',p:-1,R:0,k:range(N).filter(q=>g.room[c.pos[q]]===0).length,neg:false};
+  const i=c.pos[p],r=Math.floor(i/N),k=i%N,R=g.room[i],objs=edObjs(c),oth=range(N).filter(q=>q!==p);
+  const firstObj=(test,list=objs)=>{const a=list.find(test);return a?[a,false]:list.length?[list[0],true]:null};
+  switch(t){
+  case'room':return{t,p,R,neg:false};case'row':return{t,p,v:r};case'col':return{t,p,v:k};
+  case'half':{const h=Math.floor(N/2);return{t,p,d:r<h?'n':r>N-1-h?'s':k<h?'w':k>N-1-h?'e':'n'}}
+  case'edge':return{t,p,neg:!edgeCell(g,i)};case'corner':return{t,p,neg:!roomCorner(g,i)};
+  case'on':{const f=firstObj(o=>g.obj[i]===o,objs.filter(o=>OB[o][3]));return f&&{t,p,o:f[0],neg:f[1]}}
+  case'adj':{const f=firstObj(o=>nbs(N,i).some(j=>g.obj[j]===o));return f&&{t,p,o:f[0],neg:f[1]}}
+  case'rhas':{const f=firstObj(o=>roomHas(g,R,o));return f&&{t,p,o:f[0],neg:f[1]}}
+  case'rowobj':case'colobj':{const f=firstObj(o=>lineHas(g,i,o,t==='colobj'));return f&&{t,p,o:f[0],neg:f[1]}}
+  case'same':{const q=oth.find(q=>q&&g.room[c.pos[q]]===R);return{t,p,q:q!=null?q:oth.find(q=>q)||oth[0],neg:q==null}}
+  case'north':{const q=oth.find(q=>Math.floor(c.pos[q]/N)>r);return{t,p,q:q!=null?q:oth[0]}}
+  case'west':{const q=oth.find(q=>c.pos[q]%N>k);return{t,p,q:q!=null?q:oth[0]}}
+  case'diag':{const q=oth.find(q=>Math.abs(Math.floor(c.pos[q]/N)-r)===1&&Math.abs(c.pos[q]%N-k)===1);return{t,p,q:q!=null?q:oth[0],neg:q==null}}}
+  return null}
+
+/* ---- pestaña ---- */
+function edDecl(p){const c=ED,r=edChk||edCheck();G=edGame(c);c.amb=c.amb||[];
+  const P=G.people,fal=new Set(r.false),groups=[[-1,'Hechos comprobados']].concat(P.map((x,k)=>[k,k?x.name:'La víctima'])),busy=edBusy;
+  let head='';
+  if(r.state==='err')head=`<div class="edcard err"><b>Antes de las declaraciones, termina el plano:</b><ul>${r.iss.filter(x=>x[0]==='err').map(x=>`<li>${esc(x[1])}</li>`).join('')}</ul></div>`;
+  else if(r.state==='ok'){const e=r.est;head=`<div class="edcard ok"><b>✓ El caso tiene una única solución, y es la tuya.</b><p>Dificultad estimada: <b>${ED_LV[e.level-1]}</b>. Un detective que deduce paso a paso lo resuelve en ${e.rounds} ronda${e.rounds===1?'':'s'} de deducción${e.trials?` y necesita probar ${e.trials} hipótesis`:' sin tantear'}${e.stuck?', pero alguna casilla solo sale probando a fondo':''}.</p></div>`}
+  else if(r.state==='multi'||r.state==='other'){const alt=r.alt,diff=range(c.N).filter(k=>alt[k]!==c.pos[k]);
+    head=`<div class="edcard ${r.state==='multi'?'warn':'err'}"><b>${r.state==='multi'?'⚠ Las declaraciones admiten más de una solución.':'✕ Las declaraciones solo admiten una solución, pero no es la tuya.'}</b><p>${r.state==='multi'?'Además de la tuya, esta otra colocación también las cumple todas':'Esta es la única colocación que las cumple'}:</p>
+      <ul>${diff.map(k=>`<li>${esc(cap(P[k].low))}: ${cellTxt(alt[k])}${r.state==='multi'?` en vez de ${cellTxt(c.pos[k])}`:` (en tu solución, ${cellTxt(c.pos[k])})`}</li>`).join('')}</ul>
+      <button class="btn sm" id="edAltB">${edAltOn?'Ocultar el plano':'Ver en el plano'}</button>${edAltOn?`<div class="board edalt">${edBoardHTML(c,alt,new Set(diff.map(k=>alt[k])))}</div>`:''}
+      <p class="note">${r.state==='multi'?'Escribe una declaración que descarte la otra solución, pulsa «Completar automáticamente» o añade una de la reserva.':'Revisa las declaraciones marcadas en rojo: no se cumplen en tu solución.'}</p></div>`;G=edGame(c)}
+  else if(r.state==='none')head=`<div class="edcard err"><b>✕ Ninguna colocación cumple todas las declaraciones a la vez.</b><p>${fal.size?'Las marcadas en rojo no se cumplen en tu solución: corrígelas, bórralas o vuelve a generarlas.':'Revisa las declaraciones.'}</p></div>`;
+  else if(r.state==='big')head=`<div class="edcard warn"><b>⚠ Hay demasiadas posibilidades para comprobarlo.</b><p>Escribe más declaraciones o pulsa «Completar automáticamente».</p></div>`;
+  else head=`<div class="edcard warn"><b>Todavía no hay declaraciones.</b><p>Escríbelas tú, eligiendo en los menús qué dice cada sospechoso, o deja que el juego las genere a partir de tu plano y tu solución.</p></div>`;
+  const warns=r.iss.filter(x=>x[0]==='warn'),nm0=c.clues.filter(x=>x.m).length,canComplete=r.state==='multi'||r.state==='big'||r.state==='nocl';
+  const item=({x,ci})=>`<li class="${fal.has(ci)?'bad':''}"><span>${esc(txt(x))}</span>${fal.has(ci)?' <i>no se cumple en tu solución</i>':''}${x.m?' <i class="edtag">a mano</i>':''}${x.tx?`<small class="edlog">Lo que comprueba el juego: ${esc(edAutoTxt(x))}</small>`:''}${x.t==='given'?'':`<span class="edbt"><button class="edx" data-ed="${ci}" aria-label="Cambiar la declaración">✎</button><button class="edx" data-del="${ci}" aria-label="Borrar la declaración">✕</button></span>`}</li>`;
+  const ambOf=k=>c.amb.map((a,ai)=>({a,ai})).filter(({a})=>a.p===k).map(({a,ai})=>`<li class="amb"><span>«${esc(a.tx)}»</span> <i class="edtag amb">ambiente</i><span class="edbt"><button class="edx" data-am="${ai}" aria-label="Cambiar la frase">✎</button><button class="edx" data-amx="${ai}" aria-label="Borrar la frase">✕</button></span></li>`).join('');
+  const list=groups.map(([k,t])=>{const cl=c.clues.map((x,ci)=>({x,ci})).filter(({x})=>x.p===k),am=k>=0?ambOf(k):'';if(!cl.length&&!am)return'';
+    return`<div class="pc edpc">${k>=0?polaroid(P[k],k):'<div class="fx">?</div>'}<div><small>${esc(t)}</small><ul>${cl.map(item).join('')}${am}</ul></div></div>`}).join('');
+  p.innerHTML=`${head}${warns.length?`<div class="edcard note"><ul>${warns.map(x=>`<li>${esc(x[1])}</li>`).join('')}</ul></div>`:''}
+  <div class="tools"><button class="btn pri" id="edWrite" ${r.state==='err'?'disabled':''}>✎ Escribir una declaración</button>${canComplete&&c.clues.length>1?`<button class="btn pri" id="edFill" ${busy?'disabled':''}>${busy?'Completando…':'Completar automáticamente'}</button>`:''}</div>
+  ${canComplete&&c.clues.length>1?'<p class="note">«Completar» añade las declaraciones que falten hasta que solo quepa tu solución, sin tocar las que ya hay.</p>':''}
+  <h3 class="sec">Declaraciones · ${c.clues.filter(x=>x.t!=='given').length}</h3>${list||'<p class="note">Ninguna todavía.</p>'}
+  ${r.state!=='err'&&c.clues.length>1?'<div class="tools"><button class="btn" id="edAdd">Añadir de la reserva ›</button></div>':''}
+  <h3 class="sec">Declaraciones automáticas</h3><p class="note">El generador elige declaraciones que llevan a tu solución, y solo a ella.${nm0?` Se conservan las ${nm0} que has escrito o retocado a mano.`:''}</p>
+  <div class="edseg" id="edTg">${[['facil','Fácil'],['medio','Media'],['dificil','Difícil']].map(([k,l])=>`<button class="tab${k===c.target?' on':''}" data-tg="${k}">${l}</button>`).join('')}</div>
+  <div class="tools"><button class="btn" id="edAuto" ${r.state==='err'||busy?'disabled':''}>${busy?'Generando…':c.clues.length>1?'Volver a generar':'Generar declaraciones'}</button>${c.clues.length>1?'<button class="btn" id="edClr">Borrar todas</button>':''}</div>
+  <h3 class="sec">Frases de ambiente</h3><p class="note">Texto libre que da color al caso («Odio las tormentas», «Nadie me cae bien en esta casa»). No son pistas: el juego no las usa para resolver y se muestran aparte, en cursiva. Procura que no contradigan las declaraciones.</p>
+  <div class="tools"><button class="btn" id="edAmb">+ Frase de ambiente</button></div>`;
+  $('#edTg').onclick=e=>{const b=e.target.closest('[data-tg]');if(!b)return;c.target=b.dataset.tg;edSave();$('#edTg').querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===b))};
+  $('#edAuto').onclick=()=>edAuto(false);$('#edWrite').onclick=()=>edClueSheet(null);$('#edAmb').onclick=()=>edAmbSheet(null);
+  const fb=$('#edFill');if(fb)fb.onclick=()=>edAuto(true);
+  const cl=$('#edClr');if(cl)cl.onclick=()=>confirmBox('¿Borrar todas las declaraciones?','Se quedará solo la casilla del cadáver, también sin las escritas a mano. Las frases de ambiente se conservan.','Borrar','Cancelar',()=>{c.clues=c.clues.filter(x=>x.t==='given');edRecheck(true)});
+  const ab=$('#edAltB');if(ab)ab.onclick=()=>{edAltOn=!edAltOn;edDecl(p)};
+  const ad=$('#edAdd');if(ad)ad.onclick=edAddSheet;
+  p.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const k=+b.dataset.del,x=c.clues[k];c.clues.splice(k,1);const s=strip(x);delete s.m;delete s.tx;if(!c.reserve.some(y=>edKey(y)===edKey(s)))c.reserve.unshift(s);edRecheck(true)});
+  p.querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>edClueSheet(+b.dataset.ed));
+  p.querySelectorAll('[data-am]').forEach(b=>b.onclick=()=>edAmbSheet(+b.dataset.am));
+  p.querySelectorAll('[data-amx]').forEach(b=>b.onclick=()=>{c.amb.splice(+b.dataset.amx,1);edSave();edDecl(p)})}
+
+/* ---- declaración guiada ---- */
+function edClueSheet(ci){const c=ED,N=c.N,edit=ci!=null&&c.clues[ci];G=edGame(c);const g=G,P=g.people,H=edHab(c);sheetStack=[];
+  let x=edit?strip(c.clues[ci]):edDefaults(c,g,'room',1),tx=edit?(x.tx||''):'';delete x.tx;delete x.m;
+  const objs=edObjs(c),T=edTypes(c),vr=g.room[c.pos[0]];
+  const sel=(k,opts,val)=>`<select class="edin" data-k="${k}">${opts.map(([v,l])=>`<option value="${v}"${String(v)===String(val)?' selected':''}>${esc(l)}</option>`).join('')}</select>`;
+  const yn=(a,b)=>`<div class="edseg sm" data-k="neg"><button class="tab${x.neg?'':' on'}" data-v="0">${a}</button><button class="tab${x.neg?' on':''}" data-v="1">${b}</button></div>`;
+  const roomsO=c.rooms.map((rm,R)=>[R,cap(rm.n[0]+' '+rm.n[1])]),objO=l=>l.map(o=>[o,cap(OB[o][0])]),whoO=range(N).filter(q=>q!==x.p).map(q=>[q,q?P[q].name:'La víctima']);
+  const params=()=>{switch(x.t){
+    case'room':return`<div class="edrow"><span>${cap(H)}</span>${sel('R',roomsO,x.R)}</div>${yn('Estaba','No estaba')}`;
+    case'row':return`<div class="edrow"><span>Fila</span>${sel('v',range(N).map(k=>[k,'Fila '+(k+1)]),x.v)}</div>`;
+    case'col':return`<div class="edrow"><span>Columna</span>${sel('v',range(N).map(k=>[k,'Columna '+colL(k)]),x.v)}</div>`;
+    case'half':return`<div class="edrow"><span>Mitad</span>${sel('d',[['n','Norte (arriba)'],['s','Sur (abajo)'],['w','Oeste (izquierda)'],['e','Este (derecha)']],x.d)}</div>`;
+    case'edge':return yn(c.out?'En el linde':'Junto a la pared',c.out?'Lejos del linde':'Lejos de la pared');
+    case'corner':return yn('En una esquina','En ninguna esquina');
+    case'on':{const st=objs.filter(o=>OB[o][3]);return st.length?`<div class="edrow"><span>Objeto</span>${sel('o',objO(st),x.o)}</div>${yn('Estaba encima','No estaba encima')}`:'<p class="note">No hay en el plano ningún objeto sobre el que se pueda estar.</p>'}
+    case'adj':case'rowobj':case'colobj':return`<div class="edrow"><span>Objeto</span>${sel('o',objO(objs),x.o)}</div>${yn(x.t==='adj'?'Estaba junto':'Había','No '+(x.t==='adj'?'estaba junto':'había'))}`;
+    case'rhas':{const cnt=!x.neg&&!NOCOUNT.has(x.o);return`<div class="edrow"><span>Objeto</span>${sel('o',objO(objs),x.o)}</div>${yn('Con','Sin')}${cnt?`<div class="edrow"><span>Cuántos</span>${sel('k',[['','Al menos uno']].concat([1,2,3,4,5].map(k=>[k,'Exactamente '+k])),x.k==null?'':x.k)}</div>`:''}`}
+    case'same':case'diag':return`<div class="edrow"><span>Con</span>${sel('q',whoO,x.q)}</div>${x.t==='same'?yn('Misma '+H,H==='zona'?'Zonas distintas':'Habitaciones distintas'):yn('En diagonal','No en diagonal')}`;
+    case'north':case'west':return`<div class="edrow"><span>Que</span>${sel('q',whoO,x.q)}</div><p class="note">Para decir «más al ${x.t==='north'?'sur':'este'}», escribe la declaración de la otra persona.</p>`;
+    case'count':return`<div class="edrow"><span>${cap(H)}</span>${sel('R',roomsO,x.R)}</div><div class="edrow"><span>Personas</span>${sel('k',range(N+1).map(k=>[k,k?k===1?'Una sola':'Exactamente '+k:'Nadie']),x.k)}</div>`}return''};
+  const draw=()=>{const ok=holds(g,x,c.pos),dup=c.clues.some((y,k)=>k!==ci&&edKey(y)===edKey(x)),alt=edChk&&edChk.alt,kills=alt&&!holds(g,x,alt);
+    const tells=x.p===g.murderer&&((x.t==='room'&&!x.neg&&x.R===vr)||(x.t==='same'&&x.q===0&&!x.neg));
+    const auto=edAutoTxt(x);
+    sheet(edit?'Cambiar la declaración':'Escribir una declaración',`<h3 class="sec">¿Quién lo dice?</h3><div class="edchips ppl" id="ecP">${range(N).slice(1).map(q=>`<button class="edchip${q===x.p?' on':''}" data-p="${q}"><span class="mi">${avatarSVG(P[q])}</span><b>${esc(P[q].tag)}</b></button>`).join('')}<button class="edchip${x.p<0?' on':''}" data-p="-1"><b>Hecho comprobado</b></button></div>
+      ${x.p<0?'<p class="note">Un hecho comprobado no es de nadie: dice cuántas personas había en una '+H+'.</p>':`<h3 class="sec">¿Qué dice?</h3><select class="edin" id="ecT">${[...new Set(T.map(t=>t[2]))].map(gr=>`<optgroup label="${gr}">${T.filter(t=>t[2]===gr).map(([k,l])=>`<option value="${k}"${k===x.t?' selected':''}>${esc(l)}</option>`).join('')}</optgroup>`).join('')}</select>`}
+      <div id="ecQ">${params()}</div>
+      <div class="edcard ${ok?dup?'warn':'ok':'err'}"><small>El juego lo redacta así:</small><p><b>${esc(auto)}</b></p>
+        <p>${ok?'✓ Es verdad en tu solución.':'✕ No se cumple en tu solución: con ella el caso no tendría la solución que has puesto.'}${dup?' Ya está en la lista.':''}${ok&&kills?' ★ Descarta la otra solución que ahora admite el caso.':''}</p>${ok&&tells?'<p class="note">Ojo: esta declaración señala directamente al asesino.</p>':''}</div>
+      <h3 class="sec">Con tus palabras (opcional)</h3><textarea id="ecTx" class="edin ta short" rows="3" maxlength="200" placeholder="${esc(auto)}">${esc(tx)}</textarea>
+      <p class="note">Puedes cambiar la redacción, pero no el sentido: el juego comprueba lo de arriba, no tu frase. Si lo dejas vacío, sale la frase del juego.</p>
+      <div class="tools"><button class="btn pri" id="ecOk" ${ok&&!dup?'':'disabled'}>${edit?'Guardar':'Añadir'}</button>${edit?'<button class="btn" id="ecDel">Borrar</button>':''}<button class="btn" data-close>Cancelar</button></div>`);
+    const mb=$('#mbox');
+    $('#ecP').onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;const q=+b.dataset.p;if(q===x.p)return;const t=q<0?'count':x.t==='count'?'room':x.t;x=edDefaults(c,g,t,q)||edDefaults(c,g,'room',q);draw()};
+    const ts=$('#ecT');if(ts)ts.onchange=e=>{const nx=edDefaults(c,g,e.target.value,x.p);if(!nx){say('No hay objetos en el plano para esa declaración.',true);draw();return}x=nx;draw()};
+    mb.querySelectorAll('#ecQ select').forEach(s=>s.onchange=()=>{const k=s.dataset.k,v=s.value;if(k==='o')x.o=v;else if(k==='d')x.d=v;else if(k==='k'&&x.t==='rhas'){if(v==='')delete x.k;else x.k=+v}else x[k]=+v;
+      if(x.t==='rhas'&&(x.neg||NOCOUNT.has(x.o)))delete x.k;draw()});
+    const ng=mb.querySelector('#ecQ [data-k="neg"]');if(ng)ng.onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;x.neg=b.dataset.v==='1';if(x.t==='rhas'&&x.neg)delete x.k;draw()};
+    $('#ecTx').oninput=e=>{tx=e.target.value};
+    $('#ecOk').onclick=()=>{const t2=tx.trim().replace(/\s+/g,' '),y={...x,m:1};if(t2&&t2!==auto)y.tx=t2;if(edit)c.clues[ci]=y;else c.clues.push(y);closeSheet();edRecheck(true);say((edit?'Cambiada: ':'Añadida: ')+txt(y))};
+    const dl=$('#ecDel');if(dl)dl.onclick=()=>{c.clues.splice(ci,1);closeSheet();edRecheck(true)}};
+  draw()}
+
+/* ---- frases de ambiente ---- */
+function edAmbSheet(ai){const c=ED,P=edPeople(c),a=ai!=null?{...c.amb[ai]}:{p:1,tx:''};sheetStack=[];
+  sheet(ai!=null?'Cambiar la frase de ambiente':'Frase de ambiente',`<p>Algo que dice o piensa alguien, para dar ambiente. <b>No cuenta como pista</b>: se muestra aparte, en cursiva, y el juego no la usa para comprobar la solución.</p>
+    <h3 class="sec">¿Quién?</h3><div class="edchips ppl" id="eaP">${P.map((x,k)=>`<button class="edchip${k===a.p?' on':''}" data-p="${k}"><span class="mi">${avatarSVG(x)}</span><b>${esc(k?x.tag:'Víctima')}</b></button>`).join('')}</div>
+    <h3 class="sec">Frase</h3><textarea id="eaT" class="edin ta short" rows="3" maxlength="160" placeholder="Esta casa siempre me ha dado escalofríos.">${esc(a.tx)}</textarea>
+    <p class="note">Mejor que no diga dónde estaba nadie: un jugador podría tomarla por una pista.</p>
+    <div class="tools"><button class="btn pri" id="eaOk">${ai!=null?'Guardar':'Añadir'}</button><button class="btn" data-close>Cancelar</button></div>`);
+  $('#eaP').onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;a.p=+b.dataset.p;$('#eaP').querySelectorAll('[data-p]').forEach(x=>x.classList.toggle('on',x===b))};
+  $('#eaOk').onclick=()=>{a.tx=$('#eaT').value.trim().replace(/\s+/g,' ');if(!a.tx){say('Escribe la frase.',true);return}c.amb=c.amb||[];if(ai!=null)c.amb[ai]=a;else c.amb.push(a);closeSheet();edSave();edPane()}}
 
 start();
 }

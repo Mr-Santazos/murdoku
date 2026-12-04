@@ -1,6 +1,10 @@
 const canStand=o=>!o||OB[o][3]===1;
 const BLOCKISH=o=>!o||OB[o][3]===0;
 const STAND=Object.keys(OB).filter(o=>OB[o][3]);
+// piezas pintadas por los autores en el creador de casos: se registran en OB con la clave u_<id>.
+// d=[nombre, "un X", "ningún X", se puede pisar, plural]. No cambia nada de los casos que no las usan.
+function regPiece(k,d){if(!OB[k])OB[k]=[d[0],d[1],d[2],d[3]?1:0,''];else{OB[k][0]=d[0];OB[k][1]=d[1];OB[k][2]=d[2];OB[k][3]=d[3]?1:0}
+  const i=STAND.indexOf(k);if(OB[k][3]&&i<0)STAND.push(k);else if(!OB[k][3]&&i>=0)STAND.splice(i,1);if(d[4])NOCOUNT.add(k);else NOCOUNT.delete(k)}
 
 // habitaciones: n=[artículo, nombre en frase, etiqueta], f=suelo, c=colores, b=muebles que bloquean {tipo:máximo}, s=muebles pisables {tipo:máximo}
 const THEMES={
@@ -360,6 +364,8 @@ function generate0(diff,seed,scen,opts={}){
   {const it=pool.splice(0);while(it.length){let tot=0;for(const x of it)tot+=x.w;let t=rnd()*tot,j=0;for(;j<it.length-1;j++){t-=it[j].w;if(t<0)break}pool.push(it[j]);it.splice(j,1)}}
   {let ex=0;for(let j=0;j<pool.length;j++)if(pool[j].c.t==='rhas'&&pool[j].c.k!=null&&++ex>4){pool.splice(j,1);j--}}
   let clues=cfg.given?[{t:'given',p:0,cell:pos[0]}]:[];
+  const fixK=c=>[c.t,c.p,c.q,c.R,c.o,c.v,c.d,c.k,!!c.neg].join('|'),fixed=new Set();
+  if(opts.fixed)for(const c of opts.fixed){if(c.t==='given')continue;const x={...c,_fix:1};delete x._ok;clues.push(x);fixed.add(fixK(x))}
   if(G.evidence)G.evidence.forEach(x=>clues.push({t:'ev',p:x.p,e:x.cell,k:x.kind,n:x.n,keep:2}));
   if(opts.alibi){const aw=shuffle(pool.filter(x=>x.c.alibi)).slice(0,2);aw.forEach(x=>{clues.push(x.c);pool.splice(pool.indexOf(x),1)})}
   if(opts.hora){const hw=shuffle(pool.filter(x=>x.c.t==='was')).slice(0,3);hw.forEach(x=>{clues.push(x.c);pool.splice(pool.indexOf(x),1)})}
@@ -367,11 +373,11 @@ function generate0(diff,seed,scen,opts={}){
     if((T==='on|rhas'||T==='rhas|on')&&a.o===b.o)return true;if(T==='rhas|rhas'&&a.o===b.o)return true;
     if(T==='room|rhas'||T==='rhas|room')return true;return false};
   const clash=(c,set)=>set.some(x=>obv(c,x));
-  let since=0;for(const {c} of pool){if(clash(c,clues))continue;clues.push(c);if(clues.length>=N&&++since>=2){since=0;if(unique(G,clues,60000))break}}
+  let since=0;for(const {c} of pool){if(clash(c,clues)||(fixed.size&&fixed.has(fixK(c))))continue;clues.push(c);if(clues.length>=N&&++since>=2){since=0;if(unique(G,clues,60000))break}}
   {let nw=0,na=0,nh=0;for(const c of clues){if(c.keep===1){if(c.t==='wit'&&++nw>3)c.keep=0;if(c.alibi&&++na>2)c.keep=0;if(c.t==='was'&&++nh>4)c.keep=0}}}
   const removed=[];
   // al quitar pistas sobrantes se prueban primero las de norte/oeste, para que queden menos
-  for(const c of shuffle(clues.filter(c=>c.t!=='given'&&!c.keep)).sort((x,y)=>(/north|west/.test(y.t)?1:0)-(/north|west/.test(x.t)?1:0))){const t=clues.filter(x=>x!==c);if(unique(G,t)){clues=t;removed.push(c)}}
+  for(const c of shuffle(clues.filter(c=>c.t!=='given'&&!c.keep&&!c._fix)).sort((x,y)=>(/north|west/.test(y.t)?1:0)-(/north|west/.test(x.t)?1:0))){const t=clues.filter(x=>x!==c);if(unique(G,t)){clues=t;removed.push(c)}}
   removed.filter(c=>!c.neg).filter(c=>!clash(c,clues)).slice(0,cfg.extras).forEach(c=>{if(!clash(c,clues))clues.push(c)});
   // reserva de declaraciones verdaderas para las pistas
   const inUse=new Set(clues);let reserve=removed.filter(c=>!inUse.has(c)).concat(pool.map(x=>x.c).filter(c=>!inUse.has(c)&&!removed.includes(c)));
@@ -389,6 +395,7 @@ function generate0(diff,seed,scen,opts={}){
       reserve=reserve.filter(c=>c!==addc);set.push(addc);chk.push(addc)}
     if(!chk.length)clues=set;else G.opts={...opts,liar:false}}
   G.clues=shuffle(clues.slice()).sort((a,b)=>(a.t==='given'?-1:0)-(b.t==='given'?-1:0));
+  if(fixed.size){G.clues.forEach(c=>delete c._fix);reserve=reserve.filter(c=>!fixed.has(fixK(c)))}
   G.reserve=shuffle(reserve).slice(0,60);
   return G;
 }
@@ -403,9 +410,9 @@ function customScore(G){const[known,fx]=deduce(G,G.clues),m=G.murderer;
   if(self.length&&self.every(i=>G.room[i]===G.room[G.pos[0]]))return -1;
   return range(G.N).slice(1).filter(p=>p!==m&&fx[p]<known).length}
 // opts: layout, obj, pos (solución del autor), people, victim, target ('facil'|'medio'|'dificil'), N
-function generateCustom(seed,opts){const want={facil:1,medio:2,dificil:3}[opts.target]||2,base=CFG[opts.target]||CFG.medio;
+function generateCustom(seed,opts){if(opts.pieces)for(const k in opts.pieces)regPiece(k,opts.pieces[k]);const want={facil:1,medio:2,dificil:3}[opts.target]||2,base=CFG[opts.target]||CFG.medio;
   const cfg={...base,N:opts.N,given:true,label:'Creado'};let best=null,bs=-1e9;
-  for(let k=0;k<10;k++){const G=generate0('creador',seed+k*7919,undefined,{layout:opts.layout,obj:opts.obj,pos:opts.pos,people:opts.people,victim:opts.victim,cfg});if(!G)return null;
+  for(let k=0;k<10;k++){const G=generate0('creador',seed+k*7919,undefined,{layout:opts.layout,obj:opts.obj,pos:opts.pos,people:opts.people,victim:opts.victim,cfg,fixed:opts.fixed});if(!G)return null;
     G.doors=[];const u=unique(G,G.clues,80000),e=estimateDiff(G,G.clues),ms=customScore(G);G.est=e;
     const sc=(u?100:0)+(ms<0?-30:ms*2)-Math.abs(Math.min(e.level,4)-want)*8;
     if(sc>bs){best=G;bs=sc}if(u&&ms>=Math.ceil((G.N-2)*.6)&&e.level===want)break}

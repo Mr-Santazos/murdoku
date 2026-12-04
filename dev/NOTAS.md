@@ -25,7 +25,7 @@ Genera `dev/murdoku.html` (claude.ai) y `index.html` (GitHub). No editar esos do
   - `estilos.js`: los cinco estilos exclusivos del diario (`DAILY_STYLES`): sus entradas en `BT`, conversión de colores (`fx`, `bgfx`, `furn`), capas extra (`defs`, `post`) y rótulos de zona (`PILLS`).
   - `render.js`: dibujo del tablero (`boardSVG`), avatares (`avatarSVG`, `cyberize`, `retroize`, `pixelize`), estilos del tablero (`BT`, `setBoardTheme`), peones y cadáver.
   - `ui.js`: toda la interfaz (inicio, menús, partida, cuaderno, estadísticas, ranking, códigos de expediente, cuaderno y favoritos).
-  - `creador.js`: el creador de casos (editor, comprobación en vivo, prueba). `build.py` y `build_gh.py` lo meten **dentro del bloque principal de `ui.js`**, justo antes del `start();` final, para que vea `G`, `S`, `store`, `sheet`, `layout`, etc.
+  - `creador.js`, `piezas.js`, `declaraciones.js`: el creador de casos (editor y comprobación en vivo; pintor de piezas y galería; pestaña Declaraciones con las guiadas y el ambiente). `build.py` y `build_gh.py` los meten, en ese orden, **dentro del bloque principal de `ui.js`**, justo antes del `start();` final, para que vean `G`, `S`, `store`, `sheet`, `layout`, etc.
 - Orden de los scripts: motor = `ob_old` + `ob_new` + `engine` + `data2` + `diario`; dibujo = `px` + `render` + `estilos`; interfaz = `ui` (con `creador` dentro). Lo que se declara con `const` dentro de `ui.js` vive en un bloque y no se ve desde los otros scripts (por eso `DAILY_STYLES` está en `estilos.js`).
 - **La cabecera HTML y TODO el CSS** están al principio de `dev/murdoku.html`, hasta `<script id="eng">`. `build.py` reutiliza esa cabecera; para tocar estilos se edita esa parte de `dev/murdoku.html` y se reconstruye.
 - `build_gh.py` toma `ui.js` y le cambia el bloque del ranking de Claude por el de Google Sheets (lo saca de `dev/gh/ui_gh.js`, la versión anterior ya construida), añade el botón de instalar, el service worker y los favoritos en la nube (`cloudFavs`).
@@ -89,7 +89,7 @@ Un caso sorpresa cada día, el mismo para todos, de 5–10 minutos.
 - **Estilos exclusivos**: acuarela, plano de arquitecto, grabado de periódico (blanco y negro), gótico de terror y western.
 - Los casos normales y especiales no cambian: comprobado que 96 casos (todos los niveles, con y sin mecánicas) salen idénticos a la versión anterior. El caso del día sí cambia respecto al antiguo plan por día de la semana.
 
-## Creador de casos y casos de la comunidad (plan acordado; entrega 1 hecha)
+## Creador de casos y casos de la comunidad (plan acordado; entregas 1 y 2 hechas)
 
 Tres entregas, cada una en un chat nuevo. Todo el texto nuevo en español (los idiomas se harán al final, cuando el juego esté terminado: inglés, portugués e italiano).
 
@@ -101,7 +101,7 @@ Tres entregas, cada una en un chat nuevo. Todo el texto nuevo en español (los i
    - Declaraciones automáticas con el generador existente.
    - Comprobación en vivo con `solve`/`unique`: solución única, varias soluciones (mostrar una alternativa) o contradicción. Dificultad estimada con `deduce`.
    - Probar el caso antes de publicarlo.
-2. **Pintor de piezas y declaraciones guiadas**
+2. **Pintor de piezas y declaraciones guiadas** (HECHA, ver abajo)
    - Muebles en lienzo de 20×20 y baldosas de suelo de 12×12, con la paleta de 32 colores (`PXPAL`), lápiz, goma, relleno, espejo y deshacer. Se guardan en el formato comprimido de `px.js`.
    - Cada pieza lleva nombre con artículo y género («una tetera») y si se puede estar encima o bloquea.
    - Se ven en pixel en todos los estilos.
@@ -130,8 +130,27 @@ Entrada: botón «Creador de casos» en la portada y en «Nuevo caso» (`go('cre
 - Cambios en el motor que **no alteran** ningún caso existente (comprobado con 70 casos de todos los niveles, mecánicas, especiales y diario): `solve` devuelve también `sols` (hasta `limit` soluciones), `generate0` acepta `opts.cfg` y `opts.pos`, y `generate` despacha `'creador'`.
 - Sin mecánicas (arma, testigo…) en los casos creados, de momento.
 
+## Creador de casos: lo que hay (entrega 2)
+
+**Pintor de piezas** (`piezas.js`). Entrada: «Pintor de piezas» en la portada del creador (`pzHome`), «🎨 Pintar uno» en la herramienta Muebles y en el catálogo, y «🎨 Pintar una baldosa» en la hoja de cada sala. `pzPaint(base,back)` abre el lienzo; `back(pieza)` vuelve al sitio de origen con la pieza ya elegida.
+- Muebles de 20×20 (lo no pintado es transparente) y baldosas de 12×12 (sin transparencia, sin goma). Paleta `PXPAL`. Herramientas: lápiz (une los puntos de un trazo rápido), goma, relleno, cuentagotas, espejo (simetría horizontal al pintar y al rellenar), voltear, deshacer/rehacer (60 pasos), «Partir de…» (copia un mueble pixel de `PXS`, un suelo del juego rasterizado desde `patPx` con `pzFromFloor`, o una pieza de la galería) y «Empezar de cero». Vista previa sobre cuatro suelos, o el suelo de 3×3 casillas.
+- **Formato de pieza:** `{id,k:'m'|'s',n,a:'un'|'una'|'unos'|'unas',s1 (singular, solo si es plural),st:0|1,px,au,d}`. `px` es la misma cadena comprimida de `px.js` (`pzEnc`/`pxDecode`). `id` = `pzHash` (FNV de k, n, a, s1, st y px): la misma pieza da siempre el mismo id y se guarda una sola vez. `pzValid` revisa todo lo que llega de fuera (tamaño exacto, caracteres, nombres sin `<>`) y la galería descarta lo que no cuadra con su huella.
+- **Registro:** `pzReg` mete los muebles en `OB` con la clave `u_<id>` usando `regPiece` (engine.js: nombre, «una tetera», «ninguna tetera», pisable; los plurales van a `NOCOUNT`), y su dibujo en `PXS['OB.u_…']` y `ORIG.OB`, así que se ven en pixel en todos los estilos y cada estilo les aplica su conversión de color como al resto. Las baldosas van a `TILES` (render.js); una sala las usa con `rooms[R].tile=id` (el tipo `th` sigue decidiendo colores, muros y si está cubierta) y `boardSVG` crea su patrón con `tilePat` (con la conversión de color del estilo).
+- **Copia local:** clave `murdoku-piezas` = `{all:{id:pieza},mine:[ids],pend:[ids sin subir]}`. Al cargar se registran todas (`pzRegAll`). Si un caso usa una pieza que no está (`pzEnsure`), se dibuja una caja con interrogación y se busca en la galería.
+- **Galería compartida:** `galLoad`/`galSave`/`galFlush`. En claude.ai, colección `piezas` con un documento por autor (`piezas/<id de usuario>` = `{pz:{id:pieza}}`); necesita las reglas `{path:"piezas",read:"view",write:"owner"},{path:"piezas/{self}",read:"view",write:"interact"}` (declararlas con declare_capabilities ANTES de publicar la versión que las usa, junto a las del ranking y `user`). En GitHub, colección `piezas` de la hoja, un documento por pieza (doc = id, público); el Apps Script no cambia (si otro autor subió la misma pieza, el servidor responde «ajeno» y se da por buena). Lo que no se puede subir queda en `pend` y se reintenta al abrir el pintor. Una pieza compartida no se edita: «Hacer una copia para retocarla».
+- Los casos referencian las piezas por id (`obj[i]='u_<id>'`, `rooms[R].tile`). `pzForWorker(c)` manda al worker la definición de los muebles que usa el caso (`opts.pieces`) y `generateCustom` los registra allí antes de generar. Para la entrega 3: al jugar un caso de la comunidad hay que cargar la galería (o, si se prefiere robustez, guardar en el caso publicado una copia de sus piezas).
+
+**Declaraciones** (`declaraciones.js`, pestaña Declaraciones reescrita):
+- **Guiadas** (`edClueSheet`): quién lo dice (sospechoso o «Hecho comprobado»), qué dice (menú agrupado: dónde estaba, objetos, otra persona; los 15 tipos del generador más `count`) y sus datos. Al cambiar de persona o de tipo, `edDefaults` rellena los valores que la hacen verdadera en la solución del autor. Muestra la frase del juego, si es verdad en la solución (si no, no deja añadirla), si ya está, si descarta la otra solución (★) y si delata directamente al asesino. «Más al sur/este» se escribe como la declaración de la otra persona.
+- **Con tus palabras:** campo `tx` en la declaración; `txt(c)` (ui.js) devuelve `c.tx` si existe, así que sale igual en la partida, las pistas y el cierre. La lógica sigue en los demás campos; en el editor se ve debajo «Lo que comprueba el juego: …».
+- Las escritas o retocadas a mano llevan `m:1` (etiqueta «a mano») y **se conservan al volver a generar**. Todas se pueden cambiar (✎) o borrar (✕).
+- **Completar automáticamente** (`edAuto(true)`): manda todas las que hay como `opts.fixed`; `generate0` las mete de entrada (marca `_fix`, no las quita al podar, no repite iguales del pool, las saca de la reserva) y añade las que falten. Solo se ofrece con varias soluciones, demasiadas posibilidades o sin declaraciones, y exige que las que hay sean ciertas.
+- **Frases de ambiente:** `c.amb=[{p,tx}]` (víctima o sospechosos). No entran en `clues`: el solucionador no las ve. En la partida salen bajo la polaroid, en cursiva con raya discontinua y el rótulo «Ambiente · no es pista» (`quoteOf` en ui.js; lo de los capítulos pasa a `quoteOf0`).
+- Formato del caso: igual que en la entrega 1 más `amb`, `rooms[R].tile` y, en `clues`, `m` y `tx`.
+- Motor: `regPiece`, `opts.pieces` y `opts.fixed` no alteran ningún caso existente: comprobados 70 casos (todos los niveles, con mecánicas, especiales de Agatha y diario) idénticos a la versión anterior.
+
 ## Pruebas
 
 `dev/herramientas/pruebas/` tiene ejemplos con puppeteer-core y Chrome (rutas absolutas del entorno original: ajustar `executablePath`, la ruta de `node_modules` y los ficheros de fuentes de @fontsource). Para el caso diario, en una copia de depuración: `await __dbg.ng('diario',{seed:4242},'bosque')` con el estilo puesto antes con `applyTheme('grabado',false)`. Para depurar se inyecta en una copia del HTML un objeto `window.__dbg` sustituyendo `function draw(){` por `window.__dbg={g:()=>G,s:()=>S,draw:()=>draw(),ng:(d,o,sc)=>newGame(d,sc||"",o)};function draw(){`.
 
-Creador de casos: `dev/herramientas/pruebas/creador_flujo.js` recorre el editor entero (generar, varias soluciones, añadir, solución distinta, regenerar, probar y ganar). Para comprobar que el motor no cambia los casos existentes, comparar `generate(...)` de la versión anterior y la nueva en node (`vm`) con el primer `<script>` de `dev/murdoku.html`.
+Creador de casos: `dev/herramientas/pruebas/piezas_flujo.js` (entrega 2: pinta un mueble y una baldosa con una galería falsa en memoria, los coloca, escribe declaraciones guiadas con frase propia, completa, añade ambiente, juega y cambia de estilo) y `dev/herramientas/pruebas/creador_flujo.js` recorre el editor entero (generar, varias soluciones, añadir, solución distinta, regenerar, probar y ganar). Para comprobar que el motor no cambia los casos existentes, comparar `generate(...)` de la versión anterior y la nueva en node (`vm`) con el primer `<script>` de `dev/murdoku.html`.

@@ -33,11 +33,11 @@ function edScen(c){const out=!!c.out,place=edPlace(c);
 function edStory(c,dead,names){return`Han encontrado ${dead}. ${cap(c.out?'en '+edPlace(c):'en '+edPlace(c))} estaban ${names}. Sitúa a cada uno en el plano a partir de las declaraciones y descubre quién ${c.vic.g==='f'?'la':'lo'} mató.`}
 function edPeople(c){return[{name:'La víctima',low:'la víctima',tag:cap(edVTag(c.vic.name)),g:c.vic.g,color:'#ece6df',bg:'#bdb4ae',av:c.vic.av}]
   .concat(c.ppl.map((x,k)=>({name:cap(x.name.trim()||'Sin nombre'),low:edLow(x.name)||'sin nombre',tag:cap(edTag(x.name)||'?'),g:x.g,ini:edIni(x.name),job:x.job.trim()||undefined,color:COLORS[k],bg:COLORS[k],av:x.av})))}
-function edGame(c){const N=c.N,g={N,mask:c.mask.map(Boolean),room:c.room.slice(),rooms:c.rooms.map(r=>({th:r.th,n:r.n.slice()})),ov:{},hulls:[],doors:[],obj:c.obj.slice(),diff:'creador',scen:'creador',seed:c.seed||1,opts:{},custom:true};
+function edGame(c){const N=c.N,g={N,mask:c.mask.map(Boolean),room:c.room.slice(),rooms:c.rooms.map(r=>({th:r.th,n:r.n.slice(),...(r.tile?{tile:r.tile}:{})})),ov:{},hulls:[],doors:[],obj:c.obj.slice(),diff:'creador',scen:'creador',seed:c.seed||1,opts:{},custom:true};
   g.cells=range(N*N).filter(i=>g.mask[i]);g.people=edPeople(c);g.victim=c.vic.name.trim()||'la víctima';g.vg=c.vic.g;g.pos=c.pos.slice();
   g.radj=g.rooms.map(()=>[]);for(const i of g.cells)for(const j of nbs(N,i))if(g.mask[j]&&g.room[j]!==g.room[i]&&g.radj[g.room[i]]&&!g.radj[g.room[i]].includes(g.room[j]))g.radj[g.room[i]].push(g.room[j]);
   const vr=g.pos[0]>=0?g.room[g.pos[0]]:-1,inV=range(N).filter(p=>p&&g.pos[p]>=0&&g.room[g.pos[p]]===vr);g.murderer=inV.length===1?inV[0]:-1;
-  g.clues=c.clues.map(strip);g.reserve=c.reserve.map(strip);edScen(c);return g}
+  g.clues=c.clues.map(strip);g.reserve=c.reserve.map(strip);g.amb=(c.amb||[]).filter(a=>a.tx&&a.tx.trim()&&a.p<N).map(a=>({p:a.p,tx:a.tx.trim()}));edScen(c);return g}
 /* ---------- casos nuevos ---------- */
 function edBlank(N,out){edSeedRnd();const th=out?'claro':'salon',ppl=NAME_POOL(N-1).map(([n,g])=>({name:n,g,job:'',av:null})),v=pick(VICTIMS);
   const c={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),v:1,title:'',story:'',place:'',N,out:!!out,bg:out?'bosqueBg':'',dress:'',
@@ -81,7 +81,7 @@ function edCheck(){const c=ED,iss=edIssues(c),err=iss.filter(x=>x[0]==='err');co
 const ED_ST={ok:['ok','✓ Solución única'],multi:['warn','⚠ Hay más de una solución'],none:['err','✕ Las declaraciones se contradicen'],other:['err','✕ La única solución no es la tuya'],
   nocl:['warn','Faltan las declaraciones'],big:['warn','⚠ Demasiadas posibilidades'],err:['err','✕ El plano no está completo']};
 function edStatusHTML(){const r=edChk;if(!r)return'';const[k,t]=ED_ST[r.state];
-  const sub=r.state==='err'?esc(r.iss.find(x=>x[0]==='err')[1]):r.state==='ok'?`Dificultad estimada: <b>${ED_LV[r.est.level-1]}</b>`:r.state==='nocl'?'Pulsa «Generar declaraciones»':r.state==='multi'?'Añade o cambia declaraciones':r.state==='big'?'Añade declaraciones para poder comprobarlo':'Revisa las declaraciones marcadas';
+  const sub=r.state==='err'?esc(r.iss.find(x=>x[0]==='err')[1]):r.state==='ok'?`Dificultad estimada: <b>${ED_LV[r.est.level-1]}</b>`:r.state==='nocl'?'Escríbelas o pulsa «Generar declaraciones»':r.state==='multi'?'Añade o cambia declaraciones':r.state==='big'?'Añade declaraciones para poder comprobarlo':'Revisa las declaraciones marcadas';
   return`<button class="edst ${k}" id="edSt"><b>${t}</b><span>${sub}</span></button>`}
 function edRecheck(now){clearTimeout(edT);const go=()=>{edCheck();edSave();const s=$('#edStW');if(s)s.innerHTML=edStatusHTML();if(edTab==='decl'||edTab==='probar')edPane()};if(now)go();else edT=setTimeout(go,260)}
 /* ---------- tablero del editor ---------- */
@@ -132,11 +132,12 @@ function edBindBoard(){const b=$('#edBoard');if(!b)return;
 function creadorHome(){S=null;G=null;clearInterval(window.__mt);ED=null;const L=edLoad().list;
   $('#app').innerHTML=`<div class="top"><div><h1>Creador de casos</h1><div class="case">Diseña un caso, comprueba que tiene una sola solución y juégalo</div></div><button class="btn" id="edHome">Volver</button></div>
   <div class="menu edmenu"><button class="hm" id="edNew"><b>Caso en blanco ›</b><span>Elige el tamaño y dibuja el plano desde cero</span></button>
-  <button class="hm" id="edGen"><b>Partir de un caso generado ›</b><span>El juego crea un caso con una semilla y tú lo retocas</span></button></div>
+  <button class="hm" id="edGen"><b>Partir de un caso generado ›</b><span>El juego crea un caso con una semilla y tú lo retocas</span></button>
+  <button class="hm" id="edPz"><b>Pintor de piezas ›</b><span>Muebles y suelos en píxeles, y la galería que comparten todos los autores</span></button></div>
   <h2 class="sec">Tus casos</h2>${L.length?`<div class="edlist">${L.map(x=>`<article class="edcase"><div class="edth">${edThumb(x)}</div><div><h3>${esc(x.title.trim()||'Caso sin título')}</h3><small>${x.N}×${x.N} · ${x.out?'exterior':'interior'} · ${new Date(x.d).toLocaleDateString('es-ES',{day:'numeric',month:'short'})}${x.st?' · '+(x.st==='ok'?'✓ listo':'en obras'):''}</small>
     <div class="nbtools"><button class="btn pri" data-eo="${x.id}">Abrir</button><button class="btn" data-ec="${x.id}">Duplicar</button><button class="btn" data-ex="${x.id}">Borrar</button></div></div></article>`).join('')}</div>`:'<div class="story"><p>Todavía no has creado ningún caso. Se guardan solos en este navegador mientras los editas.</p></div>'}`;
   $('#edHome').onclick=()=>{start();scrollTo(0,0)};
-  $('#edNew').onclick=edNewSheet;$('#edGen').onclick=edGenSheet;
+  $('#edNew').onclick=edNewSheet;$('#edGen').onclick=edGenSheet;$('#edPz').onclick=pzHome;
   $('#app').querySelectorAll('[data-eo],[data-ec],[data-ex]').forEach(b=>b.onclick=()=>{const s=edLoad(),id=b.dataset.eo||b.dataset.ec||b.dataset.ex,x=s.list.find(y=>y.id===id);if(!x)return;
     if(b.dataset.eo)edOpen(JSON.parse(JSON.stringify(x)));
     else if(b.dataset.ec){const y=JSON.parse(JSON.stringify(x));y.id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);y.title=(y.title.trim()||'Caso sin título')+' (copia)';s.list.unshift(y);store.set(ED_K,s);creadorHome()}
@@ -162,7 +163,7 @@ function edGenSheet(){sheetStack=[];let kind='medio',seed=edRand();
       seed=+v;$('#egGo').disabled=true;$('#egGo').textContent='Generando…';
       const g=CFG[kind]?await genAsync([kind,seed,undefined,{}]):await genAsync(['diario',seed,kind,{}]);closeSheet();
       const c=edFromGame(g,kind);c.title=c.title+' · '+String(seed).padStart(5,'0');edOpen(c)}};draw()}
-function edOpen(c){ED=c;edTab='plano';edTool='rooms';edSel=0;edWho=0;edAltOn=false;edChk=null;
+function edOpen(c){ED=c;c.amb=c.amb||[];pzEnsure(c);edTab='plano';edTool='rooms';edSel=0;edWho=0;edAltOn=false;edChk=null;
   if(!c.ppl.every(x=>x.av))c.ppl.forEach(x=>{if(!x.av)x.av=edAv(x.g,x.name,c.dress)});
   edCheck();edSave();edScreen();scrollTo(0,0)}
 function edBack(){if(!ED){creadorHome();return}G=null;S=null;edTab='probar';edScreen();scrollTo(0,0)}
@@ -194,7 +195,7 @@ function edPlano(p){const c=ED;
   $('#edBg').onchange=e=>{c.bg=e.target.value;edSave();edDrawBoard()}}
 function edPanel(){const c=ED,p=$('#edPanel');if(!p)return;
   if(edTool==='rooms'){p.innerHTML=`<p class="tipb">Elige ${c.out?'una zona':'una habitación'} y pinta las casillas arrastrando el dedo por el plano. Vuelve a tocarla para cambiarle el nombre o el suelo.</p>
-    <div class="edchips">${c.rooms.map((rm,R)=>{const n=c.room.filter((x,i)=>c.mask[i]&&x===R).length;return`<button class="edchip${R===edSel?' on':''}" data-r="${R}"><i style="background:linear-gradient(135deg,${THEMES[rm.th].c[0]} 50%,${THEMES[rm.th].c[1]} 50%)"></i><b>${esc(rm.n[2])}</b><small>${n}</small></button>`}).join('')}<button class="edchip add" id="edRadd">+ Nueva</button></div>
+    <div class="edchips">${c.rooms.map((rm,R)=>{const n=c.room.filter((x,i)=>c.mask[i]&&x===R).length;return`<button class="edchip${R===edSel?' on':''}" data-r="${R}">${rm.tile&&TILES[rm.tile]?`<i class="tl">${pzIcon({k:'s',id:rm.tile})}</i>`:`<i style="background:linear-gradient(135deg,${THEMES[rm.th].c[0]} 50%,${THEMES[rm.th].c[1]} 50%)"></i>`}<b>${esc(rm.n[2])}</b><small>${n}</small></button>`}).join('')}<button class="edchip add" id="edRadd">+ Nueva</button></div>
     <div class="tools"><button class="btn" id="edRed">Editar ${esc(c.rooms[edSel].n[2])}</button>${c.rooms.length>1?`<button class="btn" id="edRdel">Borrar</button>`:''}</div>`;
     p.querySelector('.edchips').onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;const R=+b.dataset.r;if(R===edSel){edRoomSheet(R);return}edSel=R;edCleanRooms();edDrawBoard();edPanel()};
     $('#edRadd').onclick=()=>{const used=new Set(c.rooms.map(r=>r.th)),list=c.out?ED_OUTZ.filter(k=>!THEMES[k].wet):ED_HOUSE,th=list.find(k=>!used.has(k))||list[0];
@@ -202,11 +203,12 @@ function edPanel(){const c=ED,p=$('#edPanel');if(!p)return;
     $('#edRed').onclick=()=>edRoomSheet(edSel);
     const d=$('#edRdel');if(d)d.onclick=()=>confirmBox('¿Borrar '+esc(c.rooms[edSel].n[0]+' '+c.rooms[edSel].n[1])+'?','Sus casillas pasan a la sala vecina y se quitan las declaraciones que hablaban de ella.','Borrar','Cancelar',()=>{edDropRoom(edSel);edCleanRooms();edPlano($('#edPane'));edRecheck(true)})}
   else if(edTool==='obj'){const th=THEMES[c.rooms[edSel]?c.rooms[edSel].th:'salon'],sug=[...new Set((th.must||[]).concat(Object.keys(th.b||{}),Object.keys(th.s||{}),Object.keys(c.obj.reduce((a,o)=>(o&&(a[o]=1),a),{}))))].filter(o=>OB[o]&&o!=='testigo'&&o!=='sangre');
+    const own=pzStore().mine.map(pzKey).filter(k=>OB[k]&&!sug.includes(k));const usedU=c.obj.filter((o,i,a)=>o&&o.startsWith('u_')&&a.indexOf(o)===i);for(const o of usedU){const j=sug.indexOf(o);if(j>=0)sug.splice(j,1)}sug.splice(0,0,...usedU);sug.push(...own.slice(0,6));
     if(!sug.includes(edObj))sug.unshift(edObj);
     p.innerHTML=`<p class="tipb">${edErase?'Toca un mueble del plano para quitarlo.':`Toca una casilla para poner <b>${esc(OB[edObj][1])}</b> (${OB[edObj][3]?'se puede pisar':'bloquea la casilla'}); tócala otra vez para quitarlo.`}</p>
-    <div class="edobjs"><button class="edo${edErase?' on':''}" data-oe="1"><span class="ic">⌫</span><small>Goma</small></button>${sug.slice(0,14).map(o=>`<button class="edo${!edErase&&o===edObj?' on':''}" data-o="${o}" title="${esc(OB[o][0])}"><svg viewBox="0 0 60 60">${OB[o][4]}</svg><small>${esc(OB[o][0])}</small>${OB[o][3]?'<i class="st">pisable</i>':''}</button>`).join('')}<button class="edo more" id="edOall"><span class="ic">…</span><small>Todos</small></button></div>`;
+    <div class="edobjs"><button class="edo${edErase?' on':''}" data-oe="1"><span class="ic">⌫</span><small>Goma</small></button>${sug.slice(0,20).map(o=>`<button class="edo${!edErase&&o===edObj?' on':''}" data-o="${o}" title="${esc(OB[o][0])}"><svg viewBox="0 0 60 60">${OB[o][4]}</svg><small>${esc(OB[o][0])}</small>${OB[o][3]?'<i class="st">pisable</i>':''}</button>`).join('')}<button class="edo more" id="edOall"><span class="ic">…</span><small>Todos</small></button><button class="edo more" id="edOpaint"><span class="ic">🎨</span><small>Pintar uno</small></button></div>`;
     p.querySelector('.edobjs').onclick=e=>{const b=e.target.closest('[data-o],[data-oe]');if(!b)return;if(b.dataset.oe){edErase=!edErase}else{edObj=b.dataset.o;edErase=false}edPanel()};
-    $('#edOall').onclick=edObjSheet}
+    $('#edOall').onclick=edObjSheet;$('#edOpaint').onclick=()=>edPaintObj(null)}
   else if(edTool==='mask'){p.innerHTML=`<p class="tipb">Toca o arrastra para sacar casillas del mapa (rayadas) o volver a meterlas. Sirven para dar forma al plano: una L, un patio, un río…</p>`}
   else{const P=edPeople(c);p.innerHTML=`<p class="tipb">Esta es la <b>solución</b> del caso. Elige a alguien y toca su casilla: una persona por fila y por columna, y el asesino a solas con la víctima en su ${c.out?'zona':'habitación'}.</p>
     <div class="edchips ppl">${P.map((x,k)=>`<button class="edchip${k===edWho?' on':''}" data-w="${k}"><span class="mi">${avatarSVG(x)}</span><b>${esc(k?x.tag:'Víctima')}</b><small>${c.pos[k]>=0?cellTxt(c.pos[k]):'—'}</small></button>`).join('')}</div>
@@ -230,18 +232,28 @@ function edRoomSheet(R){const c=ED,rm=c.rooms[R];sheetStack=[];
     <p class="note">El nombre sale en las declaraciones («estaba en ${esc(rm.n[0]+' '+rm.n[1])}»); el rótulo, en el plano.</p>
     <p>Tipo y suelo: al elegir uno cambian el suelo y, si no los has tocado, el nombre y el rótulo.${c.out?' Las zonas cubiertas (cabaña, iglesia…) se dibujan con muros.':''}</p>
     ${c.out?grp('Al aire libre',ED_OUTZ)+grp('Casa',ED_HOUSE):grp('Casa',ED_HOUSE)+grp('Al aire libre',ED_OUTZ)}${grp('Otros lugares',others)}
+    <h3 class="sec">Suelo pintado</h3><p class="note">Opcional: una baldosa de la galería en lugar del suelo del tipo (el tipo sigue decidiendo los colores, los muros y si la zona es cubierta).</p><div class="edfl" id="erTl"></div>
+    <div class="tools"><button class="btn sm" id="erTp">🎨 Pintar una baldosa</button></div>
     <div class="tools"><button class="btn pri" id="erOk">Hecho</button></div>`);
+  const tiles=()=>{const t=pzStore(),ids=new Set(t.mine.concat((galCache||[]).map(d=>d.id)).concat(Object.keys(t.all)));const L=[...ids].map(id=>t.all[id]).filter(d=>d&&d.k==='s');
+    $('#erTl').innerHTML=`<button class="${rm.tile?'':'on'}" data-tl=""><svg viewBox="0 0 60 60"><defs>${patDef('edtn',THEMES[rm.th].f,THEMES[rm.th].c)}</defs><rect width="60" height="60" fill="url(#edtn)"/></svg><small>El del tipo</small></button>${L.map(d=>`<button class="${rm.tile===d.id?'on':''}" data-tl="${d.id}">${pzIcon(d)}<small>${esc(d.n)}</small></button>`).join('')}`};
+  tiles();galLoad().then(()=>{if($('#erTl'))tiles()});
+  $('#erTl').onclick=e=>{const b=e.target.closest('[data-tl]');if(!b)return;if(b.dataset.tl)rm.tile=b.dataset.tl;else delete rm.tile;tiles();edDrawBoard()};
+  $('#erTp').onclick=()=>{closeSheet();pzPaint(pzNew('s'),d=>{if(d&&d.k==='s')rm.tile=d.id;edScreen();edRoomSheet(R)})};
   const upd=()=>{rm.n=[$('#erA').value,$('#erN').value.trim()||THEMES[rm.th].n[1],$('#erL').value.trim()||cap($('#erN').value.trim())||THEMES[rm.th].n[2]]};
   $('#mbox').querySelectorAll('[data-th]').forEach(b=>b.onclick=()=>{const old=THEMES[rm.th].n,k=b.dataset.th,touched=$('#erN').value.trim()!==old[1];rm.th=k;
     if(!touched){$('#erA').value=THEMES[k].n[0];$('#erN').value=THEMES[k].n[1];$('#erL').value=THEMES[k].n[2]}else if($('#erL').value.trim()===old[2])$('#erL').value=THEMES[k].n[2];
     $('#mbox').querySelectorAll('[data-th]').forEach(x=>x.classList.toggle('on',x===b));upd();edDrawBoard()});
   $('#erOk').onclick=()=>{upd();closeSheet();edPlano($('#edPane'));edRecheck(true)}}
-function edObjSheet(){sheetStack=[];const all=Object.keys(OB).filter(o=>o!=='testigo'&&o!=='sangre').sort((a,b)=>OB[a][0].localeCompare(OB[b][0],'es'));
+function edObjSheet(){sheetStack=[];const all=Object.keys(OB).filter(o=>o!=='testigo'&&o!=='sangre'&&!o.startsWith('u_')).sort((a,b)=>OB[a][0].localeCompare(OB[b][0],'es'));
+  const pzs=()=>{const t=pzStore(),ids=new Set(t.mine.concat((galCache||[]).map(d=>d.id)).concat(Object.keys(t.all)));return[...ids].map(id=>t.all[id]).filter(d=>d&&d.k==='m'&&OB[pzKey(d.id)])};
   const card=o=>`<button data-ob="${o}" class="${o===edObj?'on':''}"><svg viewBox="0 0 60 60">${OB[o][4]}</svg><small>${esc(OB[o][0])}</small></button>`;
-  sheet('Muebles y objetos',`<input id="eoQ" class="edin" placeholder="Buscar: mesa, pozo, barca…" autocomplete="off"><div id="eoL">${''}</div>`);
+  sheet('Muebles y objetos',`<input id="eoQ" class="edin" placeholder="Buscar: mesa, pozo, barca…" autocomplete="off"><div class="tools"><button class="btn sm" id="eoPaint">🎨 Pintar un mueble nuevo</button></div><div id="eoL">${''}</div>`);
   const draw=q=>{q=(q||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');const f=all.filter(o=>!q||OB[o][0].toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').includes(q));
-    $('#eoL').innerHTML=`<h3 class="sec">Se puede estar encima</h3><div class="edfl obj">${f.filter(o=>OB[o][3]).map(card).join('')||'<p class="note">Nada.</p>'}</div><h3 class="sec">Bloquean la casilla</h3><div class="edfl obj">${f.filter(o=>!OB[o][3]).map(card).join('')||'<p class="note">Nada.</p>'}</div>`};
-  draw('');$('#eoQ').oninput=e=>draw(e.target.value);
+    const nq=x=>x.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''),gp=pzs().filter(d=>!q||nq(d.n).includes(q)),gcard=d=>card(pzKey(d.id)).replace('</small>',`</small><i class="st">${d.st?'pisable':'galería'}</i>`);
+    $('#eoL').innerHTML=`<h3 class="sec">Pintados por los autores</h3>${gp.length?`<div class="edfl obj">${gp.map(gcard).join('')}</div>`:`<p class="note">${galBusy?'Abriendo la galería…':galErr?'La galería no está disponible ahora mismo.':'Nada.'}</p>`}<h3 class="sec">Se puede estar encima</h3><div class="edfl obj">${f.filter(o=>OB[o][3]).map(card).join('')||'<p class="note">Nada.</p>'}</div><h3 class="sec">Bloquean la casilla</h3><div class="edfl obj">${f.filter(o=>!OB[o][3]).map(card).join('')||'<p class="note">Nada.</p>'}</div>`};
+  draw('');$('#eoQ').oninput=e=>draw(e.target.value);$('#eoPaint').onclick=()=>{closeSheet();edPaintObj(null)};
+  galLoad().then(()=>{if($('#eoQ'))draw($('#eoQ').value)});
   $('#eoL').onclick=e=>{const b=e.target.closest('[data-ob]');if(!b)return;edObj=b.dataset.ob;edErase=false;closeSheet();edPanel()}}
 /* ---- pestaña Personas ---- */
 function edGente(p){const c=ED,P=edPeople(c);
@@ -272,43 +284,18 @@ function edHistoria(p){const c=ED;
 const edVicTo=c=>{const v=c.vic.name.trim()||'la víctima';return/^(el|la) /i.test(v)?v.replace(/^el /i,'al ').replace(/^la /i,'a la '):'a '+v};
 function listNames2(c){const n=edPeople(c).slice(1).map(p=>p.low);return n.slice(0,-1).join(', ')+' '+yE(n[n.length-1])+' '+n[n.length-1]}
 /* ---- pestaña Declaraciones ---- */
-function edDecl(p){const c=ED,r=edChk||edCheck();G=edGame(c);
-  const P=G.people,fal=new Set(r.false),groups=[[-1,'Hechos comprobados']].concat(P.map((x,k)=>[k,k?x.name:'La víctima']));
-  let head='';
-  if(r.state==='err')head=`<div class="edcard err"><b>Antes de las declaraciones, termina el plano:</b><ul>${r.iss.filter(x=>x[0]==='err').map(x=>`<li>${esc(x[1])}</li>`).join('')}</ul></div>`;
-  else if(r.state==='ok'){const e=r.est;head=`<div class="edcard ok"><b>✓ El caso tiene una única solución, y es la tuya.</b><p>Dificultad estimada: <b>${ED_LV[e.level-1]}</b>. Un detective que deduce paso a paso lo resuelve en ${e.rounds} ronda${e.rounds===1?'':'s'} de deducción${e.trials?` y necesita probar ${e.trials} hipótesis`:' sin tantear'}${e.stuck?', pero alguna casilla solo sale probando a fondo':''}.</p></div>`}
-  else if(r.state==='multi'||r.state==='other'){const alt=r.alt,diff=range(c.N).filter(k=>alt[k]!==c.pos[k]);
-    head=`<div class="edcard ${r.state==='multi'?'warn':'err'}"><b>${r.state==='multi'?'⚠ Las declaraciones admiten más de una solución.':'✕ Las declaraciones solo admiten una solución, pero no es la tuya.'}</b><p>${r.state==='multi'?'Además de la tuya, esta otra colocación también las cumple todas':'Esta es la única colocación que las cumple'}:</p>
-      <ul>${diff.map(k=>`<li>${esc(cap(P[k].low))}: ${cellTxt(alt[k])}${r.state==='multi'?` en vez de ${cellTxt(c.pos[k])}`:` (en tu solución, ${cellTxt(c.pos[k])})`}</li>`).join('')}</ul>
-      <button class="btn sm" id="edAltB">${edAltOn?'Ocultar el plano':'Ver en el plano'}</button>${edAltOn?`<div class="board edalt">${edBoardHTML(c,alt,new Set(diff.map(k=>alt[k])))}</div>`:''}
-      <p class="note">${r.state==='multi'?'Añade una declaración que descarte la otra solución (abajo, «Añadir declaración»), o vuelve a generarlas.':'Revisa las declaraciones marcadas en rojo: no se cumplen en tu solución.'}</p></div>`}
-  else if(r.state==='none')head=`<div class="edcard err"><b>✕ Ninguna colocación cumple todas las declaraciones a la vez.</b><p>${fal.size?'Las marcadas en rojo no se cumplen en tu solución: bórralas o vuelve a generarlas.':'Revisa las declaraciones.'}</p></div>`;
-  else if(r.state==='big')head=`<div class="edcard warn"><b>⚠ Hay demasiadas posibilidades para comprobarlo.</b><p>Añade más declaraciones o genéralas automáticamente.</p></div>`;
-  else head=`<div class="edcard warn"><b>Todavía no hay declaraciones.</b><p>El juego puede escribirlas a partir de tu plano y tu solución: elige la dificultad y pulsa «Generar declaraciones».</p></div>`;
-  const warns=r.iss.filter(x=>x[0]==='warn');
-  const list=groups.map(([k,t])=>{const cl=c.clues.map((x,ci)=>({x,ci})).filter(({x})=>x.p===k);if(!cl.length)return'';
-    return`<div class="pc edpc">${k>=0?polaroid(P[k],k):'<div class="fx">?</div>'}<div><small>${esc(t)}</small><ul>${cl.map(({x,ci})=>`<li class="${fal.has(ci)?'bad':''}">${esc(txt(x))}${fal.has(ci)?' <i>no se cumple en tu solución</i>':''}${x.t==='given'?'':` <button class="edx" data-del="${ci}" aria-label="Borrar la declaración">✕</button>`}</li>`).join('')}</ul></div></div>`}).join('');
-  p.innerHTML=`${head}${warns.length?`<div class="edcard note"><ul>${warns.map(x=>`<li>${esc(x[1])}</li>`).join('')}</ul></div>`:''}
-  <h3 class="sec">Declaraciones automáticas</h3><p class="note">El generador elige declaraciones que llevan a tu solución, y solo a ella.</p>
-  <div class="edseg" id="edTg">${[['facil','Fácil'],['medio','Media'],['dificil','Difícil']].map(([k,l])=>`<button class="tab${k===c.target?' on':''}" data-tg="${k}">${l}</button>`).join('')}</div>
-  <div class="tools"><button class="btn pri" id="edAuto" ${r.state==='err'||edBusy?'disabled':''}>${edBusy?'Generando…':c.clues.length>1?'Volver a generar':'Generar declaraciones'}</button>${c.clues.length>1?'<button class="btn" id="edClr">Borrar todas</button>':''}</div>
-  <h3 class="sec">Declaraciones · ${c.clues.filter(x=>x.t!=='given').length}</h3>${list||'<p class="note">Ninguna todavía.</p>'}
-  ${r.state!=='err'&&c.clues.length?'<div class="tools"><button class="btn" id="edAdd">Añadir declaración ›</button></div>':''}`;
-  $('#edTg').onclick=e=>{const b=e.target.closest('[data-tg]');if(!b)return;c.target=b.dataset.tg;edSave();$('#edTg').querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===b))};
-  $('#edAuto').onclick=edAuto;
-  const cl=$('#edClr');if(cl)cl.onclick=()=>confirmBox('¿Borrar todas las declaraciones?','Se quedará solo la casilla del cadáver.','Borrar','Cancelar',()=>{c.clues=c.clues.filter(x=>x.t==='given');edRecheck(true)});
-  const ab=$('#edAltB');if(ab)ab.onclick=()=>{edAltOn=!edAltOn;edDecl(p)};
-  const ad=$('#edAdd');if(ad)ad.onclick=edAddSheet;
-  p.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const k=+b.dataset.del,x=c.clues[k];c.clues.splice(k,1);if(!c.reserve.some(y=>JSON.stringify(y)===JSON.stringify(strip(x))))c.reserve.unshift(strip(x));edRecheck(true)})}
-async function edAuto(){const c=ED;if(edBusy)return;const iss=edIssues(c).filter(x=>x[0]==='err');if(iss.length){say(iss[0][1],true);return}
+/* (la pestaña Declaraciones está en declaraciones.js) */
+async function edAuto(keepAll){const c=ED;if(edBusy)return;const iss=edIssues(c).filter(x=>x[0]==='err');if(iss.length){say(iss[0][1],true);return}
+  const g0=edGame(c),fixed=c.clues.filter(x=>x.t!=='given'&&(keepAll===true||x.m)),bad=fixed.filter(x=>!holds(g0,x,c.pos));
+  if(bad.length){say('Antes, corrige o borra las declaraciones marcadas en rojo: no se cumplen en tu solución.',true);return}
   edBusy=true;edPane();const seed=edRand();
-  const opts={layout:{mask:c.mask.map(Boolean),room:c.room.slice(),rooms:c.rooms.map(r=>({th:r.th,n:r.n.slice()})),ov:{}},obj:c.obj.slice(),pos:c.pos.slice(),people:edPeople(c),victim:[c.vic.name.trim(),c.vic.g],target:c.target,N:c.N};
+  const opts={layout:{mask:c.mask.map(Boolean),room:c.room.slice(),rooms:c.rooms.map(r=>({th:r.th,n:r.n.slice(),...(r.tile?{tile:r.tile}:{})})),ov:{}},obj:c.obj.slice(),pos:c.pos.slice(),people:edPeople(c),victim:[c.vic.name.trim(),c.vic.g],target:c.target,N:c.N,pieces:pzForWorker(c),fixed:fixed.map(strip)};
   let g=null;try{g=await genAsync(['creador',seed,undefined,opts])}catch(e){g=null}edBusy=false;
   if(!g||!g.clues){say('No he podido generar las declaraciones con este plano.',true);edPane();return}
   c.clues=g.clues.map(strip);c.reserve=(g.reserve||[]).map(strip);c.seed=seed;edAltOn=false;edRecheck(true);
-  say(edChk.state==='ok'?`Listo: ${c.clues.length-1} declaraciones, dificultad ${ED_LV[edChk.est.level-1].toLowerCase()}.`:'Generadas, pero el caso aún no tiene solución única: añade alguna declaración.',edChk.state!=='ok')}
+  const nf=c.clues.length-1-fixed.length;say(edChk.state==='ok'?(fixed.length?`Listo: ${nf} declaraciones nuevas junto a las ${fixed.length} que ya había; dificultad ${ED_LV[edChk.est.level-1].toLowerCase()}.`:`Listo: ${c.clues.length-1} declaraciones, dificultad ${ED_LV[edChk.est.level-1].toLowerCase()}.`):'Generadas, pero el caso aún no tiene solución única: añade alguna declaración.',edChk.state!=='ok')}
 function edAddSheet(){const c=ED,g=edGame(c);G=g;sheetStack=[];
-  const have=new Set(c.clues.map(x=>JSON.stringify(strip(x)))),cand=c.reserve.filter(x=>!have.has(JSON.stringify(strip(x)))&&(x.p==null||x.p<c.N)&&(x.q==null||x.q<c.N)&&(x.R==null||x.R<c.rooms.length)&&holds(g,x,c.pos));
+  const have=new Set(c.clues.map(edKey)),cand=c.reserve.filter(x=>!have.has(edKey(x))&&(x.p==null||x.p<c.N)&&(x.q==null||x.q<c.N)&&(x.R==null||x.R<c.rooms.length)&&holds(g,x,c.pos));
   const alt=edChk&&edChk.alt,kills=x=>alt?!holds(g,x,alt):false;
   const sorted=cand.map((x,k)=>({x,k})).sort((a,b)=>kills(b.x)-kills(a.x));
   sheet('Añadir declaración',`<p>Declaraciones verdaderas en tu solución que el generador dejó en reserva.${alt?' Las marcadas con ★ descartan la otra solución.':''}</p>
@@ -334,3 +321,5 @@ function edWin(p){const s=Math.floor((Date.now()-S.t0)/1000),h=S.hints+S.dd;
   $('#modal').classList.add('open');$('#mbox').scrollTop=0;
   $('#eBack').onclick=()=>{$('#modal').classList.remove('open');clearInterval(window.__mt);edBack()};
   $('#eAgain').onclick=()=>{$('#modal').classList.remove('open');edPlay()}}
+// pintar un mueble desde el plano y dejarlo elegido
+function edPaintObj(base){pzPaint(base||pzNew('m'),d=>{if(d&&d.k==='m'){edObj=pzKey(d.id);edErase=false}edTab='plano';edTool='obj';edScreen()})}
