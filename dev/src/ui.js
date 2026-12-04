@@ -440,7 +440,24 @@ function go(view,arg,push=true){if(push)sheetStack.push([view,arg]);const back=s
   else if(view==='daily'){const st=loadStats(),di=dailyInfo(),done=st.daily[di.key];
     sheet('Caso del día',`<div class="lv daily"><small>El mismo para todos</small><b>${di.label}</b><span>${esc(di.what)}</span>${done?`<p class="done">Resuelto en ${clock(done.t)}${done.h?` con ${done.h} pista${done.h>1?'s':''}`:' sin pistas'}.</p>`:''}<div class="tools"><button class="btn pri" data-daily>${done?'Volver a jugar':'Jugar el caso de hoy'}</button><button class="btn" data-rank>Ranking</button></div><p class="note">Cada día, un lugar y un estilo distintos: bosque, aldea, ciudad, puerto, cementerio o feria, casi siempre con uno de los estilos que solo aparecen aquí. Se resuelve en 5–10 minutos. Los viernes hay testigo, los sábados pistas físicas y los domingos arma del crimen.</p></div>`,back)}
   else if(view==='style')sheet('Estilo del juego',`<div class="stg">${THEMES_UI.map(([k,n,d,c])=>`<button data-theme="${k}" class="${window.MTHEME===k?'on':''}" aria-pressed="${window.MTHEME===k}"><span class="sw">${c.map(x=>`<i style="background:${x}"></i>`).join('')}</span><b>${n}</b><span>${d}</span></button>`).join('')}</div>`,back);
-  else if(view==='rules')sheet('Cómo se juega',`<div class="story">${rulesHTML()}<p>Las mecánicas especiales (arma, mentiroso, contrarreloj, testigo, pistas físicas, coartadas y «una hora antes») se explican al empezar cada caso que las incluya.</p></div>`,back);
+  else if(view==='rules')sheet('Cómo se juega',`<div class="story">${rulesHTML()}<p>Las mecánicas especiales (arma, mentiroso, contrarreloj, testigo, pistas físicas, coartadas y «una hora antes») se explican al empezar cada caso que las incluya.</p></div>
+    <h3 class="sec">Controles en el plano</h3><div class="story"><ul>
+    <li><b>Empezar:</b> al abrir un caso el reloj está parado y las declaraciones, ocultas. Lee la historia con calma y pulsa «Empezar la investigación». Si sales antes, el caso sigue sin empezar al volver.</li>
+    <li><b>Tocar una casilla</b> abre su menú: colocar a un sospechoso (o el arma), añadir notas con las iniciales de quien podría estar allí, o marcarla como vacía con una X.</li>
+    <li><b>Tocar un peón o el cadáver</b> permite quitarlo, cambiarlo por otra persona o <b>descartar su fila y su columna</b>: pone una X en todas las casillas libres y tacha sus declaraciones (en el cadáver, las pistas sobre su posición). Si ya las habías descartado, la opción pasa a <b>desmarcar su fila y columna</b>.</li>
+    <li><b>Tocar una declaración</b> la tacha o la destacha, para llevar la cuenta de las que ya has usado.</li>
+    <li><b>Ocultar marcas</b> (encima del plano) muestra el mapa limpio, solo con los peones; vuelve a pulsarlo para ver las X y las notas. También funciona con el caso ya resuelto.</li>
+    <li><b>Deshacer</b> revierte el último cambio. <b>Comprobar</b>, con todos colocados, te dice cuántas piezas están mal sin decir cuáles; si el plano es correcto, pasas a la acusación.</li>
+    <li><b>Pista:</b> elige entre una declaración nueva (siempre verdadera) o una deducción del detective, que señala a alguien mal colocado o una casilla vacía. Cada pista suma un minuto en el ranking.</li>
+    <li>En los planos grandes, <b>pellizca con dos dedos</b> para ampliar y arrastra para moverte; «Ver plano entero» lo devuelve a su tamaño.</li>
+    <li>Cuando hayas colocado a todos, señala al asesino. Al cerrar el caso, toca fuera de la ventana para volver al mapa y usa «Ver el cierre del caso» para abrirla de nuevo.</li></ul></div>
+    <h3 class="sec">Casos, códigos y cuaderno</h3><div class="story"><ul>
+    <li><b>Guardado automático:</b> puedes salir cuando quieras; el caso sin terminar aparece al principio de la portada para continuarlo.</li>
+    <li><b>Caso del día:</b> el mismo para todo el mundo, con su propio entorno y estilo cada día. Solo cuenta para el ranking el primer intento.</li>
+    <li><b>Nuevo caso:</b> al elegir la dificultad puedes activar mecánicas opcionales. El <b>modo relajado</b> quita el cronómetro.</li>
+    <li><b>Código de expediente</b> (como HOM-ME-1947-04242): aparece en la cabecera del caso y al cerrarlo; tócalo para copiarlo. Con «Introducir código» se abre exactamente ese caso, con el estilo que marca su año.</li>
+    <li><b>Cuaderno:</b> guarda todos tus casos, resueltos o abiertos, con su código para volver a jugarlos. La <b>estrella</b> los marca como favoritos${cloudFavs?'; se guardan en la nube y el «código de recuperación» te permite recuperarlos en otro dispositivo':''}.</li>
+    <li><b>Estilo:</b> cambia el aspecto de todo el juego; el tuyo se mantiene aunque el caso del día use otro.</li></ul></div>`,back);
   else if(view==='stats'){closeSheet();statsScreen()}
   else if(view==='book'){closeSheet();notebookScreen()}}
 $('#app').addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g&&g.closest('.hmenu')){sheetStack=[];go(g.dataset.go,g.dataset.arg)}});
