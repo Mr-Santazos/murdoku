@@ -814,6 +814,8 @@ body.t-pixel .cmc{border-radius:0}body.t-pixel .lvb{border-radius:0;font:8px 'Pr
 .edlog{display:block;color:var(--mute);font-size:12.5px;font-weight:400;font-style:italic}.edpc li.amb>span:first-child{font-style:italic}.edbt{white-space:nowrap}.edin.ta.short{min-height:76px}
 .quote.amb{border-left:3px dashed currentColor;padding-left:8px}.quote .ambt{display:block;font-style:normal;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;opacity:.75}
 body.t-pixel .pzt,body.t-pixel .pzpal button,body.t-pixel .pzcv canvas{border-radius:0}
+.nbfilt{margin:6px 0 10px}.nbfilt summary{cursor:pointer;font-weight:700;padding:6px 0}.nbfg{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;margin-top:6px}.nbfg label{display:flex;flex-direction:column;gap:3px;font-size:13px}.nbfg select{font:inherit;font-size:15px;padding:7px 8px;border-radius:8px;border:1px solid rgba(0,0,0,.25);background:rgba(255,255,255,.85);color:#222}.nbfg .btn{grid-column:1/-1;justify-self:start}
+body.t-pixel .nbfg select{border-radius:0;border:0;box-shadow:0 0 0 3px #3a4466;background:#181425;color:#ead4aa}body.t-pixel .nbfilt summary{font:400 10px/2 'Press Start 2P',monospace;color:#feae34}
 .instrow{margin:22px 0 8px}.instrow .hm{border-style:dashed}
 </style>
 </head>
@@ -3086,7 +3088,24 @@ async function favPull(){if(!cloudFavs)return 0;let r;try{r=await cloudFavs.load
   for(const f of r){if(!f||!f.code)continue;const has=b.filter(x=>x.code===f.code);if(has.length){if(!has.some(x=>x.fav)){has[has.length-1].fav=true;n++}}else{b.unshift({id:'f'+f.code,st:'saved',code:f.code,title:f.title||'Caso guardado',d:f.d||Date.now(),fav:true});n++}}
   if(n)store.set(BOOK_K,b);return n}
 function playCode(code){if(/^COM-/i.test(code)){comOpen(code);return}const r=parseCode(code);if(r.err){say(r.err);return}const M=mods();guardNew(()=>{applyTheme(r.theme,false);newGame(r.diff,r.sc,{...r.opts,seed:r.seed,code:r.code,relax:M.relax})})}
-let nbF='all';
+let nbF='all',nbQ={tipo:'',dif:'',mec:'',est:''};
+const DAILY_LVS=['BO','AL','CI','PU','CE','FE'];
+function nbInfo(x){const c=(x.code||'').toUpperCase(),p=c.split('-'),o={tipo:'normal',dif:'',mec:[],est:''};
+  if(/^COM-/.test(c))o.tipo='comunidad';else if(/^Caso por cap/i.test(x.title||''))o.tipo='capitulos';
+  else if(/^Caso del d/i.test(x.title||'')||DAILY_LVS.includes(p[1]))o.tipo='diario';else if(x.sc)o.tipo='especial';
+  if(p.length===4&&!/^COM/.test(c)){o.mec=p[0]==='HOM'?[]:p[0].split('');const y=+p[2];o.est=Object.keys(CODE_YEARS).find(t=>y>=CODE_YEARS[t][0]&&y<=CODE_YEARS[t][1])||'';
+    o.dif={FA:'facil',ME:'medio',DI:'dificil'}[p[1]]||''}
+  if(!o.dif&&o.tipo==='normal')o.dif={'Fácil':'facil','Medio':'medio','Difícil':'dificil'}[x.diff]||'';return o}
+const nbStyleName=k=>(THEMES_UI.find(t=>t[0]===k)||[])[1]||({acuarela:'Acuarela',plano:'Plano de arquitecto',grabado:'Grabado de periódico',gotico:'Gótico',western:'Western'})[k]||k;
+function nbMatch(x){const i=nbInfo(x);return(!nbQ.tipo||i.tipo===nbQ.tipo)&&(!nbQ.dif||i.dif===nbQ.dif)&&(!nbQ.mec||(nbQ.mec==='none'?(x.code&&!i.mec.length&&i.tipo!=='comunidad'):i.mec.includes(nbQ.mec)))&&(!nbQ.est||i.est===nbQ.est)}
+function nbFilterHTML(b){const sel=(k,l,opts)=>`<label><span>${l}</span><select data-nbq="${k}"><option value="">${k==='mec'?'Cualquiera':'Todos'}</option>${opts.map(([v,t])=>`<option value="${v}"${nbQ[k]===v?' selected':''}>${t}</option>`).join('')}</select></label>`;
+  const ests=[...new Set(b.map(x=>nbInfo(x).est).filter(Boolean))],act=Object.values(nbQ).filter(Boolean).length;
+  return`<details class="nbfilt"${act?' open':''}><summary>Filtrar${act?` · ${act} activo${act>1?'s':''}`:''}</summary><div class="nbfg">
+  ${sel('tipo','Tipo',[['normal','Normal'],['diario','Caso del día'],['especial','Especial'],['capitulos','Por capítulos'],['comunidad','Comunidad']])}
+  ${sel('dif','Dificultad',[['facil','Fácil'],['medio','Medio'],['dificil','Difícil']])}
+  ${sel('mec','Mecánica',[['none','Sin mecánicas'],...MECH_CODE.map(([k,l])=>[l,{weapon:'Arma',liar:'Mentiroso',reloj:'Contrarreloj',wit:'Testigo',ev:'Pistas físicas',alibi:'Coartadas',hora:'Una hora antes'}[k]])])}
+  ${sel('est','Estilo',ests.map(k=>[k,nbStyleName(k)]))}
+  ${act?'<button class="btn" data-nbclr>Quitar filtros</button>':''}</div></details>`}
 function recoveryBox(){if(!cloudFavs)return;const c=cloudFavs.code();$('#mbox').innerHTML=`<h2>Código de recuperación</h2><p>Si se borran los datos de este navegador o cambias de dispositivo, pega este código para recuperar tus favoritos y tu puesto en el ranking. Guárdalo en un lugar seguro y no lo compartas.</p><pre class="reccode">${c}</pre><div class="tools"><button class="btn" id="rCopy">Copiar</button></div><h3 class="sec">Recuperar desde otro dispositivo</h3><input id="recIn" class="codein" placeholder="Pega aquí tu código" autocomplete="off" spellcheck="false"><p class="cerr" id="recErr"></p><div class="tools"><button class="btn pri" id="rGo">Recuperar</button><button class="btn" id="rX">Cerrar</button></div>`;
   $('#modal').classList.add('open');$('#rX').onclick=()=>$('#modal').classList.remove('open');$('#rCopy').onclick=()=>{try{navigator.clipboard.writeText(c)}catch(e){}$('#rCopy').textContent='Copiado'};
   $('#rGo').onclick=async()=>{const ok=cloudFavs.restore($('#recIn').value);if(!ok){$('#recErr').textContent='Ese código no es válido.';return}$('#recErr').textContent='Recuperando…';const n=await favPull();$('#modal').classList.remove('open');window.__favPulled=1;say(n<0?'No se ha podido conectar con la nube.':`Recuperado. ${n} favorito${n===1?'':'s'} nuevo${n===1?'':'s'}.`);notebookScreen()}}
@@ -3099,17 +3118,18 @@ function notebookScreen(){
   const b=store.get(BOOK_K,[]).slice().reverse(),done=new Set(b.filter(x=>(x.st||'closed')==='closed').map(x=>x.sc).filter(Boolean)),all=AUTHORS.flatMap(([a,ks])=>ks);
   $('#app').innerHTML=`<div class="top"><div><h1>Cuaderno del detective</h1><div class="case">${b.filter(x=>(x.st||'closed')==='closed').length} resueltos · ${b.filter(x=>x.st==='open'||x.st==='lost').length} sin resolver · ${b.filter(x=>x.fav).length} ★</div></div><button class="btn" id="bBack">Volver</button></div>
   <h2 class="sec">Colección de escenarios · ${done.size} de ${all.length}</h2><div class="nbcol">${AUTHORS.map(([a,ks])=>ks.map(k=>`<span class="${done.has(k)?'on':''}" title="${esc(a)}">${done.has(k)?'✓ ':''}${esc(SCEN[k].title)}</span>`).join('')).join('')}</div>
-  <div id="nbw"><div class="nbtabs">${[['all','Todos'],['closed','Resueltos'],['open','Abiertos'],['fav','★ Favoritos']].map(([k,l])=>`<button class="tab${k===nbF?' on':''}" data-nbf="${k}">${l}</button>`).join('')}</div>
+  <div id="nbw">${nbFilterHTML(b)}<div class="nbtabs">${[['all','Todos'],['closed','Resueltos'],['open','Abiertos'],['fav','★ Favoritos']].map(([k,l])=>`<button class="tab${k===nbF?' on':''}" data-nbf="${k}">${l}</button>`).join('')}</div>
   ${cloudFavs?`<p class="note" id="favSt">Tus favoritos se guardan en la nube. <button class="lnk" id="bRec">Código de recuperación</button></p>`:''}
-  <div class="nb">${(()=>{const sv=getSave(),cur=sv&&sv.G&&sv.G.bookId,L=b.filter(x=>nbF==='all'||(nbF==='fav'?x.fav:nbF==='open'?(x.st==='open'||x.st==='lost'||x.st==='saved'):(x.st||'closed')==='closed'));
-    if(!L.length)return`<div class="story"><p>${nbF==='fav'?'Marca con la estrella los casos que quieras guardar.':nbF==='open'?'No tienes casos abiertos.':'Todavía no has cerrado ningún caso. Cada vez que atrapes a un culpable, su ficha quedará archivada aquí.'}</p></div>`;
+  <div class="nb">${(()=>{const sv=getSave(),cur=sv&&sv.G&&sv.G.bookId,L=b.filter(nbMatch).filter(x=>nbF==='all'||(nbF==='fav'?x.fav:nbF==='open'?(x.st==='open'||x.st==='lost'||x.st==='saved'):(x.st||'closed')==='closed'));
+    if(!L.length)return`<div class="story"><p>${Object.values(nbQ).some(Boolean)?'Ningún caso coincide con los filtros.':nbF==='fav'?'Marca con la estrella los casos que quieras guardar.':nbF==='open'?'No tienes casos abiertos.':'Todavía no has cerrado ningún caso. Cada vez que atrapes a un culpable, su ficha quedará archivada aquí.'}</p></div>`;
     return L.map((x,k)=>{const st=x.st||'closed',closed=st==='closed',dt=new Date(x.d).toLocaleDateString('es-ES',{day:'numeric',month:'long',year:'numeric'});
       const tools=`<div class="nbtools">${x.code?`<button class="ccode" data-cp="${esc(x.code)}" title="Copiar el código">Exp. ${esc(x.code)}</button>`:''}<button class="star${x.fav?' on':''}" data-fav="${esc(x.id)}" ${x.code?'':'disabled'} aria-label="Favorito" title="${x.code?'Guardar en favoritos':'Este caso no tiene código'}">${x.fav?'★':'☆'}</button>${st!=='closed'&&cur===x.id?`<button class="btn" data-cont>Continuar</button>`:x.code?`<button class="btn" data-play="${esc(x.code)}">${closed?'Jugar de nuevo':'Reabrir'}</button>`:''}</div>`;
       if(!closed)return`<article class="nbc open"><div class="nbp"><div class="nbq">?</div><span class="stamp">${st==='lost'?'Huyó':st==='saved'?'Guardado':'Abierto'}</span></div><div class="nbt"><small>${dt}${x.diff?' · '+esc(x.sc?'Especial':x.diff):''}</small><h3>${esc(x.title)}</h3><p>${st==='lost'?'El asesino acabó con todos antes de que lo detuvieras.':st==='saved'?(x.com||/^COM-/.test(x.code)?'Caso de la comunidad guardado para jugarlo cuando quieras.':'Caso recuperado de tus favoritos.'):'Caso abierto · sin resolver.'}</p>${tools}</div></article>`;
       return`<article class="nbc"><div class="nbp">${polaroid({...x.who,tag:x.who.tag,av:x.who.av},k)}<span class="stamp">Culpable</span></div><div class="nbt"><small>${dt} · ${esc(x.sc?'Especial':x.diff)}</small><h3>${esc(x.title)}</h3>
     <p><b>${esc(x.who.name)}</b> mató ${/^el /i.test(x.victim)?'al '+esc(x.victim.slice(3)):'a '+esc(x.victim)} en ${esc(x.place)}${x.weapon?` con ${esc(x.weapon)}`:''}.</p><p class="mot">Móvil: ${esc(x.motive)}.</p>${x.brain?`<p class="nbm">Quien movía los hilos: <b>${esc(x.brain)}</b>${x.found?' · descubierto por ti':''}</p>`:''}
     <p class="nbm">${x.relax?'Sin cronómetro':fmt(x.t)}${x.h?` · ${x.h} pista${x.h>1?'s':''}`:' · sin pistas'}${x.pts!=null?` · ${x.pts} puntos`:''}</p>${tools}</div></article>`}).join('')})()}</div></div>`;
-  $('#nbw').onclick=e=>{const t=e.target;
+  $('#nbw').onchange=e=>{const q=e.target.closest('[data-nbq]');if(q){nbQ[q.dataset.nbq]=q.value;notebookScreen()}};
+  $('#nbw').onclick=e=>{const t=e.target;if(t.closest('[data-nbclr]')){nbQ={tipo:'',dif:'',mec:'',est:''};notebookScreen();return}
     const f=t.closest('[data-nbf]');if(f){nbF=f.dataset.nbf;notebookScreen();return}
     const cp=t.closest('[data-cp]');if(cp){const c=cp.dataset.cp;try{navigator.clipboard.writeText(c).then(()=>say('Código copiado: '+c),()=>say('Código: '+c))}catch(e){say('Código: '+c)}return}
     const fv=t.closest('[data-fav]');if(fv&&!fv.disabled){const bb=store.get(BOOK_K,[]),e=bb.find(x=>x.id===fv.dataset.fav);if(e){const on=!e.fav;bb.forEach(x=>{if(x.code===e.code)x.fav=on});store.set(BOOK_K,bb);favSync();notebookScreen()}return}
