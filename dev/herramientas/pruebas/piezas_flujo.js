@@ -17,7 +17,7 @@ await pg.evaluate(()=>{const R=20,g=Array(400).fill(-1);for(let y=6;y<17;y++)for
   const d={k:'m',n:'cofre del tesoro',a:'un',st:0,px:enc(g),au:'Marta',d:Date.now()-86400000};
   const s=[d.k,d.n,d.a,'',0,d.px].join('|');let h1=0x811c9dc5,h2=0x9e3779b9;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);h1=Math.imul(h1^c,16777619);h2=Math.imul(h2^c,2246822519)^(h2>>>13)}
   d.id='p'+(h1>>>0).toString(36)+(h2>>>0).toString(36);sessionStorage.setItem('fakedb',JSON.stringify({'piezas/otra-autora':{pz:{[d.id]:d}}}))});
-await pg.reload();await W(900);console.log('db al empezar',await pg.evaluate(()=>sessionStorage.getItem('fakedb').slice(0,60)));
+const seed=await pg.evaluate(()=>sessionStorage.getItem('fakedb'));await pg.evaluateOnNewDocument(sd=>{if(!sessionStorage.getItem('fakedb'))sessionStorage.setItem('fakedb',sd)},seed);await pg.reload();await W(900);console.log('db al empezar',await pg.evaluate(()=>(sessionStorage.getItem('fakedb')||'(vacía)').slice(0,60)));
 const shot=async n=>{await pg.screenshot({path:`/tmp/shots/${n}.png`});console.log('shot',n)};
 const full=async n=>{await pg.screenshot({path:`/tmp/shots/${n}.png`,fullPage:true});console.log('full',n)};
 const click=async s=>{await pg.evaluate(s=>{const e=document.querySelector(s);e.scrollIntoView({block:'center'});e.click()},s);await W(350)};
