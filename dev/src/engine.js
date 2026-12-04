@@ -369,7 +369,11 @@ function generate0(diff,seed,scen,opts={}){
   if(G.evidence)G.evidence.forEach(x=>clues.push({t:'ev',p:x.p,e:x.cell,k:x.kind,n:x.n,keep:2}));
   if(opts.alibi){const aw=shuffle(pool.filter(x=>x.c.alibi)).slice(0,2);aw.forEach(x=>{clues.push(x.c);pool.splice(pool.indexOf(x),1)})}
   if(opts.hora){const hw=shuffle(pool.filter(x=>x.c.t==='was')).slice(0,3);hw.forEach(x=>{clues.push(x.c);pool.splice(pool.indexOf(x),1)})}
-  const obv=(a,b)=>{if(a.p!==b.p||a.neg||b.neg||isBin(a)||isBin(b))return false;const T=a.t+'|'+b.t;
+  // pistas de la misma persona que se pisan: fila y columna a la vez (la clava en una casilla), o algo de su fila/columna cuando ya se sabe cuál es
+  const rowish=c=>c.t==='row'||c.t==='rowobj'||(c.t==='half'&&(c.d==='n'||c.d==='s')),colish=c=>c.t==='col'||c.t==='colobj'||(c.t==='half'&&(c.d==='w'||c.d==='e'));
+  const obv=(a,b)=>{if(a.p!==b.p||isBin(a)||isBin(b))return false;
+    for(const[x,y]of[[a,b],[b,a]]){if(x.t==='row'&&!x.neg&&(rowish(y)||(y.t==='col'&&!y.neg)))return true;if(x.t==='col'&&!x.neg&&colish(y))return true}
+    if(a.neg||b.neg)return false;const T=a.t+'|'+b.t;
     if((T==='on|rhas'||T==='rhas|on')&&a.o===b.o)return true;if(T==='rhas|rhas'&&a.o===b.o)return true;
     if(T==='room|rhas'||T==='rhas|room')return true;return false};
   const clash=(c,set)=>set.some(x=>obv(c,x));
