@@ -6,7 +6,7 @@ Juego web en español de puzles de asesinato tipo sudoku. Una persona por fila y
 
 - **GitHub Pages (versión principal, instalable):** repositorio `Mr-Santazos/murdoku`, rama `main`. Se sirve `index.html` de la raíz más `manifest.json`, `sw.js` (caché `murdoku-v2`, la página va primero por red) y los iconos.
 - **Artefacto de claude.ai:** slug `ce9c1dc3-5fee-44b6-baa0-3056dc06be4b`, título «Murdoku: ¿quién lo mató?», icono `Search`, compartido públicamente. Se publica `dev/murdoku.html` como `index.html` (publish_files, modo patch, `shared_live: public`, `artifact_title` igual al título). Pedir la versión actual con get_artifact antes de publicar.
-- **Ranking y nube:** hoja de Google con Apps Script (`dev/gh/Codigo.gs`, instrucciones en `dev/gh/INSTRUCCIONES.txt`). La URL de la aplicación web está en `dev/build_gh.py` (variable `U`) y acaba en `SHEETS_URL` dentro de `index.html`.
+- **Ranking y nube:** hoja de Google con Apps Script (`dev/gh/Codigo.gs`, versión 3; instrucciones, también para actualizarlo desde el móvil y moderar, en `dev/gh/INSTRUCCIONES.txt`). La URL de la aplicación web está en `dev/build_gh.py` (variable `U`) y acaba en `SHEETS_URL` dentro de `index.html`.
 
 ## Cómo se construye
 
@@ -25,7 +25,7 @@ Genera `dev/murdoku.html` (claude.ai) y `index.html` (GitHub). No editar esos do
   - `estilos.js`: los cinco estilos exclusivos del diario (`DAILY_STYLES`): sus entradas en `BT`, conversión de colores (`fx`, `bgfx`, `furn`), capas extra (`defs`, `post`) y rótulos de zona (`PILLS`).
   - `render.js`: dibujo del tablero (`boardSVG`), avatares (`avatarSVG`, `cyberize`, `retroize`, `pixelize`), estilos del tablero (`BT`, `setBoardTheme`), peones y cadáver.
   - `ui.js`: toda la interfaz (inicio, menús, partida, cuaderno, estadísticas, ranking, códigos de expediente, cuaderno y favoritos).
-  - `creador.js`, `piezas.js`, `declaraciones.js`: el creador de casos (editor y comprobación en vivo; pintor de piezas y galería; pestaña Declaraciones con las guiadas y el ambiente). `build.py` y `build_gh.py` los meten, en ese orden, **dentro del bloque principal de `ui.js`**, justo antes del `start();` final, para que vean `G`, `S`, `store`, `sheet`, `layout`, etc.
+  - `creador.js`, `piezas.js`, `declaraciones.js`, `comunidad.js`: el creador de casos (editor y comprobación en vivo; pintor de piezas y galería; pestaña Declaraciones con las guiadas y el ambiente; casos de la comunidad). `build.py` y `build_gh.py` los meten, en ese orden, **dentro del bloque principal de `ui.js`**, justo antes del `start();` final, para que vean `G`, `S`, `store`, `sheet`, `layout`, etc.
 - Orden de los scripts: motor = `ob_old` + `ob_new` + `engine` + `data2` + `diario`; dibujo = `px` + `render` + `estilos`; interfaz = `ui` (con `creador` dentro). Lo que se declara con `const` dentro de `ui.js` vive en un bloque y no se ve desde los otros scripts (por eso `DAILY_STYLES` está en `estilos.js`).
 - **La cabecera HTML y TODO el CSS** están al principio de `dev/murdoku.html`, hasta `<script id="eng">`. `build.py` reutiliza esa cabecera; para tocar estilos se edita esa parte de `dev/murdoku.html` y se reconstruye.
 - `build_gh.py` toma `ui.js` y le cambia el bloque del ranking de Claude por el de Google Sheets (lo saca de `dev/gh/ui_gh.js`, la versión anterior ya construida), añade el botón de instalar, el service worker y los favoritos en la nube (`cloudFavs`).
@@ -89,7 +89,7 @@ Un caso sorpresa cada día, el mismo para todos, de 5–10 minutos.
 - **Estilos exclusivos**: acuarela, plano de arquitecto, grabado de periódico (blanco y negro), gótico de terror y western.
 - Los casos normales y especiales no cambian: comprobado que 96 casos (todos los niveles, con y sin mecánicas) salen idénticos a la versión anterior. El caso del día sí cambia respecto al antiguo plan por día de la semana.
 
-## Creador de casos y casos de la comunidad (plan acordado; entregas 1 y 2 hechas)
+## Creador de casos y casos de la comunidad (plan acordado; entregas 1, 2 y 3 hechas)
 
 Tres entregas, cada una en un chat nuevo. Todo el texto nuevo en español (los idiomas se harán al final, cuando el juego esté terminado: inglés, portugués e italiano).
 
@@ -109,7 +109,7 @@ Tres entregas, cada una en un chat nuevo. Todo el texto nuevo en español (los i
    - Declaraciones a mano «guiadas»: el autor elige el tipo en menús (persona, relación, objeto, habitación u otra persona). El juego redacta la frase y el autor puede reescribirla con sus palabras sin cambiar la lógica. La comprobación en vivo sigue funcionando.
    - Botón «Completar automáticamente» para las que falten.
    - Frases de ambiente opcionales de texto libre, que no cuentan como pista y se muestran diferenciadas.
-3. **Comunidad**
+3. **Comunidad** (HECHA, ver abajo)
    - Publicar en la hoja de Google (`nube`, colección de casos). Cada caso con un código propio para compartir, del estilo `COM-7F3K`.
    - Explorar: lista con título, autor, dificultad, valoración y número de partidas; filtros. Jugar, valorar (estrellas) y añadir al cuaderno y a favoritos.
    - Moderación: poder retirar casos o piezas desde la hoja; filtro básico de palabras en títulos y nombres.
@@ -149,8 +149,26 @@ Entrada: botón «Creador de casos» en la portada y en «Nuevo caso» (`go('cre
 - Formato del caso: igual que en la entrega 1 más `amb`, `rooms[R].tile` y, en `clues`, `m` y `tx`.
 - Motor: `regPiece`, `opts.pieces` y `opts.fixed` no alteran ningún caso existente: comprobados 70 casos (todos los niveles, con mecánicas, especiales de Agatha y diario) idénticos a la versión anterior.
 
+## Casos de la comunidad: lo que hay (entrega 3)
+
+Todo en `comunidad.js` (prefijo `com`), con ganchos pequeños en `ui.js`, `creador.js` y `piezas.js`. El motor y el dibujo no cambian (los dos primeros `<script>` salen idénticos).
+
+- **Publicar** (pestaña Probar del creador, `comPubHTML`/`comPubBind`): hace falta solución única, título y haber resuelto el caso en «Probar» (`c.tw` = `comSig(c)`, huella de la lógica; si cambia, hay que volver a probarlo). La hoja pide el nombre de autor (se recuerda en `murdoku-comunidad.au`). Se revisan las palabras (`comCheckWords`) y se sube `comEntry(c)`: `{v:1,code,t,au,lv,N,out,n,d,m,c,pz}`; `m` = miniplano (`comMini`: salas por colores, sin personas), `c` = el caso completo del creador (reserva recortada a 60), `pz` = copia de las piezas pintadas que usa. Menos de 42 000 caracteres. En el caso local queda `c.pub={code,d,sig,tt,au}`: «Actualizar la publicación» reescribe el mismo código; «Retirar» lo borra.
+- **Código** `COM-XXXX`: 4 caracteres de `23456789ABCDEFGHJKMNPQRSTUVWXYZ` (`comCode`), al azar; si ya existe se sortea otro. `comNorm` acepta minúsculas, sin guion y O/I/L por 0/1. Se abre desde la comunidad, desde «Nuevo caso › Introducir código» y desde el cuaderno (`playCode`).
+- **Explorar** (`comHome`, `go('comunidad')`; botones en la portada, en «Nuevo caso» y en el creador): campo de código, buscador (título, autor, código), filtros de dificultad, estado (sin resolver, resueltos, favoritos, míos), interior/exterior y orden (recientes, mejor valorados con media ponderada, más jugados, más pequeños). Ficha (`comInfo`): miniplano, datos, jugar, favorito, guardar en el cuaderno, copiar y compartir el código (`navigator.share`), valorar si ya lo resolviste (no los propios) y retirar los propios.
+- **Jugar** (`comOpen` → `comOpen0` → `comPlay`): todo lo que llega pasa por `comCase` (estructura, rangos, textos sin `<>`, retratos con `comAv`, declaraciones de tipos conocidos, `edIssues` sin errores, todas ciertas y `solve` con una única solución que es la del autor; si no, «dañado»; `comWhy` guarda el motivo para depurar). Las piezas se registran desde la copia del caso (`comPieces`; las retiradas se ven como caja con interrogación), si falta alguna se busca en la galería. La partida es `edGame(c)` con `G.com=G.code=código`, `G.ctitle`, `G.cau` y `G.comc={c,pz}` para poder continuarla tras recargar (`comRestore` en `resume`). Cuenta en estadísticas como nivel `comunidad` y va al cuaderno (`com:1`, «Comunidad»). Se guardan en caché local los 15 últimos casos abiertos (`murdoku-comunidad.cases`) para jugarlos sin conexión.
+- **Al resolver** (`comWin`, desde `accuse`): estadísticas, cuaderno, `onSolved`, una «jugada» por jugador y caso (solo la primera vez), estrellas (`comBindStars`), favorito y «Más casos de la comunidad».
+- **Favoritos y cuaderno**: `comKeep(code,title,fav)` añade una entrada `st:'saved'` o cambia la estrella; los favoritos se sincronizan con la nube como los demás (`favSync`).
+- **Nube, GitHub** (colecciones de la hoja): `casos` (doc = código), `valoraciones` y `jugadas` (doc = `código.idJugador`). La acción `comunidad` del script v3 devuelve el resumen ya calculado (`casos` sin el JSON del caso, `fuera` = lo retirado). Con un script anterior (sin esa acción) se calcula en el navegador con `list` (probado con el script v2).
+- **Nube, claude.ai** (un documento por jugador): `casos/<id>={c:{código:caso}}` (máx. 20), `valoraciones/<id>={v:{código:n}}`, `jugadas/<id>={j:{código:{t,h}}}`, `moderacion/lista={r:{id:fecha}}`. Reglas a declarar con declare_capabilities ANTES de publicar esta versión, además de las de `ranking` y `piezas`: `{path:"casos",read:"view",write:"owner"},{path:"casos/{self}",read:"view",write:"interact"}`, ídem `valoraciones` y `jugadas`, y `{path:"moderacion",read:"view",write:"owner"}`. Botón «Moderación» al pie de la comunidad (solo en esta versión): retira por código o id de pieza; a quien no es el dueño le dice que no puede.
+- **Moderación, GitHub** (script v3): pestañas `casos publicados` (columna `retirado`) y `piezas publicadas` (columna `retirada`): «si» lo retira; `get` responde `retirado`, `list` y `comunidad` lo omiten y no se puede volver a publicar ese código. Pestaña opcional `palabras` (A1 «palabra», una por fila). Las pestañas se rehacen con `rehacerVistas()` (se ejecuta sola si falta `piezas publicadas`). El cliente aplica lo retirado a su copia local de piezas y a la caché (`comApplyRet`) y la galería lo omite.
+- **Filtro de palabras** (`COM_BAD` en el juego y `MALAS` en el script, misma lista): minúsculas, sin tildes, ñ = ny, números típicos por letras (0→o, 4→a…) y letras repetidas juntadas; palabras enteras o raíces con `*`. Se aplica al publicar (títulos, nombres, oficios, salas, historia, declaraciones con texto propio, ambiente, nombres de piezas) y la lista oculta los títulos o autores que no pasen.
+- Script v3 (`dev/gh/Codigo.gs`): reglas `casos`, `piezas`, `valoraciones` (1–5, solo con el id propio, no los casos propios: error `propio`) y `jugadas`, acción `comunidad`, `retirados_`, vistas legibles y `malas_`. Probado en node con un simulador de Apps Script (`dev/herramientas/pruebas/gas.js`).
+
 ## Pruebas
 
 `dev/herramientas/pruebas/` tiene ejemplos con puppeteer-core y Chrome (rutas absolutas del entorno original: ajustar `executablePath`, la ruta de `node_modules` y los ficheros de fuentes de @fontsource). Para el caso diario, en una copia de depuración: `await __dbg.ng('diario',{seed:4242},'bosque')` con el estilo puesto antes con `applyTheme('grabado',false)`. Para depurar se inyecta en una copia del HTML un objeto `window.__dbg` sustituyendo `function draw(){` por `window.__dbg={g:()=>G,s:()=>S,draw:()=>draw(),ng:(d,o,sc)=>newGame(d,sc||"",o)};function draw(){`.
+
+Copias de depuración: `dev/herramientas/pruebas/copia_depuracion.sh` (crea `/tmp/dbg.html` y `/tmp/dbg_gh.html` con `__dbg`, incluido `__dbg.ev(código)` para evaluar dentro del bloque de `ui.js`). Comunidad: `com_gh.js` (dos jugadores contra el Apps Script real ejecutado en node con `gas.js`; publicar, palabra prohibida, explorar, filtros, ficha, jugar, continuar tras recargar, valorar, abrir por código, cuaderno, favoritos, retirar desde la hoja; con `node com_gh.js /ruta/al/script_viejo.gs` prueba el modo sin acción `comunidad`) y `com_claude.js` (base de datos falsa con dos usuarios y el dueño; moderación).
 
 Creador de casos: `dev/herramientas/pruebas/piezas_flujo.js` (entrega 2: pinta un mueble y una baldosa con una galería falsa en memoria, los coloca, escribe declaraciones guiadas con frase propia, completa, añade ambiente, juega y cambia de estilo) y `dev/herramientas/pruebas/creador_flujo.js` recorre el editor entero (generar, varias soluciones, añadir, solución distinta, regenerar, probar y ganar). Para comprobar que el motor no cambia los casos existentes, comparar `generate(...)` de la versión anterior y la nueva en node (`vm`) con el primer `<script>` de `dev/murdoku.html`.

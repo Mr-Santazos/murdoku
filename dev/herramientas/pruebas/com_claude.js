@@ -1,0 +1,29 @@
+// Entrega 3 (claude.ai): base de datos falsa compartida (como window.claude.use('db')) con dos usuarios; solo «dueno» escribe moderacion.
+const p=require('/tmp/pp/node_modules/puppeteer-core'),W=ms=>new Promise(r=>setTimeout(r,ms));const mem={};
+(async()=>{const b=await p.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--allow-file-access-from-files']});const errs=[];
+async function player(uid,name){const ctx=await b.createBrowserContext();const pg=await ctx.newPage();await pg.setViewport({width:400,height:860,deviceScaleFactor:2,isMobile:true});
+  pg.on('pageerror',e=>errs.push(name+': '+e.stack));
+  await pg.exposeFunction('__db',(op,path,data)=>{if(op==='get')return JSON.stringify(mem[path]??null);if(op==='set'){if(path.startsWith('moderacion')&&uid!=='dueno')return'"DENY"';if(!path.startsWith('moderacion')&&path.split('/')[1]!==uid)return'"DENY"';mem[path]=JSON.parse(data);return'null'}
+    if(op==='list')return JSON.stringify(Object.keys(mem).filter(k=>k.startsWith(path+'/')).map(k=>[k.split('/')[1],mem[k]]))});
+  await pg.evaluateOnNewDocument(uid=>{const doc=p=>({get:async()=>{const v=JSON.parse(await window.__db('get',p));return{exists:v!==null,data:()=>v}},set:async d=>{const r=JSON.parse(await window.__db('set',p,JSON.stringify(d)));if(r==='DENY'){const e=new Error('permiso');e.code='permission_denied';throw e}},update:async d=>{}});
+    const db={doc,collection:c=>({limit:()=>({get:async()=>({docs:JSON.parse(await window.__db('list',c)).map(([id,v])=>({id,exists:true,data:()=>v}))})})})};
+    window.claude={use:async n=>n==='db'?db:n==='user'?{id:async()=>uid,me:async()=>({name:uid}),profiles:async()=>({})}:null}},uid);
+  await pg.goto('file:///tmp/dbg.html');await W(400);await pg.evaluate(n=>{localStorage.clear();localStorage.setItem('murdoku-alias',JSON.stringify(n))},name);await pg.reload();await W(800);return pg}
+const click=async(pg,s)=>{await pg.evaluate(s=>{const e=document.querySelector(s);if(!e)throw new Error('no '+s);e.scrollIntoView({block:'center'});e.click()},s);await W(450)};
+const winGame=async pg=>{await click(pg,'#bPlay');await pg.evaluate(()=>__dbg.win());await W(500);const m=await pg.evaluate(()=>__dbg.g().murderer);await click(pg,`#mbox .acc [data-p="${m}"]`);await W(500)};
+const A=await player('ana','Ana');
+await click(A,'[data-go="creador"]');await click(A,'#edGen');await click(A,'[data-k="dificil"]');await A.evaluate(()=>{document.querySelector('#egS').value='01234'});await click(A,'#egGo');await W(2500);
+await A.evaluate(()=>{__dbg.ed().title='El faro'});await click(A,'[data-et="probar"]');await click(A,'#edPlay');await winGame(A);await click(A,'#eBack');await click(A,'#cpGo');await click(A,'#cpOk');await W(800);
+const code=await A.evaluate(()=>__dbg.ed().pub&&__dbg.ed().pub.code);console.log('publicado',code,Object.keys(mem));
+const B=await player('bruno','Bruno');await click(B,'[data-go="comunidad"]');await W(900);console.log('tarjetas B',await B.evaluate(()=>document.querySelectorAll('.cmc').length));
+await click(B,`[data-cplay="${code}"]`);await W(900);await winGame(B);await click(B,'#cwR [data-star="3"]');await W(500);console.log('valoraciones',JSON.stringify(mem['valoraciones/bruno']),'jugadas',JSON.stringify(mem['jugadas/bruno']));
+await click(B,'#mAgain');await W(900);await B.screenshot({path:'/tmp/shots/k1-lista.png',fullPage:true});
+// Bruno intenta moderar: no puede
+await click(B,'#cmMod');await B.evaluate(c=>{document.querySelector('#cmMi').value=c},code);await click(B,'#cmMg');await W(500);console.log('Bruno modera:',await B.evaluate(()=>document.querySelector('#cmMe').textContent));await B.screenshot({path:'/tmp/shots/k2-mod.png'});
+// el dueño retira
+const O=await player('dueno','Dueño');await click(O,'[data-go="comunidad"]');await W(900);await click(O,'#cmMod');await O.evaluate(c=>{document.querySelector('#cmMi').value=c},code);await click(O,'#cmMg');await W(900);
+console.log('dueño modera:',await O.evaluate(()=>document.querySelector('#cmMe').textContent),JSON.stringify(mem['moderacion/lista']));await O.screenshot({path:'/tmp/shots/k3-mod-dueno.png'});
+await click(B,'#mbox [data-close]');await B.evaluate(()=>comHome());await W(900);console.log('tarjetas B tras retirar',await B.evaluate(()=>document.querySelectorAll('.cmc').length));
+// Ana no puede volver a publicar ese código
+await A.evaluate(()=>{closeSheet();edPane()});await W(300);await click(A,'#cpUp');await W(800);console.log('Ana actualiza:',await A.evaluate(()=>document.querySelector('#status').textContent));
+console.log('ERR',errs);await b.close()})();

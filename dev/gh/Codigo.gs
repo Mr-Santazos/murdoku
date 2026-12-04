@@ -1,5 +1,5 @@
 /**
- * MURDOKU · Servidor de datos en Google Sheets (versión 2, genérica)
+ * MURDOKU · Servidor de datos en Google Sheets (versión 3: genérica + casos de la comunidad)
  * ------------------------------------------------------------------
  * Pega este código en Extensiones > Apps Script de tu hoja y publícalo como
  * aplicación web (lee INSTRUCCIONES.txt). Está pensado para NO tener que
@@ -15,6 +15,10 @@
  *   resultados       vista legible del caso del día (una fila por resultado enviado).
  *   e_<colección>    vista legible de cada tipo de evento, con una columna por campo
  *                    (las columnas nuevas aparecen solas cuando el juego envía campos nuevos).
+ *   casos publicados   los casos de la comunidad: código, título, autor, valoración, partidas...
+ *                      MODERACIÓN: escribe "si" en la columna "retirado" para retirar un caso.
+ *   piezas publicadas  los muebles y suelos pintados por los autores. "si" en "retirada" la retira.
+ *   palabras           (opcional) palabras prohibidas además de las de serie, una por fila en la columna A.
  *
  * Protocolo: el juego hace POST con un JSON {a: acción, id, key, ...}.
  *   ping                                   -> versión y límites
@@ -24,10 +28,11 @@
  *   del    {col, doc}                      -> borra (solo su dueño)
  *   log    {col, ref?, data}               -> añade un evento
  *   events {col, ref?, owner?, after?, limit?, offset?}   -> eventos
+ *   comunidad                              -> resumen de los casos publicados (sin los retirados)
  * Los documentos privados (public:false) solo los ve su dueño.
  */
 
-const VERSION = 2;
+const VERSION = 3;
 const LIM = {
   json: 45000,          // caracteres por documento o evento (una celda admite 50.000)
   list: 500,            // máximo de resultados por consulta
@@ -39,8 +44,14 @@ const H = {
   jugadores: ['id', 'clave', 'creado', 'visto', 'bloqueado'],
   datos: ['col', 'doc', 'dueño', 'publico', 'json', 'creado', 'actualizado'],
   eventos: ['col', 'ref', 'jugador', 'json', 'fecha'],
-  resultados: ['fecha del caso', 'detective', 'tiempo (s)', 'pistas', 'acusaciones fallidas', 'puntos (s)', 'enviado']
+  resultados: ['fecha del caso', 'detective', 'tiempo (s)', 'pistas', 'acusaciones fallidas', 'puntos (s)', 'enviado'],
+  'casos publicados': ['código', 'título', 'autor', 'dificultad', 'tamaño', 'valoración', 'votos', 'partidas', 'publicado', 'actualizado', 'retirado'],
+  'piezas publicadas': ['id', 'tipo', 'nombre', 'autor', 'subida', 'retirada'],
+  palabras: ['palabra']
 };
+const NIVELES = ['Fácil', 'Media', 'Difícil', 'Muy difícil'];
+const COD_CASO = /^COM-[2-9A-HJKMNP-Z]{4}$/;
+
 
 /* Reglas especiales por colección. Las colecciones que no aparecen aquí
    funcionan con las reglas genéricas, así que no hace falta añadir nada nuevo. */
@@ -73,6 +84,50 @@ const REGLAS = {
       };
       return { data: out, public: true };
     }
+  },
+  // Casos de la comunidad: doc = código COM-XXXX. Se revisan las palabras y no se puede volver a publicar un código retirado.
+  casos: {
+    put(ctx, prev, data) {
+      if (!COD_CASO.test(ctx.doc)) throw 'doc';
+      if (retirados_().has(ctx.doc)) throw 'retirado';
+      if (!data || typeof data !== 'object' || !data.c || typeof data.c !== 'object') throw 'datos';
+      if (malas_(textosCaso_(data))) throw 'palabras';
+      ctx.despues = () => vistaCaso_(ctx.doc, data, prev ? prev.created : Date.now());
+      return { data, public: true };
+    }
+  },
+  // Piezas pintadas: doc = huella de la pieza.
+  piezas: {
+    put(ctx, prev, data) {
+      if (retirados_().has(ctx.doc)) throw 'retirado';
+      if (malas_([data && data.n, data && data.s1])) throw 'palabras';
+      ctx.despues = () => vistaPieza_(ctx.doc, data);
+      return { data, public: true };
+    }
+  },
+  // Valoraciones: doc = código.jugador, de 1 a 5 estrellas; nadie valora sus propios casos.
+  valoraciones: {
+    put(ctx, prev, data) {
+      const p = ctx.doc.split('.');
+      if (p.length !== 2 || !COD_CASO.test(p[0]) || p[1] !== ctx.id) throw 'doc';
+      const caso = docDe_('casos', p[0]);
+      if (!caso || retirados_().has(p[0])) throw 'retirado';
+      if (caso.owner === ctx.id) throw 'propio';
+      const e = Number(data && data.e) | 0;
+      if (e < 1 || e > 5) throw 'datos';
+      ctx.despues = () => statsCaso_(p[0]);
+      return { data: { e }, public: true };
+    }
+  },
+  // Partidas resueltas: doc = código.jugador (cada jugador cuenta una vez por caso).
+  jugadas: {
+    put(ctx, prev, data) {
+      const p = ctx.doc.split('.');
+      if (p.length !== 2 || !COD_CASO.test(p[0]) || p[1] !== ctx.id) throw 'doc';
+      const t = Math.max(0, Math.min(864000, Number(data && data.t) | 0)), h = Math.max(0, Math.min(99, Number(data && data.h) | 0));
+      ctx.despues = () => statsCaso_(p[0]);
+      return { data: prev ? prev.data : { t, h }, public: true };
+    }
   }
 };
 
@@ -84,6 +139,7 @@ function doPost(e) {
   let b;
   try { b = JSON.parse(e.postData.contents); } catch (err) { return json_({ ok: false, error: 'json' }); }
   const a = b.a || b.action;
+  RET_ = null;
   if (a === 'ping') return json_({ ok: true, v: VERSION, lim: LIM });
   const lock = LockService.getScriptLock();
   try { lock.waitLock(15000); } catch (err) { return json_({ ok: false, error: 'ocupado' }); }
@@ -96,6 +152,7 @@ function doPost(e) {
     else if (a === 'del') r = del_(ctx, b);
     else if (a === 'log') r = log_(ctx, b);
     else if (a === 'events') r = events_(ctx, b);
+    else if (a === 'comunidad') r = comunidad_(ctx);
     else throw 'accion';
     if (ctx.despues) ctx.despues();
     return json_(Object.assign({ ok: true }, r));
@@ -142,6 +199,7 @@ function nombreDoc_(d) { d = String(d || ''); if (!/^[A-Za-z0-9_.:-]{1,64}$/.tes
 
 function get_(ctx, b) {
   const col = nombreCol_(b.col), doc = nombreDoc_(b.doc), { v } = filasDatos_();
+  if ((col === 'casos' || col === 'piezas') && retirados_().has(doc)) return { doc: null, retirado: true };
   for (let i = 1; i < v.length; i++) if (v[i][0] === col && String(v[i][1]) === doc) {
     const d = aDoc_(v[i]); return { doc: visible_(ctx, d) ? d : null };
   }
@@ -155,6 +213,7 @@ function list_(ctx, b) {
     if (v[i][0] !== col) continue;
     const d = aDoc_(v[i]);
     if (!visible_(ctx, d) || (owner && d.owner !== owner) || d.updated <= after) continue;
+    if ((col === 'casos' || col === 'piezas') && retirados_().has(d.doc)) continue;
     out.push(d);
   }
   out.sort((x, y) => y.updated - x.updated);
@@ -235,6 +294,106 @@ function vista_(col, ref, owner, data, fecha) {
   } catch (e) { /* la vista es solo para consultar; si falla no se pierde nada */ }
 }
 
+/* ---------- casos de la comunidad y moderación ---------- */
+// lista de lo retirado (casos y piezas), leída una vez por petición de las dos pestañas de moderación
+let RET_ = null;
+const SI_ = /^(s|si|sí|x|1|true|retirado|retirada)$/i;
+function retirados_() {
+  if (RET_) return RET_;
+  RET_ = new Set();
+  [['casos publicados', 10], ['piezas publicadas', 5]].forEach(([n, c]) => {
+    const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(n);
+    if (!sh) return;
+    sh.getDataRange().getValues().slice(1).forEach(f => { if (SI_.test(String(f[c]).trim())) RET_.add(String(f[0]).trim()); });
+  });
+  return RET_;
+}
+function docDe_(col, doc) {
+  const v = hoja_('datos').getDataRange().getValues();
+  for (let i = 1; i < v.length; i++) if (v[i][0] === col && String(v[i][1]) === doc) return aDoc_(v[i]);
+  return null;
+}
+// resumen de los casos publicados, con su valoración media y el número de jugadores que lo han resuelto
+function comunidad_(ctx) {
+  if (!SpreadsheetApp.getActiveSpreadsheet().getSheetByName('piezas publicadas')) rehacerVistas();
+  const v = hoja_('datos').getDataRange().getValues(), ret = retirados_(), casos = [], V = {}, P = {};
+  for (let i = 1; i < v.length; i++) {
+    const col = v[i][0];
+    if (col === 'valoraciones' || col === 'jugadas') {
+      const code = String(v[i][1]).split('.')[0];
+      if (col === 'jugadas') P[code] = (P[code] || 0) + 1;
+      else { const e = Number((parse_(v[i][4], {}) || {}).e) | 0; if (e >= 1 && e <= 5) (V[code] = V[code] || []).push(e); }
+    } else if (col === 'casos') {
+      const d = aDoc_(v[i]);
+      if (!d.public || ret.has(d.doc) || !d.data) continue;
+      const e = d.data;
+      casos.push({ code: d.doc, t: e.t, au: e.au, lv: e.lv, N: e.N, out: e.out, n: e.n, d: e.d || d.created, m: e.m, mio: !!ctx.id && d.owner === ctx.id });
+    }
+  }
+  casos.forEach(c => { const x = V[c.code] || []; c.votos = x.length; c.media = x.length ? x.reduce((a, b) => a + b, 0) / x.length : 0; c.partidas = P[c.code] || 0; });
+  return { casos, fuera: Array.from(ret) };
+}
+// pestañas legibles de moderación: una fila por caso y por pieza; se conserva lo escrito en "retirado"
+function fila_(nombre, id) {
+  const sh = hoja_(nombre), v = sh.getDataRange().getValues();
+  for (let i = 1; i < v.length; i++) if (String(v[i][0]) === id) return { sh, n: i + 1, f: v[i] };
+  return { sh, n: -1, f: null };
+}
+function vistaCaso_(code, e, creado) {
+  const { sh, n, f } = fila_('casos publicados', code);
+  const fila = [code, String(e.t || ''), String(e.au || ''), NIVELES[(Number(e.lv) || 2) - 1] || '', (e.N || '?') + '×' + (e.N || '?') + (e.out ? ' exterior' : ' interior'),
+    f ? f[5] : '', f ? f[6] : 0, f ? f[7] : 0, f ? f[8] : new Date(creado), new Date(), f ? f[10] : ''];
+  if (n > 0) sh.getRange(n, 1, 1, fila.length).setValues([fila]); else sh.appendRow(fila);
+}
+function vistaPieza_(id, d) {
+  const { sh, n } = fila_('piezas publicadas', id);
+  if (n < 0) sh.appendRow([id, d && d.k === 's' ? 'suelo' : 'mueble', String(d && d.n || ''), String(d && d.au || ''), new Date(), '']);
+}
+function statsCaso_(code) {
+  const v = hoja_('datos').getDataRange().getValues(), x = [];
+  let p = 0;
+  for (let i = 1; i < v.length; i++) {
+    if (String(v[i][1]).split('.')[0] !== code) continue;
+    if (v[i][0] === 'jugadas') p++;
+    if (v[i][0] === 'valoraciones') { const e = Number((parse_(v[i][4], {}) || {}).e) | 0; if (e >= 1 && e <= 5) x.push(e); }
+  }
+  const { sh, n } = fila_('casos publicados', code);
+  if (n > 0) sh.getRange(n, 6, 1, 3).setValues([[x.length ? Math.round(10 * x.reduce((a, b) => a + b, 0) / x.length) / 10 : '', x.length, p]]);
+}
+// Crea de nuevo las pestañas "casos publicados" y "piezas publicadas" a partir de los datos (se puede ejecutar a mano).
+function rehacerVistas() {
+  hoja_('casos publicados'); hoja_('piezas publicadas');
+  const v = hoja_('datos').getDataRange().getValues();
+  for (let i = 1; i < v.length; i++) {
+    const d = aDoc_(v[i]);
+    if (d.col === 'casos' && d.data) { vistaCaso_(d.doc, d.data, d.created); statsCaso_(d.doc); }
+    if (d.col === 'piezas' && d.data) vistaPieza_(d.doc, d.data);
+  }
+}
+// filtro básico de palabras: la lista de serie (la misma que el juego) más la pestaña "palabras"
+const MALAS = ['puta', 'putas', 'puto', 'putos', 'putada', 'putero', 'mierd*', 'conyo', 'joder', 'jodid*', 'gilipoll*', 'cabron', 'cabrona', 'cabrones', 'maricon*', 'marica', 'polla', 'pollas', 'zorra', 'zorras',
+  'follar', 'follando', 'follada', 'folla', 'cojon*', 'subnormal*', 'mongolo', 'mongola', 'nazi', 'nazis', 'hitler', 'negrata*', 'sudaca*', 'porno*', 'mamada*', 'pajiller*', 'hijoput*', 'hijodeput*', 'malparid*',
+  'violador*', 'violar', 'pederast*', 'pedofil*', 'pene', 'tetas', 'fuck*', 'shit*', 'bitch*', 'cunt*', 'nigg*', 'whore*', 'porn*'];
+function pliega_(s) {
+  return String(s || '').toLowerCase().replace(/ñ/g, 'ny').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[0134578@$]/g, c => ({ 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', 8: 'b', '@': 'a', '$': 's' })[c]).replace(/(.)\1+/g, '$1');
+}
+function malas_(textos) {
+  const extra = [], sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('palabras');
+  if (sh) sh.getDataRange().getValues().slice(1).forEach(f => { const w = String(f[0] || '').trim(); if (w) extra.push(w); });
+  const L = MALAS.concat(extra).map(w => w.endsWith('*') ? [pliega_(w.slice(0, -1)), 1] : [pliega_(w), 0]).filter(x => x[0]);
+  return textos.some(t => pliega_(t).split(/[^a-z]+/).some(p => p && L.some(([w, pre]) => pre ? p.startsWith(w) : p === w)));
+}
+function textosCaso_(e) {
+  const c = e.c || {}, L = [e.t, e.au, c.title, c.story, c.place, c.vic && c.vic.name];
+  (c.ppl || []).forEach(x => { if (x) L.push(x.name, x.job); });
+  (c.rooms || []).forEach(r => { if (r && r.n) L.push(r.n[1], r.n[2]); });
+  (c.clues || []).forEach(x => { if (x && x.tx) L.push(x.tx); });
+  (c.amb || []).forEach(a => { if (a) L.push(a.tx); });
+  Object.keys(e.pz || {}).forEach(k => { const d = e.pz[k]; if (d) L.push(d.n, d.s1); });
+  return L.filter(x => x !== undefined && x !== null).map(String);
+}
+
 /* ---------- utilidades ---------- */
 function hoja_(nombre) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -244,7 +403,7 @@ function hoja_(nombre) {
     sh.appendRow(H[nombre]); sh.setFrozenRows(1);
     sh.getRange(1, 1, 1, H[nombre].length).setFontWeight('bold');
     // texto plano en identificadores y JSON, para que Sheets no convierta '2026-11-30' en fecha
-    const txt = { jugadores: 'A:B', datos: 'A:E', eventos: 'A:D' }[nombre];
+    const txt = { jugadores: 'A:B', datos: 'A:E', eventos: 'A:D', 'casos publicados': 'A:C', 'piezas publicadas': 'A:D', palabras: 'A:A' }[nombre];
     if (txt) sh.getRange(txt).setNumberFormat('@');
   }
   return sh;

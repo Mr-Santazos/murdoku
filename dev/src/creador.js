@@ -129,19 +129,20 @@ function edBindBoard(){const b=$('#edBoard');if(!b)return;
   const edEnd=()=>{if(!edPaint)return;const ch=edPaint.ch;edPaint=null;if(ch){edCleanRooms();edDrawBoard();edPanel();edRecheck()}};
   b.onpointerup=edEnd;b.onpointercancel=edEnd}
 /* ---------- pantallas ---------- */
-function creadorHome(){S=null;G=null;clearInterval(window.__mt);ED=null;const L=edLoad().list;
+function creadorHome(){S=null;G=null;clearInterval(window.__mt);ED=null;closeSheet();const L=edLoad().list;
   $('#app').innerHTML=`<div class="top"><div><h1>Creador de casos</h1><div class="case">Diseña un caso, comprueba que tiene una sola solución y juégalo</div></div><button class="btn" id="edHome">Volver</button></div>
   <div class="menu edmenu"><button class="hm" id="edNew"><b>Caso en blanco ›</b><span>Elige el tamaño y dibuja el plano desde cero</span></button>
   <button class="hm" id="edGen"><b>Partir de un caso generado ›</b><span>El juego crea un caso con una semilla y tú lo retocas</span></button>
-  <button class="hm" id="edPz"><b>Pintor de piezas ›</b><span>Muebles y suelos en píxeles, y la galería que comparten todos los autores</span></button></div>
-  <h2 class="sec">Tus casos</h2>${L.length?`<div class="edlist">${L.map(x=>`<article class="edcase"><div class="edth">${edThumb(x)}</div><div><h3>${esc(x.title.trim()||'Caso sin título')}</h3><small>${x.N}×${x.N} · ${x.out?'exterior':'interior'} · ${new Date(x.d).toLocaleDateString('es-ES',{day:'numeric',month:'short'})}${x.st?' · '+(x.st==='ok'?'✓ listo':'en obras'):''}</small>
+  <button class="hm" id="edPz"><b>Pintor de piezas ›</b><span>Muebles y suelos en píxeles, y la galería que comparten todos los autores</span></button>
+  <button class="hm" id="edCom"><b>Casos de la comunidad ›</b><span>Juega y valora los casos que han publicado otros autores</span></button></div>
+  <h2 class="sec">Tus casos</h2>${L.length?`<div class="edlist">${L.map(x=>`<article class="edcase"><div class="edth">${edThumb(x)}</div><div><h3>${esc(x.title.trim()||'Caso sin título')}</h3><small>${x.N}×${x.N} · ${x.out?'exterior':'interior'} · ${new Date(x.d).toLocaleDateString('es-ES',{day:'numeric',month:'short'})}${x.st?' · '+(x.st==='ok'?'✓ listo':'en obras'):''}${x.pub?` · <b class="cpubb">publicado ${x.pub.code}</b>`:''}</small>
     <div class="nbtools"><button class="btn pri" data-eo="${x.id}">Abrir</button><button class="btn" data-ec="${x.id}">Duplicar</button><button class="btn" data-ex="${x.id}">Borrar</button></div></div></article>`).join('')}</div>`:'<div class="story"><p>Todavía no has creado ningún caso. Se guardan solos en este navegador mientras los editas.</p></div>'}`;
   $('#edHome').onclick=()=>{start();scrollTo(0,0)};
-  $('#edNew').onclick=edNewSheet;$('#edGen').onclick=edGenSheet;$('#edPz').onclick=pzHome;
+  $('#edNew').onclick=edNewSheet;$('#edGen').onclick=edGenSheet;$('#edPz').onclick=pzHome;$('#edCom').onclick=comHome;
   $('#app').querySelectorAll('[data-eo],[data-ec],[data-ex]').forEach(b=>b.onclick=()=>{const s=edLoad(),id=b.dataset.eo||b.dataset.ec||b.dataset.ex,x=s.list.find(y=>y.id===id);if(!x)return;
     if(b.dataset.eo)edOpen(JSON.parse(JSON.stringify(x)));
     else if(b.dataset.ec){const y=JSON.parse(JSON.stringify(x));y.id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);y.title=(y.title.trim()||'Caso sin título')+' (copia)';s.list.unshift(y);store.set(ED_K,s);creadorHome()}
-    else confirmBox('¿Borrar el caso?',`«${esc(x.title.trim()||'Caso sin título')}» se borrará de este navegador y no se puede deshacer.`,'Borrar','Cancelar',()=>{const s2=edLoad();s2.list=s2.list.filter(y=>y.id!==id);store.set(ED_K,s2);creadorHome()})});
+    else confirmBox('¿Borrar el caso?',`«${esc(x.title.trim()||'Caso sin título')}» se borrará de este navegador y no se puede deshacer.${x.pub?` Seguirá publicado como ${x.pub.code}; puedes retirarlo desde «Casos de la comunidad», filtro «Míos».`:''}`,'Borrar','Cancelar',()=>{const s2=edLoad();s2.list=s2.list.filter(y=>y.id!==id);store.set(ED_K,s2);creadorHome()})});
   scrollTo(0,0)}
 function edThumb(c){try{const g=edGame(c);return boardSVG(g,c.pos,{})}catch(e){return''}}
 function edNewSheet(){sheetStack=[];let N=7,out=false;
@@ -308,13 +309,13 @@ function edProbar(p){const c=ED,r=edChk||edCheck(),ok=r.state==='ok';
    ${ok?`<p>Dificultad estimada: <b>${ED_LV[r.est.level-1]}</b> · ${c.N-1} sospechosos · ${c.clues.length-1} declaraciones.</p>`:''}</div>
   <div class="tools"><button class="btn pri big" id="edPlay" ${ok?'':'disabled'}>Probar el caso ▶</button></div>
   <p class="note">${ok?'Juégalo como lo verá cualquiera: con reloj, pistas y acusación final. La prueba no cuenta en tus estadísticas ni en el cuaderno.':'Para probarlo, el caso tiene que tener una única solución. Revisa la pestaña «Declaraciones».'}</p>
-  <div class="board edprev">${edBoardHTML(c,c.pos)}</div><p class="democap">Tu solución.</p>`;
-  $('#edPlay').onclick=edPlay}
+  <div class="board edprev">${edBoardHTML(c,c.pos)}</div><p class="democap">Tu solución.</p><div id="edPub">${comPubHTML(c)}</div>`;
+  $('#edPlay').onclick=edPlay;comPubBind()}
 function edPlay(){const c=ED;edSave();c.test=true;const g=edGame(c);delete c.test;
   g.test=true;g.opts={};g.theme=window.MTHEME;g.code='';g.reserve=g.reserve.filter(x=>holds(g,x,g.pos)&&!g.clues.some(y=>JSON.stringify(y)===JSON.stringify(x)));
   G=g;const N=G.N;S={place:Array(N).fill(-1),marks:new Set(),notes:new Map(),struck:new Set(),hist:[],cell:-1,hints:0,dd:0,wrong:0,t0:Date.now(),done:false,flag:-1,dead:[],paused:true};
   S.place[0]=G.pos[0];layout();clearInterval(window.__mt);window.__mt=setInterval(tick,1000);scrollTo(0,0)}
-function edWin(p){const s=Math.floor((Date.now()-S.t0)/1000),h=S.hints+S.dd;
+function edWin(p){const s=Math.floor((Date.now()-S.t0)/1000),h=S.hints+S.dd;if(ED){ED.tw=comSig(ED);edSave()}
   $('#mbox').innerHTML=`<h2>Caso resuelto</h2><div style="width:130px;margin:12px auto">${polaroid(G.people[p],1)}</div><p><b>${esc(G.people[p].name)}</b> estaba a solas con ${esc(G.victim)} en ${esc(roomTxt(G.room[G.pos[0]]))}.</p>
   <p>Lo has resuelto en <b>${clock(s)}</b>${h?` con ${h} pista${h>1?'s':''}`:' sin pistas'}${S.wrong?` y ${S.wrong} acusación${S.wrong>1?'es':''} fallida${S.wrong>1?'s':''}`:''}.</p>${narrative()}
   <div class="tools"><button class="btn pri" id="eBack">Volver al editor</button><button class="btn" id="eAgain">Jugarlo otra vez</button></div>`;

@@ -105,3 +105,44 @@ Actualizar el juego más adelante
 Sube el nuevo index.html al repositorio (Add file > Upload files, mismo
 nombre, sustituye al anterior) (la URL de Google Sheets ya viene incluida). Los móviles cogen la versión
 nueva la siguiente vez que abran la app con conexión.
+
+
+Actualizar el script a la versión 3 (casos de la comunidad) desde el móvil
+-------------------------------------------------------------------------
+El juego funciona también con el script anterior, pero la versión 3 añade la
+moderación desde la hoja, el filtro de palabras en el servidor y un resumen
+más rápido de los casos de la comunidad. No pide permisos nuevos y la URL
+no cambia.
+
+1. En el móvil, abre en Brave o Chrome:
+   https://raw.githubusercontent.com/Mr-Santazos/murdoku/main/dev/gh/Codigo.gs
+   Mantén pulsado el texto > Seleccionar todo > Copiar.
+2. Abre la hoja del ranking en el NAVEGADOR (no en la app de Hojas de cálculo,
+   que no tiene el menú Extensiones). Menú del navegador (tres puntos) >
+   marca "Versión para ordenadores".
+3. Extensiones > Apps Script. Se abre el editor con Codigo.gs.
+4. Toca dentro del código, mantén pulsado > Seleccionar todo, y pega
+   (sustituye todo el código anterior). Pulsa el icono del disquete (Guardar).
+5. Arriba a la derecha: Implementar > Gestionar implementaciones >
+   icono del lápiz > en "Versión" elige "Nueva versión" > Implementar.
+   (No uses "Nueva implementación": esa cambiaría la URL.)
+6. Comprueba: abre la URL de la aplicación web (termina en /exec). Debe
+   mostrar {"ok":true,"info":"Servidor de Murdoku funcionando","v":3}.
+
+Moderación de la comunidad (versión 3)
+--------------------------------------
+- Pestaña "casos publicados": una fila por caso (código COM-XXXX, título,
+  autor, dificultad, valoración, votos, partidas). Para retirar un caso,
+  escribe "si" en la columna "retirado". Deja de salir en la lista, nadie
+  puede abrirlo con su código y no se puede volver a publicar con ese código.
+  Para devolverlo, borra el "si".
+- Pestaña "piezas publicadas": muebles y suelos de la galería. "si" en la
+  columna "retirada" la quita de la galería; en los casos que la usaban se
+  ve como una caja con interrogación.
+- Las dos pestañas se crean solas la primera vez que alguien abre "Casos de
+  la comunidad" con el script nuevo.
+- Palabras prohibidas: el juego y el script traen una lista básica. Para
+  añadir más, crea una pestaña llamada "palabras", escribe "palabra" en A1 y
+  una palabra por fila debajo (A2, A3...). Sin tildes no hace falta: se
+  comparan sin tildes ni mayúsculas.
+- Si alguien insiste, bloquéalo: pestaña "jugadores", columna "bloqueado" = si.

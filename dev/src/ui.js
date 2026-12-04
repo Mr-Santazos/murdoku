@@ -63,8 +63,8 @@ let homeExtras=()=>{}; // la versión instalable añade aquí el botón de insta
 const SK='murdoku-stats-v1';
 function loadStats(){const s=store.get(SK,null);if(s&&Array.isArray(s.solved)&&s.started){s.daily=s.daily||{};return s}return{started:{},solved:[],daily:{}}}
 const saveStats=s=>store.set(SK,s);
-const lvKey=g=>g.chapter?'capitulos':g.daily?'diario':g.diff==='agatha'?'agatha-'+g.scen:g.diff;
-const LV=[['facil','Fácil'],['medio','Medio'],['dificil','Difícil'],['diario','Caso del día'],['capitulos','Caso por capítulos']].concat(AUTHORS.flatMap(([a,ks])=>ks.map(k=>['agatha-'+k,SCEN[k].title,a])));
+const lvKey=g=>g.com?'comunidad':g.chapter?'capitulos':g.daily?'diario':g.diff==='agatha'?'agatha-'+g.scen:g.diff;
+const LV=[['facil','Fácil'],['medio','Medio'],['dificil','Difícil'],['diario','Caso del día'],['capitulos','Caso por capítulos'],['comunidad','Casos de la comunidad']].concat(AUTHORS.flatMap(([a,ks])=>ks.map(k=>['agatha-'+k,SCEN[k].title,a])));
 const lvName=k=>(LV.find(x=>x[0]===k)||[k,k])[1];
 const fmt=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h?`${h} h ${m} min`:m?`${m} min ${String(x).padStart(2,'0')} s`:`${x} s`};
 const clock=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
@@ -123,10 +123,10 @@ function saveGame(){if(!G||!S||S.done||G.test)return;const g={...G,clues:G.clues
   store.set(SAVE_K,{v:1,G:g,at:Date.now(),S:{place:S.place,marks:[...S.marks],notes:[...S.notes],struck:G.clues.map((c,i)=>S.struck.has(c)?i:-1).filter(i=>i>=0),hints:S.hints,dd:S.dd,wrong:S.wrong,el:S.paused?0:Math.floor((Date.now()-S.t0)/1000),flag:S.flag,dead:S.dead||[],paused:!!S.paused}})}
 function clearSave(){try{localStorage.removeItem(SAVE_K)}catch(e){}}
 const getSave=()=>{const s=store.get(SAVE_K,null);return s&&s.G&&s.S?s:null};
-function resume(){const sv=getSave();if(!sv){start();return}G=sv.G;if(G.forceTheme&&window.MTHEME!==G.forceTheme)applyTheme(G.forceTheme,false);const s=sv.S;if(G.chapter&&!G.chapter.nights)delete G.chapter;
+function resume(){const sv=getSave();if(!sv){start();return}G=sv.G;if(G.comc)comRestore(G);if(G.forceTheme&&window.MTHEME!==G.forceTheme)applyTheme(G.forceTheme,false);const s=sv.S;if(G.chapter&&!G.chapter.nights)delete G.chapter;
   S={place:s.place,marks:new Set(s.marks),notes:new Map(s.notes),struck:new Set(s.struck.map(i=>G.clues[i])),hist:[],cell:-1,hints:s.hints,dd:s.dd,wrong:s.wrong,t0:Date.now()-s.el*1000,done:false,flag:s.flag??-1,dead:s.dead||[],paused:!!s.paused};
   layout();tick();clearInterval(window.__mt);window.__mt=setInterval(tick,1000)}
-const saveTitle=g=>g.chapter?`Caso por capítulos · noche ${g.chapter.k} de ${g.chapter.n}`:g.daily?'Caso del día · '+g.daily.label:g.scen?SCEN[g.scen].title:g.daily?'Caso del día · '+g.daily.label:'Caso '+CFG[g.diff].label.toLowerCase()+(g.code?' · '+g.code:'');
+const saveTitle=g=>g.com?'Comunidad · '+(g.ctitle||g.code):g.chapter?`Caso por capítulos · noche ${g.chapter.k} de ${g.chapter.n}`:g.daily?'Caso del día · '+g.daily.label:g.scen?SCEN[g.scen].title:g.daily?'Caso del día · '+g.daily.label:'Caso '+CFG[g.diff].label.toLowerCase()+(g.code?' · '+g.code:'');
 addEventListener('pagehide',saveGame);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveGame()});
 function confirmBox(title,text,yes,no,onYes){
   $('#mbox').innerHTML=`<h2>${title}</h2><p>${text}</p><div class="tools"><button class="btn pri" id="cYes">${yes}</button><button class="btn" id="cNo">${no}</button></div>`;
@@ -383,7 +383,7 @@ function statsScreen(){
   ${T.n||startedAll?`<div class="kpis cmp">${kpi(T.n,'casos resueltos',`de ${startedAll} empezados (${pct(T.n,startedAll)})`)}${kpi(T.n?fmt(T.avg):'—','tiempo medio')}${kpi(fmt(T.t),'tiempo total')}${kpi(T.h,'pistas usadas',T.n?`${T.hAvg.toFixed(1).replace('.',',')} por caso`:'')}${kpi(pct(T.clean,T.n),'casos sin pistas',`${T.clean} de ${T.n}`)}${kpi(T.w,'acusaciones fallidas')}</div>
   ${st.solved.length?sec('Progresión por semanas','Tiempo, casos y pistas',progressBlock(st).replace(/<h2 class="sec">[^<]*<\/h2>/,'')):''}
   ${sec('Caso del día',`racha actual: ${D.cur} · mejor: ${D.best}`,`<div class="kpis">${kpi(D.n,'días resueltos')}${kpi(D.cur,'racha actual',D.cur===1?'día':'días seguidos')}${kpi(D.best,'mejor racha',D.best===1?'día':'días seguidos')}</div>`)}
-  ${sec('Niveles','Fácil, medio, difícil, caso del día y capítulos',`<div class="sdls">${LV.slice(0,5).map(card).join('')}</div>`)}
+  ${sec('Niveles','Fácil, medio, difícil, caso del día, capítulos y comunidad',`<div class="sdls">${LV.slice(0,6).map(card).join('')}</div>`)}
   ${sec('Niveles especiales',`${espN} de ${espT} escenarios jugados`,AUTHORS.map(([a,ks])=>`<h3 class="sda">${a}</h3><div class="sdls">${ks.map(k=>card(['agatha-'+k,SCEN[k].title])).join('')}</div>`).join(''))}
   ${recent.length?sec('Últimos casos','Los diez más recientes',`<table class="rec"><thead><tr><th>Fecha</th><th>Nivel</th><th class="n">Tiempo</th><th class="n">Pistas</th></tr></thead><tbody>${recent.map(r=>`<tr><td>${new Date(r.d).toLocaleDateString('es-ES',{day:'numeric',month:'short'})} ${new Date(r.d).toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}</td><td>${esc(lvName(r.l))}</td><td class="n">${fmt(r.t)}</td><td class="n">${r.h+(r.dd||0)}</td></tr>`).join('')}</tbody></table>`):''}
   <div class="tools" style="margin-top:26px"><button class="btn" id="bReset">Borrar estadísticas</button></div><div id="rst"></div>`
@@ -405,7 +405,7 @@ function start(){{const own=store.get(THEME_K,'clasico');if(window.MTHEME&&windo
   <nav class="hmenu" aria-label="Menú principal">
     <button class="hm big daily-hm" data-go="daily"><b>Caso del día${done?' <i class="ok">resuelto</i>':''}</b><span class="teaser">Hoy: ${esc(di.teaser)}${di.mech?` · ${esc(di.mech)}`:''}.</span><span>${esc(di.label)} · el mismo para todos, con ranking</span></button>
     <button class="hm" data-go="new"><b>Nuevo caso</b><span>Normal, por capítulos o especial</span></button>
-    <button class="hm" data-go="creador"><b>Creador de casos</b><span>Diseña tu propio caso, compruébalo y juégalo</span></button>
+    <div class="hm2"><button class="hm" data-go="comunidad"><b>Comunidad</b><span>Casos creados por otros detectives</span></button><button class="hm" data-go="creador"><b>Creador de casos</b><span>Diseña, comprueba y publica</span></button></div>
     <div class="hm2"><button class="hm" data-go="stats"><b>Estadísticas</b><span>${n?`${n} caso${n>1?'s':''} resuelto${n>1?'s':''}`:'Tus tiempos y progreso'}</span></button><button class="hm" data-go="book"><b>Cuaderno</b><span>${nb?`${nb} caso${nb>1?'s':''} archivado${nb>1?'s':''}`:'Tus casos cerrados'}</span></button></div>
     <div class="hm2"><button class="hm" data-go="style"><b>Estilo</b><span>${esc((THEMES_UI.find(x=>x[0]===window.MTHEME)||THEMES_UI[0])[1])}</span></button><button class="hm" data-go="rules"><b>Reglas</b><span>Cómo se juega</span></button></div>
   </nav></div>
@@ -426,6 +426,7 @@ function go(view,arg,push=true){if(push)sheetStack.push([view,arg]);const back=s
     ${tgH('relax','Modo relajado','Sin cronómetro ni prisas (no se aplica al caso del día ni a la contrarreloj)')}</div>
     <h3 class="sec">Historias</h3><div class="menu"><button class="hm" data-chap><b>Caso por capítulos</b><span>Tres noches en Blackwood Hall: el culpable de cada noche aparece muerto a la mañana siguiente.</span></button>
     <button class="hm" data-go="code"><b>Introducir código ›</b><span>Abre un expediente concreto, como HOM-ME-1947-00014, con su estilo.</span></button>
+    <button class="hm" data-go="comunidad"><b>Casos de la comunidad ›</b><span>Casos creados y publicados por otros detectives, con su valoración.</span></button>
     <button class="hm" data-go="creador"><b>Creador de casos ›</b><span>Dibuja el plano, elige a los sospechosos y deja que el juego escriba las declaraciones.</span></button>
     <button class="hm" data-go="special"><b>Especial ›</b><span>Escenarios de grandes novelas de misterio, 11×11, con mecánicas a elegir.</span></button></div>`,back);
   else if(view==='special')sheet('Especial',`<p>Elige un autor o deja que el azar decida el escenario.</p><div class="menu">${AUTHORS.map(([a,ks])=>`<button class="hm" data-go="author" data-arg="${esc(a)}"><b>${esc(a)} ›</b><span>${ks.map(k=>esc(SCEN[k].title)).join(' · ')}</span></button>`).join('')}
@@ -434,7 +435,7 @@ function go(view,arg,push=true){if(push)sheetStack.push([view,arg]);const back=s
   else if(view==='scen'){const sc=arg==='azar'?null:SCEN[arg];
     sheet(sc?esc(sc.title):'Escenario al azar',`${sc?`<p class="note">${esc(sc.author||'')}</p>`:'<p class="note">El escenario se sortea al empezar.</p>'}<h3 class="sec">Mecánicas</h3><div class="menu">${MECHS.map(([k,l,d])=>tgH(k,l,d,k==='reloj'&&sc&&sc.reloj)).join('')}${tgH('relax','Modo relajado','Sin cronómetro (no se aplica a la contrarreloj)')}</div>
     <div class="tools"><button class="btn pri big" data-start="${arg}">Comenzar ▶</button></div>`,back)}
-  else if(view==='code')sheet('Expediente',`<p>Cada caso tiene un código de expediente: <b>mecánicas</b> (HOM si no hay ninguna) · <b>nivel</b> · <b>año</b>, que marca el estilo · <b>semilla</b>.</p>
+  else if(view==='code')sheet('Expediente',`<p>Cada caso tiene un código de expediente: <b>mecánicas</b> (HOM si no hay ninguna) · <b>nivel</b> · <b>año</b>, que marca el estilo · <b>semilla</b>. Los casos de la comunidad tienen un código como <b>COM-7F3K</b>.</p>
     <input id="codeIn" class="codein" placeholder="HOM-ME-1947-00014" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="24"><p class="cerr" id="codeErr" role="alert"></p>
     <div class="tools"><button class="btn pri big" data-code>Abrir expediente ▶</button></div>`,back);
   else if(view==='lv'){const c=CFG[arg],M=modsN();
@@ -459,10 +460,12 @@ function go(view,arg,push=true){if(push)sheetStack.push([view,arg]);const back=s
     <li><b>Caso del día:</b> el mismo para todo el mundo, con su propio entorno y estilo cada día. Solo cuenta para el ranking el primer intento.</li>
     <li><b>Nuevo caso:</b> al elegir la dificultad puedes activar mecánicas opcionales. El <b>modo relajado</b> quita el cronómetro.</li>
     <li><b>Código de expediente</b> (como HOM-ME-1947-04242): aparece en la cabecera del caso y al cerrarlo; tócalo para copiarlo. Con «Introducir código» se abre exactamente ese caso, con el estilo que marca su año.</li>
+    <li><b>Comunidad:</b> casos creados por otros jugadores con el creador de casos. Cada uno tiene un código como COM-7F3K para compartirlo; al resolverlo puedes valorarlo con estrellas.</li>
     <li><b>Cuaderno:</b> guarda todos tus casos, resueltos o abiertos, con su código para volver a jugarlos. La <b>estrella</b> los marca como favoritos${cloudFavs?'; se guardan en la nube y el «código de recuperación» te permite recuperarlos en otro dispositivo':''}.</li>
     <li><b>Estilo:</b> cambia el aspecto de todo el juego; el tuyo se mantiene aunque el caso del día use otro.</li></ul></div>`,back);
   else if(view==='stats'){closeSheet();statsScreen()}
   else if(view==='creador'){closeSheet();creadorHome()}
+  else if(view==='comunidad'){closeSheet();comHome()}
   else if(view==='book'){closeSheet();notebookScreen()}}
 $('#app').addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g&&g.closest('.hmenu')){sheetStack=[];go(g.dataset.go,g.dataset.arg)}});
 $('#mbox').addEventListener('click',e=>{
@@ -473,7 +476,7 @@ $('#mbox').addEventListener('click',e=>{
   const t=e.target.closest('[data-mod]');if(t&&!t.disabled){const ns=t.dataset.set==='n',M=ns?modsN():mods();M[t.dataset.mod]=!M[t.dataset.mod];store.set(ns?MODS_N:MODS_K,M);t.classList.toggle('on',M[t.dataset.mod]);t.setAttribute('aria-pressed',M[t.dataset.mod]);return}
   const th=e.target.closest('[data-theme]');if(th){applyTheme(th.dataset.theme);start();sheetStack=[];go('style');return}
   const M=mods(),lv=e.target.closest('[data-lv]');if(lv){const k=lv.dataset.lv,MN=modsN(),o={relax:M.relax};LV_MECH[k].forEach(m=>{if(MN[m])o[m]=true});closeSheet();guardNew(()=>newGame(k,undefined,o));return}
-  if(e.target.closest('[data-code]')){const r=parseCode($('#codeIn').value);if(r.err){$('#codeErr').textContent=r.err;return}
+  if(e.target.closest('[data-code]')){if(/^\s*com/i.test($('#codeIn').value)){const v=comNorm($('#codeIn').value);if(!COM_RE.test(v)){$('#codeErr').textContent='Los casos de la comunidad tienen un código como COM-7F3K.';return}closeSheet();comOpen(v);return}const r=parseCode($('#codeIn').value);if(r.err){$('#codeErr').textContent=r.err;return}
     closeSheet();guardNew(()=>{applyTheme(r.theme,false);newGame(r.diff,r.sc,{...r.opts,seed:r.seed,code:r.code,relax:M.relax})});return}
   if(e.target.closest('[data-chap]')){closeSheet();guardNew(()=>newGame('medio','blackwood',{chap:true,relax:M.relax}));return}
   const s=e.target.closest('[data-start]');if(s){closeSheet();guardNew(()=>newGame('agatha',s.dataset.start,{weapon:M.weapon,liar:M.liar,reloj:M.reloj,relax:M.relax,wit:M.wit,ev:M.ev,alibi:M.alibi,hora:M.hora}));return}
@@ -604,7 +607,7 @@ function layout(){
   <details class="rules leg"><summary>Muebles: cuáles se pueden pisar</summary><div class="legend"><b>Se puede pisar</b>${leg(o=>OB[o][3])}</div><div class="legend"><b>Bloquean la casilla</b>${leg(o=>!OB[o][3])}</div></details></div>
   <div><details class="rules"><summary>Reglas</summary>${rulesHTML()}</details><h2>Personas y declaraciones</h2><div class="people" id="people"></div></div></div>`;
   {const bc=$('#bCode');if(bc)bc.onclick=()=>{const t=G.code;const ok=()=>say('Código copiado: '+t);try{navigator.clipboard.writeText(t).then(ok,()=>say('Código: '+t))}catch(e){say('Código: '+t)}}}
-  $('#bNew').onclick=()=>{if(G.test){clearInterval(window.__mt);S=null;edBack();return}saveGame();clearInterval(window.__mt);S=null;start();scrollTo(0,0)};
+  $('#bNew').onclick=()=>{if(G.test){clearInterval(window.__mt);S=null;edBack();return}const com=!!G.com;saveGame();clearInterval(window.__mt);S=null;if(com)comHome();else start();scrollTo(0,0)};
   $('#bClean').onclick=()=>{S.clean=!S.clean;const b=$('#bClean');b.textContent=S.clean?'Mostrar marcas':'Ocultar marcas';b.setAttribute('aria-pressed',S.clean);b.classList.toggle('on',S.clean);draw()};$('#bUndo').onclick=undo;$('#bHint').onclick=()=>{if(S.paused){say('Pulsa «Empezar la investigación» para comenzar.',true);return}hintMenu()};$('#bCheck').onclick=()=>{if(S.paused){say('Pulsa «Empezar la investigación» para comenzar.',true);return}check()};
   const bp=$('#bPlay');if(bp)bp.onclick=startPlay;
   setupZoom();
@@ -807,6 +810,7 @@ function accuse(){
     S.done=true;clearSave();
     if(G.test){edWin(p);return}
     if(G.chapter){chapterWin(p);return}
+    if(G.com){comWin(p);return}
     const s=Math.floor((Date.now()-S.t0)/1000)+(G.chapter?G.chapter.t:0),hh=S.hints+S.dd+(G.chapter?G.chapter.h:0);
     const pts=G.opts.reloj?relojPts():null;const st=loadStats();st.solved.push({l:lvKey(G),t:s,h:S.hints,dd:S.dd,w:S.wrong,d:Date.now(),...(G.opts.relax?{relax:1}:{}),...(G.opts.reloj?{pts,dead:S.dead.length}:{})});addNotebook(s,pts);if(st.solved.length>3000)st.solved=st.solved.slice(-3000);try{onSolved({nivel:lvKey(G),dificultad:G.diff,escenario:G.scen||'',semilla:G.seed,diario:G.daily?G.daily.key:'',t:s,pistas:S.hints,declaraciones:S.dd,fallos:S.wrong,mecanicas:Object.keys(G.opts||{}).filter(k=>G.opts[k]).join(','),...(G.opts.reloj?{puntos:pts,muertes:S.dead.length}:{})})}catch(e){}
     let first=false;let rkE={t:s,h:S.hints,dd:S.dd,w:S.wrong};if(G.daily&&!st.daily[G.daily.key]){st.daily[G.daily.key]={t:s,h:hh,r:rkE};first=true}
@@ -914,15 +918,15 @@ function chapterFinal(){
 const BOOK_K='murdoku-cuaderno';
 const motiveOf=g=>MOTIVES[(Math.abs(Math.imul(g.seed+2*7919,2654435761))%1e6)%MOTIVES.length];
 function addNotebook(t,pts){const b=store.get(BOOK_K,[]),m=G.murderer,pm=G.people[m],ix=G.bookId?b.findIndex(x=>x.id===G.bookId):-1,prev=ix>=0?b.splice(ix,1)[0]:{};
-  b.push({...prev,id:G.bookId||prev.id||Date.now().toString(36),st:'closed',code:G.code||'',d:Date.now(),sc:G.scen||'',lv:lvKey(G),title:bookTitle(G),
-    diff:CFG[G.diff].label,who:{name:pm.name,tag:pm.tag,ini:pm.ini,color:pm.color,bg:pm.bg,g:pm.g,av:pm.av},victim:G.victim,place:roomTxt(G.room[G.pos[0]]),
+  b.push({...prev,id:G.bookId||prev.id||Date.now().toString(36),st:'closed',code:G.code||'',d:Date.now(),sc:G.com?'':G.scen||'',lv:lvKey(G),title:bookTitle(G),...(G.com?{com:1}:{}),
+    diff:G.com?'Comunidad':CFG[G.diff].label,who:{name:pm.name,tag:pm.tag,ini:pm.ini,color:pm.color,bg:pm.bg,g:pm.g,av:pm.av},victim:G.victim,place:roomTxt(G.room[G.pos[0]]),
     weapon:G.weapon?G.weapon.name:'',motive:motiveOf(G),t,relax:!!G.opts.relax,pts,h:S.hints+S.dd});
   store.set(BOOK_K,b.slice(-300))}
-const bookTitle=g=>g.chapter?`Caso por capítulos · noche ${g.chapter.k}`:g.daily?'Caso del día · '+g.daily.label:g.scen?SCEN[g.scen].title:g.daily?'Caso del día · '+g.daily.label:'Caso '+CFG[g.diff].label.toLowerCase();
+const bookTitle=g=>g.com?(g.ctitle||'Caso de la comunidad'):g.chapter?`Caso por capítulos · noche ${g.chapter.k}`:g.daily?'Caso del día · '+g.daily.label:g.scen?SCEN[g.scen].title:g.daily?'Caso del día · '+g.daily.label:'Caso '+CFG[g.diff].label.toLowerCase();
 function bookOpen(){const b=store.get(BOOK_K,[]);let e=G.code?b.filter(x=>x.code===G.code).pop():null;
   // si el caso ya está en el cuaderno (abierto, resuelto o perdido) no se vuelve a añadir
   if(e){if(e.st==='saved')e.st='open';if(e.st==='open')e.d=Date.now();G.bookId=e.id;store.set(BOOK_K,b);return}
-  if(!e){e={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),st:'open',code:G.code||'',sc:G.scen||'',lv:lvKey(G),title:bookTitle(G),diff:CFG[G.diff].label,fav:!!b.find(x=>x.code&&x.code===G.code&&x.fav)};b.push(e)}
+  if(!e){e={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),st:'open',code:G.code||'',sc:G.com?'':G.scen||'',lv:lvKey(G),title:bookTitle(G),diff:G.com?'Comunidad':CFG[G.diff].label,...(G.com?{com:1}:{}),fav:!!b.find(x=>x.code&&x.code===G.code&&x.fav)};b.push(e)}
   e.d=Date.now();G.bookId=e.id;store.set(BOOK_K,b.slice(-300))}
 function bookMark(st){const b=store.get(BOOK_K,[]),e=b.find(x=>x.id===G.bookId);if(e&&e.st!=='closed'){e.st=st;e.d=Date.now();store.set(BOOK_K,b)}}
 function favList(){const seen=new Set();return store.get(BOOK_K,[]).filter(x=>x.fav&&x.code&&!seen.has(x.code)&&seen.add(x.code)).map(x=>({code:x.code,title:x.title,d:x.d}))}
@@ -930,7 +934,7 @@ let favT=null;function favSync(){if(!cloudFavs)return;clearTimeout(favT);favT=se
 async function favPull(){if(!cloudFavs)return 0;let r;try{r=await cloudFavs.load()}catch(e){return-1}if(!Array.isArray(r))return 0;const b=store.get(BOOK_K,[]);let n=0;
   for(const f of r){if(!f||!f.code)continue;const has=b.filter(x=>x.code===f.code);if(has.length){if(!has.some(x=>x.fav)){has[has.length-1].fav=true;n++}}else{b.unshift({id:'f'+f.code,st:'saved',code:f.code,title:f.title||'Caso guardado',d:f.d||Date.now(),fav:true});n++}}
   if(n)store.set(BOOK_K,b);return n}
-function playCode(code){const r=parseCode(code);if(r.err){say(r.err);return}const M=mods();guardNew(()=>{applyTheme(r.theme,false);newGame(r.diff,r.sc,{...r.opts,seed:r.seed,code:r.code,relax:M.relax})})}
+function playCode(code){if(/^COM-/i.test(code)){comOpen(code);return}const r=parseCode(code);if(r.err){say(r.err);return}const M=mods();guardNew(()=>{applyTheme(r.theme,false);newGame(r.diff,r.sc,{...r.opts,seed:r.seed,code:r.code,relax:M.relax})})}
 let nbF='all';
 function recoveryBox(){if(!cloudFavs)return;const c=cloudFavs.code();$('#mbox').innerHTML=`<h2>Código de recuperación</h2><p>Si se borran los datos de este navegador o cambias de dispositivo, pega este código para recuperar tus favoritos y tu puesto en el ranking. Guárdalo en un lugar seguro y no lo compartas.</p><pre class="reccode">${c}</pre><div class="tools"><button class="btn" id="rCopy">Copiar</button></div><h3 class="sec">Recuperar desde otro dispositivo</h3><input id="recIn" class="codein" placeholder="Pega aquí tu código" autocomplete="off" spellcheck="false"><p class="cerr" id="recErr"></p><div class="tools"><button class="btn pri" id="rGo">Recuperar</button><button class="btn" id="rX">Cerrar</button></div>`;
   $('#modal').classList.add('open');$('#rX').onclick=()=>$('#modal').classList.remove('open');$('#rCopy').onclick=()=>{try{navigator.clipboard.writeText(c)}catch(e){}$('#rCopy').textContent='Copiado'};
@@ -950,7 +954,7 @@ function notebookScreen(){
     if(!L.length)return`<div class="story"><p>${nbF==='fav'?'Marca con la estrella los casos que quieras guardar.':nbF==='open'?'No tienes casos abiertos.':'Todavía no has cerrado ningún caso. Cada vez que atrapes a un culpable, su ficha quedará archivada aquí.'}</p></div>`;
     return L.map((x,k)=>{const st=x.st||'closed',closed=st==='closed',dt=new Date(x.d).toLocaleDateString('es-ES',{day:'numeric',month:'long',year:'numeric'});
       const tools=`<div class="nbtools">${x.code?`<button class="ccode" data-cp="${esc(x.code)}" title="Copiar el código">Exp. ${esc(x.code)}</button>`:''}<button class="star${x.fav?' on':''}" data-fav="${esc(x.id)}" ${x.code?'':'disabled'} aria-label="Favorito" title="${x.code?'Guardar en favoritos':'Este caso no tiene código'}">${x.fav?'★':'☆'}</button>${st!=='closed'&&cur===x.id?`<button class="btn" data-cont>Continuar</button>`:x.code?`<button class="btn" data-play="${esc(x.code)}">${closed?'Jugar de nuevo':'Reabrir'}</button>`:''}</div>`;
-      if(!closed)return`<article class="nbc open"><div class="nbp"><div class="nbq">?</div><span class="stamp">${st==='lost'?'Huyó':st==='saved'?'Guardado':'Abierto'}</span></div><div class="nbt"><small>${dt}${x.diff?' · '+esc(x.sc?'Especial':x.diff):''}</small><h3>${esc(x.title)}</h3><p>${st==='lost'?'El asesino acabó con todos antes de que lo detuvieras.':st==='saved'?'Caso recuperado de tus favoritos.':'Caso abierto · sin resolver.'}</p>${tools}</div></article>`;
+      if(!closed)return`<article class="nbc open"><div class="nbp"><div class="nbq">?</div><span class="stamp">${st==='lost'?'Huyó':st==='saved'?'Guardado':'Abierto'}</span></div><div class="nbt"><small>${dt}${x.diff?' · '+esc(x.sc?'Especial':x.diff):''}</small><h3>${esc(x.title)}</h3><p>${st==='lost'?'El asesino acabó con todos antes de que lo detuvieras.':st==='saved'?(x.com||/^COM-/.test(x.code)?'Caso de la comunidad guardado para jugarlo cuando quieras.':'Caso recuperado de tus favoritos.'):'Caso abierto · sin resolver.'}</p>${tools}</div></article>`;
       return`<article class="nbc"><div class="nbp">${polaroid({...x.who,tag:x.who.tag,av:x.who.av},k)}<span class="stamp">Culpable</span></div><div class="nbt"><small>${dt} · ${esc(x.sc?'Especial':x.diff)}</small><h3>${esc(x.title)}</h3>
     <p><b>${esc(x.who.name)}</b> mató ${/^el /i.test(x.victim)?'al '+esc(x.victim.slice(3)):'a '+esc(x.victim)} en ${esc(x.place)}${x.weapon?` con ${esc(x.weapon)}`:''}.</p><p class="mot">Móvil: ${esc(x.motive)}.</p>${x.brain?`<p class="nbm">Quien movía los hilos: <b>${esc(x.brain)}</b>${x.found?' · descubierto por ti':''}</p>`:''}
     <p class="nbm">${x.relax?'Sin cronómetro':fmt(x.t)}${x.h?` · ${x.h} pista${x.h>1?'s':''}`:' · sin pistas'}${x.pts!=null?` · ${x.pts} puntos`:''}</p>${tools}</div></article>`}).join('')})()}</div></div>`;

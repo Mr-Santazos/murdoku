@@ -48,8 +48,8 @@ async function galLoad(force){if(galCache&&!force&&Date.now()-galAt<120000)retur
     let raw=[];
     if(env.gh)raw=(await nube.list('piezas',{limit:500})).map(d=>({...(d.data||{}),id:d.doc}));
     else{const snap=await withTimeout(env.db.collection('piezas').limit(1000).get());snap.docs.forEach(x=>{if(!x.exists)return;const pz=(x.data()||{}).pz||{};Object.keys(pz).forEach(id=>raw.push({...pz[id],id}))})}
-    const out=[],s=pzStore();
-    for(const r of raw){const d=pzValid(r);if(!d||pzHash(d)!==d.id)continue;out.push(d);if(!s.all[d.id])s.all[d.id]=d;pzReg(d,true)}
+    const out=[],s=pzStore(),ret=comRetired();
+    for(const r of raw){const d=pzValid(r);if(!d||pzHash(d)!==d.id||ret.has(d.id))continue;out.push(d);if(!s.all[d.id])s.all[d.id]=d;pzReg(d,true)}
     store.set(PZ_K,s);setBoardTheme(window.MTHEME||'clasico');galCache=out.sort((a,b)=>(b.d||0)-(a.d||0));galAt=Date.now();return galCache})()
     .catch(e=>{galErr=String(e&&(e.code||e.message)||e);return galCache||[]}).finally(()=>{galBusy=null});
   return galBusy}
