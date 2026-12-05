@@ -1047,7 +1047,7 @@ function edScen(c){const out=!!c.out,place=edPlace(c);
 function edStory(c,dead,names){return`Han encontrado ${dead}. ${cap(c.out?'en '+edPlace(c):'en '+edPlace(c))} estaban ${names}. Sitúa a cada uno en el plano a partir de las declaraciones y descubre quién ${c.vic.g==='f'?'la':'lo'} mató.`}
 function edPeople(c){return[{name:'La víctima',low:'la víctima',tag:cap(edVTag(c.vic.name)),g:c.vic.g,color:'#ece6df',bg:'#bdb4ae',av:c.vic.av}]
   .concat(c.ppl.map((x,k)=>({name:cap(x.name.trim()||'Sin nombre'),low:edLow(x.name)||'sin nombre',tag:cap(edTag(x.name)||'?'),g:x.g,ini:edIni(x.name),job:x.job.trim()||undefined,color:COLORS[k],bg:COLORS[k],av:x.av})))}
-function edGame(c){const N=c.N,g={N,mask:c.mask.map(Boolean),room:c.room.slice(),rooms:c.rooms.map(r=>({th:r.th,n:r.n.slice(),...(r.tile?{tile:r.tile}:{})})),ov:{},hulls:[],doors:[],obj:c.obj.slice(),diff:'creador',scen:'creador',seed:c.seed||1,opts:{},custom:true};
+function edGame(c){const N=c.N,g={N,mask:c.mask.map(Boolean),room:c.room.slice(),rooms:c.rooms.map(r=>({th:r.th,n:r.n.slice(),...(r.tile?{tile:r.tile}:{})})),ov:{},hulls:[],doors:[],outT:c.outT?c.outT.slice():null,outO:c.outO?c.outO.slice():null,obj:c.obj.slice(),diff:'creador',scen:'creador',seed:c.seed||1,opts:{},custom:true};
   g.cells=range(N*N).filter(i=>g.mask[i]);g.people=edPeople(c);g.victim=c.vic.name.trim()||'la víctima';g.vg=c.vic.g;g.pos=c.pos.slice();
   g.radj=g.rooms.map(()=>[]);for(const i of g.cells)for(const j of nbs(N,i))if(g.mask[j]&&g.room[j]!==g.room[i]&&g.radj[g.room[i]]&&!g.radj[g.room[i]].includes(g.room[j]))g.radj[g.room[i]].push(g.room[j]);
   const vr=g.pos[0]>=0?g.room[g.pos[0]]:-1,inV=range(N).filter(p=>p&&g.pos[p]>=0&&g.room[g.pos[p]]===vr);g.murderer=inV.length===1?inV[0]:-1;
@@ -1104,7 +1104,7 @@ function edBoardHTML(c,place,mark){G=edGame(c);const N=c.N,bad=new Set();
   place.forEach((i,p)=>{if(i>=0&&c.obj[i]&&!canStand(c.obj[i]))bad.add(p)});
   let s=boardSVG(G,place,{bad});let o=`<g transform="translate(${PAD} ${PAD})"><defs><pattern id="edhat" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="12" height="12" fill="rgba(20,16,20,.18)"/><path d="M0 0v12" stroke="rgba(255,255,255,.35)" stroke-width="2.5"/></pattern></defs>`;
   for(let i=0;i<N*N;i++){const x=(i%N)*CS,y=Math.floor(i/N)*CS;
-    if(!c.mask[i])o+=`<rect x="${x+2}" y="${y+2}" width="${CS-4}" height="${CS-4}" fill="url(#edhat)" stroke="rgba(255,255,255,.55)" stroke-dasharray="5 4" stroke-width="1.5"/>`;
+    if(!c.mask[i])o+=`<rect x="${x+2}" y="${y+2}" width="${CS-4}" height="${CS-4}" fill="${(c.outT&&c.outT[i])||(c.outO&&c.outO[i])?'none':'url(#edhat)'}" stroke="rgba(255,255,255,.55)" stroke-dasharray="5 4" stroke-width="1.5"/>`;
     else if(edTab==='plano'&&edTool==='rooms'&&c.room[i]===edSel)o+=`<rect x="${x+2}" y="${y+2}" width="${CS-4}" height="${CS-4}" fill="rgba(255,214,64,.30)" stroke="#e0a800" stroke-width="3" stroke-dasharray="8 5"/>`;
     if(mark&&mark.has(i))o+=`<circle cx="${x+CS/2}" cy="${y+CS/2}" r="27" fill="none" stroke="#e8263c" stroke-width="4" stroke-dasharray="6 4"/>`}
   for(let i=0;i<N*N;i++){const x=(i%N)*CS,y=Math.floor(i/N)*CS;o+=`<rect data-c="${i}" x="${x}" y="${y}" width="${CS}" height="${CS}" fill="transparent"/>`}
@@ -1120,11 +1120,16 @@ function edDropRoom(R){const c=ED;c.rooms.splice(R,1);c.room=c.room.map(x=>x===R
   for(let t=0;t<c.N*c.N&&c.room.some((x,i)=>c.mask[i]&&x<0);t++)c.room.forEach((x,i)=>{if(c.mask[i]&&x<0){const n=nbs(c.N,i).find(j=>c.mask[j]&&c.room[j]>=0);if(n!==undefined)c.room[i]=c.room[n]}});
   c.room=c.room.map((x,i)=>c.mask[i]&&x<0?0:x)}
 function edSetPos(p,i){const c=ED,o=c.pos.indexOf(i);if(o>=0&&o!==p)c.pos[o]=-1;c.pos[p]=i;const gc=c.clues.find(x=>x.t==='given');if(p===0&&gc)gc.cell=i}
+let edOutK=null;
+const ED_OUTOB=['arbol','pino','abeto','olivo','sauce','palmera','cipres','matorral','rosal','girasoles','helechos','setas','calabazas','cactus','roca','cocheX','furgoneta','moto','bicicleta','tractor','carruaje','carro','farola','poste','hidrante','cabina','buzon','columpio','fuente','pozo','abrevadero','carretilla','colmenas','valla','contenedor','espantapajaros','tienda','hoguera','lena','juncos','boya','tumba','cruz','angel','sombrilla'];
 function edApply(i,first){const c=ED,N=c.N;
   if(edTool==='rooms'){if(!c.mask[i]){if(first)say('Esa casilla está fuera del mapa: actívala con «Fuera del mapa».',true);return false}if(c.room[i]===edSel)return false;c.room[i]=edSel;return true}
+  if(edTool==='mask'&&edOutK){if(c.mask[i]){if(first)say('Esa casilla es del mapa: para pintarla de exterior, sácala primero con «Forma del mapa».',true);return false}
+    if(edOutK.startsWith('o:')){if(!c.outO)c.outO=Array(N*N).fill(null);const o=edOutK.slice(2),k=o==='-'?'':o;if(first&&c.outO[i]===k&&k)edPaint.del=true;const v=edPaint.del?'':k;if(c.outO[i]===v)return false;c.outO[i]=v;return true}
+    if(!c.outT)c.outT=Array(N*N).fill(null);if(edOutK==='-'){if(!c.outT[i]&&!(c.outO&&c.outO[i]!=null))return false;c.outT[i]=null;if(c.outO)c.outO[i]=null;return true}const k=edOutK;if(c.outT[i]===k)return false;c.outT[i]=k;return true}
   if(edTool==='mask'){if(first)edPaint.to=!c.mask[i];const to=edPaint.to;if(!!c.mask[i]===to)return false;
     if(!to){if(c.mask.filter(Boolean).length<=1)return false;c.mask[i]=0;c.room[i]=-1;c.obj[i]=null;const p=c.pos.indexOf(i);if(p>=0)c.pos[p]=-1}
-    else{c.mask[i]=1;const n=nbs(N,i).find(j=>c.mask[j]&&c.room[j]>=0);c.room[i]=n!==undefined?c.room[n]:Math.min(edSel,c.rooms.length-1)}return true}
+    else{c.mask[i]=1;if(c.outT)c.outT[i]=null;if(c.outO)c.outO[i]=null;const n=nbs(N,i).find(j=>c.mask[j]&&c.room[j]>=0);c.room[i]=n!==undefined?c.room[n]:Math.min(edSel,c.rooms.length-1)}return true}
   if(!first)return false;
   if(!c.mask[i]){say('Esa casilla está fuera del mapa.',true);return false}
   if(edTool==='obj'){const p=c.pos.indexOf(i);
@@ -1223,8 +1228,22 @@ function edPanel(){const c=ED,p=$('#edPanel');if(!p)return;
     p.innerHTML=`<p class="tipb">${edErase?'Toca un mueble del plano para quitarlo.':`Toca una casilla para poner <b>${esc(OB[edObj][1])}</b> (${OB[edObj][3]?'se puede pisar':'bloquea la casilla'}); tócala otra vez para quitarlo.`}</p>
     <div class="edobjs"><button class="edo${edErase?' on':''}" data-oe="1"><span class="ic">⌫</span><small>Goma</small></button>${sug.slice(0,20).map(o=>`<button class="edo${!edErase&&o===edObj?' on':''}" data-o="${o}" title="${esc(OB[o][0])}"><svg viewBox="0 0 60 60">${OB[o][4]}</svg><small>${esc(OB[o][0])}</small>${OB[o][3]?'<i class="st">pisable</i>':''}</button>`).join('')}<button class="edo more" id="edOall"><span class="ic">…</span><small>Todos</small></button><button class="edo more" id="edOpaint"><span class="ic">🎨</span><small>Pintar uno</small></button></div>`;
     p.querySelector('.edobjs').onclick=e=>{const b=e.target.closest('[data-o],[data-oe]');if(!b)return;if(b.dataset.oe){edErase=!edErase}else{edObj=b.dataset.o;edErase=false}edPanel()};
-    $('#edOall').onclick=edObjSheet;$('#edOpaint').onclick=()=>edPaintObj(null)}
-  else if(edTool==='mask'){p.innerHTML=`<p class="tipb">Toca o arrastra para sacar casillas del mapa (rayadas) o volver a meterlas. Sirven para dar forma al plano: una L, un patio, un río…</p>`}
+    $('#edOall').onclick=()=>edObjSheet();$('#edOpaint').onclick=()=>edPaintObj(null)}
+  else if(edTool==='mask'){const own=[...new Set(pzStore().mine.filter(d=>d.k==='s').map(d=>d.id).concat((c.outT||[]).filter(k=>k&&k.startsWith('t:')).map(k=>k.slice(2))))].filter(id=>TILES[id]);
+    const sw=k=>`<svg viewBox="0 0 60 60"><defs>${k.startsWith('t:')?tilePat('sw'+k.slice(2),k.slice(2),BT[window.MTHEME]||BT.clasico):bpx(BT[window.MTHEME]||BT.clasico,'sw'+k,k)}</defs><rect width="60" height="60" fill="url(#sw${k.startsWith('t:')?k.slice(2):k})"/></svg>`;
+    const blk=o=>OB[o]&&!OB[o][3],usedO=[...new Set((c.outO||[]).filter(o=>o&&blk(o)))],ownO=pzStore().mine.filter(d=>d.k==='m'&&!d.st).map(pzKey).filter(blk);
+    const sugO=[...new Set(usedO.concat(edOutK&&edOutK.startsWith('o:')&&blk(edOutK.slice(2))?[edOutK.slice(2)]:[],ED_OUTOB.filter(blk),ownO.slice(0,6)))];
+    const curO=edOutK&&edOutK.startsWith('o:')&&edOutK!=='o:-'?edOutK.slice(2):null;
+    const tip=!edOutK?'Toca o arrastra para sacar casillas del mapa o volver a meterlas. Sirven para dar forma al plano: una L, un patio, un río…':edOutK==='-'?'Toca las casillas de fuera del mapa para devolverlas al fondo general del caso, con su decoración automática.':edOutK==='o:-'?'Toca los objetos de fuera del mapa para quitarlos.':curO?`Toca casillas de fuera del mapa para poner <b>${esc(OB[curO][0])}</b>; tócalo otra vez para quitarlo.`:`Toca o arrastra sobre las casillas de fuera del mapa para pintarlas de <b>${esc((OUT_CAT.find(x=>x[0]===edOutK)||[0,'tu casilla'])[1])}</b>.`;
+    p.innerHTML=`<p class="tipb">${tip}</p><h3 class="sec">Suelo</h3>
+    <div class="edobjs"><button class="edo${!edOutK?' on':''}" data-ok=""><span class="ic">✂</span><small>Forma del mapa</small></button><button class="edo${edOutK==='-'?' on':''}" data-ok="-"><span class="ic">↺</span><small>Fondo general</small></button>${OUT_CAT.map(([k,l])=>`<button class="edo${edOutK===k?' on':''}" data-ok="${k}">${sw(k)}<small>${l}</small></button>`).join('')}${own.map(id=>`<button class="edo${edOutK==='t:'+id?' on':''}" data-ok="t:${id}">${sw('t:'+id)}<small>${esc((pzGet(id)||{}).n||'Mía')}</small></button>`).join('')}<button class="edo more" id="edOutPaint"><span class="ic">🎨</span><small>Pintar una</small></button></div>
+    <h3 class="sec">Objetos</h3>
+    <div class="edobjs"><button class="edo${edOutK==='o:-'?' on':''}" data-ok="o:-"><span class="ic">⌫</span><small>Goma</small></button>${sugO.map(o=>`<button class="edo${curO===o?' on':''}" data-ok="o:${o}" title="${esc(OB[o][0])}"><svg viewBox="0 0 60 60">${OB[o][4]}</svg><small>${esc(OB[o][0])}</small></button>`).join('')}<button class="edo more" id="edOutAll"><span class="ic">…</span><small>Todos</small></button><button class="edo more" id="edOutPaintO"><span class="ic">🎨</span><small>Pintar uno</small></button></div>`;
+    p.querySelectorAll('.edobjs').forEach(x=>x.onclick=e=>{const b=e.target.closest('[data-ok]');if(!b)return;edOutK=b.dataset.ok||null;edPanel()});
+    const back=k=>{if(k)edOutK=k;edTab='plano';edTool='mask';edScreen()};
+    $('#edOutPaint').onclick=()=>pzPaint(pzNew('s'),d=>back(d&&d.k==='s'&&d.id?'t:'+d.id:null));
+    $('#edOutPaintO').onclick=()=>pzPaint(pzNew('m'),d=>back(d&&d.k==='m'&&d.id&&!d.st&&OB[pzKey(d.id)]?'o:'+pzKey(d.id):null));
+    $('#edOutAll').onclick=()=>edObjSheet(o=>{edOutK='o:'+o;edPanel()})}
   else{const P=edPeople(c);p.innerHTML=`<p class="tipb">Esta es la <b>solución</b> del caso. Elige a alguien y toca su casilla: una persona por fila y por columna, y el asesino a solas con la víctima en su ${c.out?'zona':'habitación'}.</p>
     <div class="edchips ppl">${P.map((x,k)=>`<button class="edchip${k===edWho?' on':''}" data-w="${k}"><span class="mi">${avatarSVG(x)}</span><b>${esc(k?x.tag:'Víctima')}</b><small>${c.pos[k]>=0?cellTxt(c.pos[k]):'—'}</small></button>`).join('')}</div>
     <div class="tools"><button class="btn" id="edRandP">Colocar al azar</button><button class="btn" id="edClrP">Quitar a todos</button></div>`;
@@ -1260,16 +1279,16 @@ function edRoomSheet(R){const c=ED,rm=c.rooms[R];sheetStack=[];
     if(!touched){$('#erA').value=THEMES[k].n[0];$('#erN').value=THEMES[k].n[1];$('#erL').value=THEMES[k].n[2]}else if($('#erL').value.trim()===old[2])$('#erL').value=THEMES[k].n[2];
     $('#mbox').querySelectorAll('[data-th]').forEach(x=>x.classList.toggle('on',x===b));upd();edDrawBoard()});
   $('#erOk').onclick=()=>{upd();closeSheet();edPlano($('#edPane'));edRecheck(true)}}
-function edObjSheet(){sheetStack=[];const all=Object.keys(OB).filter(o=>o!=='testigo'&&o!=='sangre'&&!o.startsWith('u_')).sort((a,b)=>OB[a][0].localeCompare(OB[b][0],'es'));
-  const pzs=()=>{const t=pzStore(),ids=new Set(t.mine.concat((galCache||[]).map(d=>d.id)).concat(Object.keys(t.all)));return[...ids].map(id=>t.all[id]).filter(d=>d&&d.k==='m'&&OB[pzKey(d.id)])};
+function edObjSheet(pick){sheetStack=[];const all=Object.keys(OB).filter(o=>o!=='testigo'&&o!=='sangre'&&!o.startsWith('u_')).sort((a,b)=>OB[a][0].localeCompare(OB[b][0],'es'));
+  const pzs=()=>{const t=pzStore(),ids=new Set(t.mine.concat((galCache||[]).map(d=>d.id)).concat(Object.keys(t.all)));return[...ids].map(id=>t.all[id]).filter(d=>d&&d.k==='m'&&OB[pzKey(d.id)]&&!(pick&&d.st))};
   const card=o=>`<button data-ob="${o}" class="${o===edObj?'on':''}"><svg viewBox="0 0 60 60">${OB[o][4]}</svg><small>${esc(OB[o][0])}</small></button>`;
-  sheet('Muebles y objetos',`<input id="eoQ" class="edin" placeholder="Buscar: mesa, pozo, barca…" autocomplete="off"><div class="tools"><button class="btn sm" id="eoPaint">🎨 Pintar un mueble nuevo</button></div><div id="eoL">${''}</div>`);
+  sheet(pick?'Objetos para fuera del mapa':'Muebles y objetos',`<input id="eoQ" class="edin" placeholder="Buscar: mesa, pozo, barca…" autocomplete="off"><div class="tools"><button class="btn sm" id="eoPaint">🎨 Pintar un mueble nuevo</button></div><div id="eoL">${''}</div>`);
   const draw=q=>{q=(q||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');const f=all.filter(o=>!q||OB[o][0].toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').includes(q));
     const nq=x=>x.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''),gp=pzs().filter(d=>!q||nq(d.n).includes(q)),gcard=d=>card(pzKey(d.id)).replace('</small>',`</small><i class="st">${d.st?'pisable':'galería'}</i>`);
-    $('#eoL').innerHTML=`<h3 class="sec">Pintados por los autores</h3>${gp.length?`<div class="edfl obj">${gp.map(gcard).join('')}</div>`:`<p class="note">${galBusy?'Abriendo la galería…':galErr?'La galería no está disponible ahora mismo.':'Nada.'}</p>`}<h3 class="sec">Se puede estar encima</h3><div class="edfl obj">${f.filter(o=>OB[o][3]).map(card).join('')||'<p class="note">Nada.</p>'}</div><h3 class="sec">Bloquean la casilla</h3><div class="edfl obj">${f.filter(o=>!OB[o][3]).map(card).join('')||'<p class="note">Nada.</p>'}</div>`};
-  draw('');$('#eoQ').oninput=e=>draw(e.target.value);$('#eoPaint').onclick=()=>{closeSheet();edPaintObj(null)};
+    $('#eoL').innerHTML=`<h3 class="sec">Pintados por los autores</h3>${gp.length?`<div class="edfl obj">${gp.map(gcard).join('')}</div>`:`<p class="note">${galBusy?'Abriendo la galería…':galErr?'La galería no está disponible ahora mismo.':'Nada.'}</p>`}${pick?'':`<h3 class="sec">Se puede estar encima</h3><div class="edfl obj">${f.filter(o=>OB[o][3]).map(card).join('')||'<p class="note">Nada.</p>'}</div>`}<h3 class="sec">Bloquean la casilla</h3><div class="edfl obj">${f.filter(o=>!OB[o][3]).map(card).join('')||'<p class="note">Nada.</p>'}</div>`};
+  draw('');$('#eoQ').oninput=e=>draw(e.target.value);$('#eoPaint').onclick=()=>{closeSheet();if(pick)$('#edOutPaintO').click();else edPaintObj(null)};
   galLoad().then(()=>{if($('#eoQ'))draw($('#eoQ').value)});
-  $('#eoL').onclick=e=>{const b=e.target.closest('[data-ob]');if(!b)return;edObj=b.dataset.ob;edErase=false;closeSheet();edPanel()}}
+  $('#eoL').onclick=e=>{const b=e.target.closest('[data-ob]');if(!b)return;closeSheet();if(pick){pick(b.dataset.ob);return}edObj=b.dataset.ob;edErase=false;edPanel()}}
 /* ---- pestaña Personas ---- */
 function edGente(p){const c=ED,P=edPeople(c);
   const row=(x,k)=>`<div class="edp" data-k="${k}"><button class="edav" data-av="${k}" title="Otro aspecto" aria-label="Otro aspecto">${avatarSVG(P[k])}<i>🎲</i></button><div class="edpf">
@@ -1371,7 +1390,7 @@ function pzRegAll(){const s=pzStore();Object.values(s.all).forEach(d=>pzReg(d,tr
 function pzKeep(d,mine){const s=pzStore();s.all[d.id]=d;if(mine&&!s.mine.includes(d.id))s.mine.unshift(d.id);store.set(PZ_K,s);pzReg(d)}
 const pzGet=id=>pzStore().all[id]||null;
 // piezas que usa un caso (para el worker y para comprobar que están todas)
-function pzUsed(c){const ids=new Set();c.obj.forEach(o=>{if(o&&o.startsWith('u_'))ids.add(o.slice(2))});c.rooms.forEach(r=>{if(r.tile)ids.add(r.tile)});return[...ids]}
+function pzUsed(c){const ids=new Set();c.obj.forEach(o=>{if(o&&o.startsWith('u_'))ids.add(o.slice(2))});c.rooms.forEach(r=>{if(r.tile)ids.add(r.tile)});(c.outT||[]).forEach(k=>{if(k&&k.startsWith('t:'))ids.add(k.slice(2))});(c.outO||[]).forEach(o=>{if(o&&o.startsWith('u_'))ids.add(o.slice(2))});return[...ids]}
 function pzForWorker(c){const o={};c.obj.forEach(k=>{if(k&&k.startsWith('u_')&&OB[k])o[k]=OB[k].slice(0,3).concat([OB[k][3],NOCOUNT.has(k)?1:0])});return o}
 // pieza que falta (copia local borrada y sin conexión): se dibuja una caja con interrogación para no romper el caso
 const PZ_MISSING='42.16a3.a16ia2.ah14eha2.ah14eha2.ah5e4h5eha2.ah4eh4eh4eha2.ah9eh4eha2.ah8eh5eha2.ah7eh6eha2.ah6eh7eha2.ah14eha2.ah6eh7eha2.ah14eha2.ah14eha3.a14ha5.14a42.';
@@ -1405,12 +1424,12 @@ async function galFlush(){const s=pzStore();if(!s.pend.length)return 0;let n=0;
 let PZ=null; // estado del pintor: {d,g,R,col,tool,mir,und,red,back}
 function pzNew(k){const R=PZ_R[k];return k==='s'?{k,n:'',px:pzEnc(Array(R*R).fill(11))}:{k,n:'',a:'una',st:0,px:pzEnc(Array(R*R).fill(-1))}}
 function pzPaint(base,back){const d=base?{...base}:pzNew('m');delete d.id;d.au='';const R=PZ_R[d.k];
-  PZ={d,g:pxDecode(d.px),R,col:d.k==='s'?3:0,tool:'pen',mir:false,und:[],red:[],back:back||creadorHome,dirty:false};pzScreen();scrollTo(0,0)}
+  PZ={d,g:pxDecode(d.px),g0:pxDecode(d.px),R,col:d.k==='s'?3:0,tool:'pen',mir:false,und:[],red:[],back:back||creadorHome,dirty:false};pzScreen();scrollTo(0,0)}
 const PZ_TOOLS=[['pen','✏️','Lápiz'],['era','⌫','Goma'],['fill','🪣','Relleno'],['pick','💧','Cuentagotas']];
 function pzScreen(){const P=PZ,d=P.d,mu=d.k==='m';
   $('#app').innerHTML=`<div class="top"><div><h1>${mu?'Pintar un mueble':'Pintar una baldosa'}</h1><div class="case">${mu?'Lienzo de 20×20: lo que dejes sin pintar es transparente':'Baldosa de 12×12: se repite en cada casilla del suelo'}</div></div><button class="btn" id="pzX">Cancelar</button></div>
   <div class="pzwrap"><div class="pzcv"><canvas id="pzC" width="480" height="480" aria-label="Lienzo"></canvas></div>
-   <div class="pztools" role="toolbar">${PZ_TOOLS.filter(t=>mu||t[0]!=='era').map(([k,i,l])=>`<button class="pzt${P.tool===k?' on':''}" data-pt="${k}" aria-pressed="${P.tool===k}"><span>${i}</span><small>${l}</small></button>`).join('')}
+   <div class="pztools" role="toolbar">${PZ_TOOLS.map(([k,i,l])=>`<button class="pzt${P.tool===k?' on':''}" data-pt="${k}" aria-pressed="${P.tool===k}"><span>${i}</span><small>${l}</small></button>`).join('')}
     <button class="pzt${P.mir?' on':''}" id="pzMir" aria-pressed="${P.mir}"><span>⇹</span><small>Espejo</small></button>
     <button class="pzt" id="pzFlip"><span>↔</span><small>Voltear</small></button>
     <button class="pzt" id="pzUndo"><span>↶</span><small>Deshacer</small></button>
@@ -1447,7 +1466,8 @@ function pzPrev(){const P=PZ,el=$('#pzPrev');if(!el)return;const d=P.d,b=bt();
 function pzBind(){const P=PZ,cv=$('#pzC');
   const cell=e=>{const r=cv.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)/r.width*P.R),y=Math.floor((e.clientY-r.top)/r.height*P.R);return x<0||y<0||x>=P.R||y>=P.R?-1:y*P.R+x};
   const snap=()=>{P.und.push(P.g.slice());if(P.und.length>60)P.und.shift();P.red=[]};
-  const set=(i,v)=>{const R=P.R,x=i%R,y=Math.floor(i/R);P.g[i]=v;if(P.mir)P.g[y*R+(R-1-x)]=v};
+  // en las baldosas no hay transparencia: la goma devuelve el píxel a como estaba al abrir el editor
+  const set=(i,v)=>{const R=P.R,x=i%R,y=Math.floor(i/R),m=y*R+(R-1-x),o=j=>v<0&&P.d.k==='s'?(P.g0[j]>=0?P.g0[j]:11):v;P.g[i]=o(i);if(P.mir)P.g[m]=o(m)};
   const flood=(i,v)=>{const R=P.R,from=P.g[i];if(from===v)return;const st=[i];while(st.length){const j=st.pop();if(P.g[j]!==from)continue;P.g[j]=v;const x=j%R,y=Math.floor(j/R);if(x)st.push(j-1);if(x<R-1)st.push(j+1);if(y)st.push(j-R);if(y<R-1)st.push(j+R)}};
   // con espejo, también se rellena la zona simétrica (solo si es del mismo color que la original)
   const fill=(i,v)=>{const R=P.R,from=P.g[i],m=Math.floor(i/R)*R+(R-1-i%R);flood(i,v);if(P.mir&&P.g[m]===from)flood(m,v)};
@@ -1704,7 +1724,7 @@ function comCase(r){const no=k=>{comWhy=k;return null};comWhy=0;try{if(!r||typeo
   const pos=r.pos.map(v=>comInt(v,0,NN-1));if(pos.some(v=>v===null||!mask[v]))return no(8);
   const pp=x=>({name:comTxt(x&&x.name,34),g:x&&x.g==='f'?'f':'m',av:comAv(x&&x.av)});
   const bgs=(out?ED_OUT:ED_INT).map(x=>x[0]),c={id:'com',v:1,title:comTxt(r.title,60),story:comTxt(r.story,900),place:comTxt(r.place,30).trim(),N,out,bg:bgs.includes(r.bg)?r.bg:out?'bosqueBg':'',
-    dress:ED_DRESS.some(x=>x[0]===r.dress)?r.dress:'',mask,room,rooms,obj,vic:pp(r.vic),ppl:r.ppl.map(x=>({...pp(x),job:comTxt(x&&x.job,30)})),pos,clues:[],reserve:[],amb:[],seed:comInt(r.seed,1,2e9)||1,target:'medio'};
+    dress:ED_DRESS.some(x=>x[0]===r.dress)?r.dress:'',mask,room,rooms,obj,...(Array.isArray(r.outT)&&r.outT.length===NN?{outT:r.outT.map((k,i)=>!mask[i]&&outTileOk(k)?k:null)}:{}),...(Array.isArray(r.outO)&&r.outO.length===NN?{outO:r.outO.map((o,i)=>mask[i]?null:o===''?'':comOk(o)&&OB[o]&&!OB[o][3]?o:null)}:{}),vic:pp(r.vic),ppl:r.ppl.map(x=>({...pp(x),job:comTxt(x&&x.job,30)})),pos,clues:[],reserve:[],amb:[],seed:comInt(r.seed,1,2e9)||1,target:'medio'};
   [c.vic].concat(c.ppl).forEach(x=>{if(!x.av||typeof x.av!=='object'||Array.isArray(x.av))x.av=edAv(x.g,x.name,'')});
   const cl=x=>comClue(x,N,rooms.length);c.clues=(Array.isArray(r.clues)?r.clues:[]).slice(0,90).map(cl);if(c.clues.some(x=>!x))return no(9);
   c.reserve=(Array.isArray(r.reserve)?r.reserve:[]).slice(0,90).map(cl).filter(Boolean);
@@ -1790,7 +1810,7 @@ const comFav=code=>comBook(code).some(x=>x.fav);
 // huella de la lógica del caso: si cambia después de resolverlo en «Probar», hay que volver a probarlo
 function comSig(c){const s=JSON.stringify([c.N,c.mask,c.room,c.obj,c.pos,c.clues.map(x=>{const o={...x};delete o.tx;delete o.m;delete o._ok;return o})]);let h=0x811c9dc5;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return(h>>>0).toString(36)}
 function comEntry(c,au){const r=edChk&&edChk.est?edChk.est.level:2,pz={};pzUsed(c).forEach(id=>{const d=pzGet(id);if(d)pz[id]={...d}});
-  const cc={title:c.title.trim(),story:c.story.trim(),place:c.place,N:c.N,out:c.out,bg:c.bg,dress:c.dress,mask:c.mask,room:c.room,rooms:c.rooms,obj:c.obj,vic:c.vic,ppl:c.ppl,pos:c.pos,
+  const cc={title:c.title.trim(),story:c.story.trim(),place:c.place,N:c.N,out:c.out,bg:c.bg,dress:c.dress,mask:c.mask,room:c.room,rooms:c.rooms,obj:c.obj,vic:c.vic,ppl:c.ppl,pos:c.pos,...(c.outT&&c.outT.some(Boolean)?{outT:c.outT.map((k,i)=>c.mask[i]?null:k)}:{}),...(c.outO&&c.outO.some(o=>o!=null)?{outO:c.outO.map((o,i)=>c.mask[i]?null:o)}:{}),
     clues:c.clues.map(strip),reserve:c.reserve.map(strip).slice(0,60),amb:(c.amb||[]).filter(a=>a.tx&&a.tx.trim()),seed:c.seed};
   const e={v:1,t:cc.title,au,lv:r,N:c.N,out:!!c.out,n:c.clues.length-1,d:Date.now(),m:comMini(c),c:cc,pz};
   while(JSON.stringify(e).length>42000&&cc.reserve.length)cc.reserve=cc.reserve.slice(0,Math.floor(cc.reserve.length/2));return e}
@@ -1908,7 +1928,7 @@ async function comOpen0(code){S=null;G=null;clearInterval(window.__mt);closeShee
   if(e&&e.ret){comSet(s=>{delete s.cases[code]});fail('Este caso se ha retirado de la comunidad.');return}
   if(!e){fail(`No hay ningún caso publicado con el código ${code}. Revisa que esté bien escrito.`);return}
   // piezas: primero las que trae el caso; las que falten, de la galería; si aun así falta alguna, una caja con interrogación
-  const raw=e.c&&typeof e.c==='object'?e.c:{},used={obj:(Array.isArray(raw.obj)?raw.obj:[]).filter(k=>typeof k==='string'&&/^u_p[0-9a-z]{4,16}$/.test(k)),rooms:(Array.isArray(raw.rooms)?raw.rooms:[]).filter(r=>r&&typeof r==='object'&&typeof r.tile==='string'&&/^p[0-9a-z]{4,16}$/.test(r.tile)).map(r=>({tile:r.tile}))};
+  const raw=e.c&&typeof e.c==='object'?e.c:{},used={obj:(Array.isArray(raw.obj)?raw.obj:[]).filter(k=>typeof k==='string'&&/^u_p[0-9a-z]{4,16}$/.test(k)),rooms:(Array.isArray(raw.rooms)?raw.rooms:[]).filter(r=>r&&typeof r==='object'&&typeof r.tile==='string'&&/^p[0-9a-z]{4,16}$/.test(r.tile)).map(r=>({tile:r.tile})),outO:(Array.isArray(raw.outO)?raw.outO:[]).filter(k=>typeof k==='string'&&/^u_p[0-9a-z]{4,16}$/.test(k)),outT:(Array.isArray(raw.outT)?raw.outT:[]).filter(k=>typeof k==='string'&&/^t:p[0-9a-z]{4,16}$/.test(k))};
   comPieces(e.pz);if(pzUsed(used).some(id=>!pzGet(id)&&!OB[pzKey(id)]&&!TILES[id]))await galLoad(true).catch(()=>{});
   try{pzEnsure(used)}catch(x){}const c=comCase(raw);
   if(!c||comBad(c.title)){fail('Este caso está dañado o no tiene una única solución, así que no se puede jugar.');return}
@@ -1941,10 +1961,10 @@ start();
 
 /* coloca los cuadros de diálogo donde está mirando el jugador (en escritorio el marco puede ser más alto que la pantalla) */
 {let lastY=null;document.addEventListener('pointerdown',e=>{lastY=e.pageY},true);document.addEventListener('keydown',()=>{lastY=null},true);
- const m=document.getElementById('modal');let wasOpen=false;
- new MutationObserver(()=>{const op=m.classList.contains('open');if(op===wasOpen)return;wasOpen=op;if(!op){if(m.classList.contains('anch'))m.classList.remove('anch');return}
+ const m=document.getElementById('modal');let wasOpen=false;const unAnch=()=>{m.classList.remove('anch');m.style.height='';const bx=m.querySelector('.mbox');if(bx)bx.style.marginTop=''};
+ new MutationObserver(()=>{const op=m.classList.contains('open');if(op===wasOpen)return;wasOpen=op;if(!op){unAnch();return}
    const vh=innerHeight,docH=Math.max(document.documentElement.scrollHeight,document.body.scrollHeight);
-   if(docH<=vh*1.05&&vh<=Math.max(screen.availHeight||0,900)+40){if(m.classList.contains('anch'))m.classList.remove('anch');return}
+   if(docH<=vh*1.05&&vh<=Math.max(screen.availHeight||0,900)+40){unAnch();return}
    const box=m.querySelector('.mbox');if(!m.classList.contains('anch'))m.classList.add('anch');m.style.height=docH+'px';
    const bh=box.offsetHeight,anchor=lastY!=null?lastY:scrollY+vh/2;
    const top=Math.max(12,Math.min(docH-bh-12,anchor-bh/2));box.style.marginTop=top+'px';

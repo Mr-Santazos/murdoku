@@ -997,10 +997,10 @@ start();
 
 /* coloca los cuadros de diálogo donde está mirando el jugador (en escritorio el marco puede ser más alto que la pantalla) */
 {let lastY=null;document.addEventListener('pointerdown',e=>{lastY=e.pageY},true);document.addEventListener('keydown',()=>{lastY=null},true);
- const m=document.getElementById('modal');let wasOpen=false;
- new MutationObserver(()=>{const op=m.classList.contains('open');if(op===wasOpen)return;wasOpen=op;if(!op){if(m.classList.contains('anch'))m.classList.remove('anch');return}
+ const m=document.getElementById('modal');let wasOpen=false;const unAnch=()=>{m.classList.remove('anch');m.style.height='';const bx=m.querySelector('.mbox');if(bx)bx.style.marginTop=''};
+ new MutationObserver(()=>{const op=m.classList.contains('open');if(op===wasOpen)return;wasOpen=op;if(!op){unAnch();return}
    const vh=innerHeight,docH=Math.max(document.documentElement.scrollHeight,document.body.scrollHeight);
-   if(docH<=vh*1.05&&vh<=Math.max(screen.availHeight||0,900)+40){if(m.classList.contains('anch'))m.classList.remove('anch');return}
+   if(docH<=vh*1.05&&vh<=Math.max(screen.availHeight||0,900)+40){unAnch();return}
    const box=m.querySelector('.mbox');if(!m.classList.contains('anch'))m.classList.add('anch');m.style.height=docH+'px';
    const bh=box.offsetHeight,anchor=lastY!=null?lastY:scrollY+vh/2;
    const top=Math.max(12,Math.min(docH-bh-12,anchor-bh/2));box.style.marginTop=top+'px';
