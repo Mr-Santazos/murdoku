@@ -34,6 +34,7 @@ Genera `dev/murdoku.html` (claude.ai) y `index.html` (GitHub). No editar esos do
 ## Forma de trabajar acordada con el usuario
 
 - **Cambios que afecten a la generación** (y por tanto al caso diario o a lo que da cada código): nunca se aplican de inmediato. Se hacen como una versión nueva del generador activada por fecha a las 0:00 del día siguiente (ver «Versiones del generador»), para respetar el caso del día en curso y los códigos ya compartidos.
+- **Regla fija:** un código de expediente antiguo tiene que dar siempre exactamente el mismo caso que dio la primera vez. Cada versión nueva marca sus códigos (2, 3…) y las anteriores no se tocan. Antes de publicar, pasar `herramientas/pruebas/version1_igual.js` contra la versión publicada.
 
 - Todo en español. El usuario prueba sobre todo desde el móvil (Android, Brave).
 - Cada cambio se entrega primero y **solo se publica y se sube cuando el usuario lo dice** («Publica y sube»). Entonces: publicar el artefacto y hacer commit + push a `main`.
