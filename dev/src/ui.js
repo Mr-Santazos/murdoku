@@ -103,9 +103,11 @@ function dailyPair(t){t=Math.abs(t);
     cand=cand.map(x=>[x,last(x),r()]).sort((a,b)=>a[1]-b[1]||a[2]-b[2]).slice(0,4);
     DAILY_SEQ.push(cand[Math.floor(r()*cand.length)][0])}
   return DAILY_SEQ[t]}
+/* versión del generador: desde el 6 de diciembre de 2026 los casos nuevos usan la 2 (zonas y objetos de exterior nuevos) */
+const GEN_V2=20261206,genV=(d=new Date())=>d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()>=GEN_V2?2:1;
 function dailyInfo(d=new Date()){
   const y=d.getFullYear(),m=d.getMonth()+1,day=d.getDate(),seed=y*10000+m*100+day,dow=d.getDay(),dseed=1+(Math.imul(seed,2246822519)>>>0)%99999;
-  const[scen,theme]=dailyPair(dayIndex(d)),mech=DAILY_MECH[dow],opts=mech?{[mech[0]]:true}:{};
+  const[scen,theme]=dailyPair(dayIndex(d)),mech=DAILY_MECH[dow],opts={...(mech?{[mech[0]]:true}:{}),...(genV(d)===2?{v:2}:{})};
   const teaser=`${ENV_TXT[scen]}, ${STYLE_TXT[theme]}`,what=cap(teaser)+(mech?` · ${mech[1]}`:'');
   return{seed:dseed,key:dkey(d),diff:'diario',scen,theme,opts,what,teaser,mech:mech?mech[1]:'',label:`${cap(DOW[dow])} ${day} de ${d.toLocaleDateString('es-ES',{month:'long'})}`}}
 
@@ -507,23 +509,23 @@ const LV_CODE={bosque:'BO',aldea:'AL',ciudad:'CI',puerto:'PU',cementerio:'CE',fe
 const CODE_YEARS={grabado:[1750,1799],gotico:[1800,1849],western:[1850,1886],acuarela:[2000,2039],plano:[2040,2076],clasico:[1887,1939],noir:[1940,1959],cozy:[1960,1979],retro:[1980,1989],pixel:[1990,1999],cyber:[2077,2099]};
 function caseCode(g,th){if(!g||g.chapter)return'';const lv=g.scen?LV_CODE[g.scen]:LV_CODE[g.diff];if(!lv)return'';
   const m=MECH_CODE.filter(([k])=>g.opts&&g.opts[k]).map(x=>x[1]).join('')||'HOM',[a,b]=CODE_YEARS[th]||CODE_YEARS.clasico;
-  return`${m}-${lv}-${a+(g.seed*7)%(b-a+1)}-${String(g.seed).padStart(5,'0')}`}
+  return`${m}-${lv}${g.opts&&g.opts.v===2?'2':''}-${a+(g.seed*7)%(b-a+1)}-${String(g.seed).padStart(5,'0')}`}
 function parseCode(str){const p=String(str||'').toUpperCase().replace(/\s+/g,'').replace(/[–—_.\/]/g,'-').split('-').filter(Boolean);
   if(p.length!==4)return{err:'El código tiene cuatro partes separadas por guiones, como HOM-ME-1947-00014.'};
-  const[m,lv,ys,ss]=p,key=Object.keys(LV_CODE).find(k=>LV_CODE[k]===lv);if(!key)return{err:`No conozco el nivel «${lv}».`};
+  const[m,lv0,ys,ss]=p,v2=/^[A-Z]{2}2$/.test(lv0),lv=v2?lv0.slice(0,2):lv0,key=Object.keys(LV_CODE).find(k=>LV_CODE[k]===lv);if(!key)return{err:`No conozco el nivel «${lv}».`};
   const opts={};if(m!=='HOM'){for(const ch of m){const x=MECH_CODE.find(y=>y[1]===ch);if(!x||opts[x[0]])return{err:`Las mecánicas «${m}» no son válidas.`};opts[x[0]]=true}}
   const normal=!!CFG[key];if(normal){const bad=Object.keys(opts).find(k=>!LV_MECH[key].includes(k));if(bad)return{err:`Ese nivel no admite la mecánica «${MECH_CODE.find(y=>y[0]===bad)[1]}».`}}
   else if(SCEN[key].reloj)opts.reloj=true;
   const out=!normal&&SCEN[key].out;
   const y=+ys,th=Object.keys(CODE_YEARS).find(t=>y>=CODE_YEARS[t][0]&&y<=CODE_YEARS[t][1]);if(!/^\d{4}$/.test(ys)||!th)return{err:`El año ${ys} no corresponde a ningún estilo.`};
   const seed=+ss;if(!/^\d{1,5}$/.test(ss)||seed<1)return{err:'La semilla son cinco cifras, de 00001 a 99999.'};
-  return{diff:normal?key:out?'diario':'agatha',sc:normal?undefined:key,opts,seed,theme:th,code:`${m}-${lv}-${ys}-${String(seed).padStart(5,'0')}`}}
+  return{diff:normal?key:out?'diario':'agatha',sc:normal?undefined:key,opts:{...opts,...(v2?{v:2}:{})},seed,theme:th,code:`${m}-${lv0}-${ys}-${String(seed).padStart(5,'0')}`}}
 async function newGame(diff,sc,opts={},daily=null){
   if(sc==='azar'){const ks=Object.keys(SCEN).filter(k=>!SCEN[k].out);sc=ks[Math.floor(Math.random()*ks.length)]}
   
   $('#app').innerHTML=`<p class="loading">Abriendo el expediente${sc?' de «'+SCEN[sc].title+'»':''}…</p>`;
-  const seed=daily?daily.seed:opts.seed||1+Math.floor(Math.random()*99999);
-  G=await genAsync([diff,seed,sc||undefined,{weapon:!!opts.weapon,liar:!!opts.liar,wit:!!opts.wit,ev:!!opts.ev,alibi:!!opts.alibi,hora:!!opts.hora,...(opts.layout?{layout:opts.layout,people:opts.people,victim:opts.victim,doors:opts.doors,obj:opts.obj}:{}),...(opts.chap?{extras:4}:{})}]);G.daily=daily;
+  const seed=daily?daily.seed:opts.seed||1+Math.floor(Math.random()*99999);if(!daily&&!opts.seed&&!opts.layout&&!opts.chap&&!opts.chapter)opts={...opts,v:genV()};
+  G=await genAsync([diff,seed,sc||undefined,{weapon:!!opts.weapon,liar:!!opts.liar,wit:!!opts.wit,ev:!!opts.ev,alibi:!!opts.alibi,hora:!!opts.hora,...(opts.v===2?{v:2}:{}),...(opts.layout?{layout:opts.layout,people:opts.people,victim:opts.victim,doors:opts.doors,obj:opts.obj}:{}),...(opts.chap?{extras:4}:{})}]);G.daily=daily;
   {const rel=!!(opts.reloj||(sc&&SCEN[sc]&&SCEN[sc].reloj));G.opts={...G.opts,reloj:rel,relax:!rel&&!daily&&!!opts.relax};delete G.opts.layout;delete G.opts.people;if(rel)setupReloj()}
   if(opts.chap||opts.chapter){G.chapter={...(opts.chapter||{k:1,n:3,ts:[],hs:[],nights:[],culprits:[],reserve:G.extras||[],newcomers:[]}),layout:{mask:G.mask,room:G.room,rooms:G.rooms,ov:G.ov},doors:G.doors};
     delete G.opts.obj;delete G.opts.extras;delete G.extras;const ex=[2,1,0][G.chapter.k-1]||0;if(ex&&G.reserve)G.clues.push(...G.reserve.splice(0,ex))}
@@ -939,7 +941,7 @@ async function favPull(){if(!cloudFavs)return 0;let r;try{r=await cloudFavs.load
 function playCode(code){if(/^COM-/i.test(code)){comOpen(code);return}const r=parseCode(code);if(r.err){say(r.err);return}const M=mods();guardNew(()=>{applyTheme(r.theme,false);newGame(r.diff,r.sc,{...r.opts,seed:r.seed,code:r.code,relax:M.relax})})}
 let nbF='all',nbQ={tipo:'',dif:'',mec:'',est:''};
 const DAILY_LVS=['BO','AL','CI','PU','CE','FE'];
-function nbInfo(x){const c=(x.code||'').toUpperCase(),p=c.split('-'),o={tipo:'normal',dif:'',mec:[],est:''};
+function nbInfo(x){const c=(x.code||'').toUpperCase(),p=c.split('-').map((s,k)=>k===1&&/^[A-Z]{2}2$/.test(s)?s.slice(0,2):s),o={tipo:'normal',dif:'',mec:[],est:''};
   if(/^COM-/.test(c))o.tipo='comunidad';else if(/^Caso por cap/i.test(x.title||''))o.tipo='capitulos';
   else if(/^Caso del d/i.test(x.title||'')||DAILY_LVS.includes(p[1]))o.tipo='diario';else if(x.sc)o.tipo='especial';
   if(p.length===4&&!/^COM/.test(c)){o.mec=p[0]==='HOM'?[]:p[0].split('');const y=+p[2];o.est=Object.keys(CODE_YEARS).find(t=>y>=CODE_YEARS[t][0]&&y<=CODE_YEARS[t][1])||'';

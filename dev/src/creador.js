@@ -10,7 +10,7 @@ const ED_OUT=[['bosqueBg','Bosque','el bosque'],['aldeaBg','Aldea','la aldea'],[
 const ED_DRESS=[['','De hoy en día'],['mansion','Campo inglés'],['tren','Años veinte'],['barco','Crucero'],['gala','Noche de gala'],['victorian','Época victoriana']];
 const ED_KINDS=[['facil','Fácil · 6×6'],['medio','Medio · 7×7'],['dificil','Difícil · 8×8'],['bosque','Bosque · 7×7'],['aldea','Aldea · 7×7'],['ciudad','Ciudad · 7×7'],['puerto','Puerto · 7×7'],['cementerio','Cementerio · 7×7'],['feria','Feria · 7×7']];
 const ED_LV=['Fácil','Media','Difícil','Muy difícil'];
-const ED_OUTZ=['claro','cabana','arroyo','pinar','campamento','plaza','pozoZ','herreria','huerto','iglesiaA','callejon','parque','cafeteria','quioscoZ','portal','muelle','lonja','barcas','faroZ','panteones','tumbas','capillaC','cipreses','carpas','noriaZ','puestos','caravanas'];
+const ED_OUTZ=['claro','cabana','arroyo','pinar','campamento','plaza','pozoZ','herreria','huerto','iglesiaA','callejon','parque','cafeteria','quioscoZ','portal','muelle','lonja','barcas','faroZ','panteones','tumbas','capillaC','cipreses','carpas','noriaZ','puestos','caravanas','granja','aparcamiento','umbria','paseoM','rosaleda','merendero'];
 const ED_HOUSE=HOUSE.concat(['estudioM','billar','vestibulo','despensa','terraza']);
 let ED=null,edTab='plano',edTool='rooms',edSel=0,edObj='silla',edErase=false,edWho=0,edChk=null,edBusy=false,edAltOn=false,edT=null,edPaint=null;
 const edRand=()=>1+Math.floor(Math.random()*99999);
@@ -167,7 +167,7 @@ function edGenSheet(){sheetStack=[];let kind='medio',seed=edRand();
     $('#egR').onclick=()=>{seed=edRand();$('#egS').value=String(seed).padStart(5,'0')};
     $('#egGo').onclick=async()=>{const v=$('#egS').value.trim();if(!/^\d{1,5}$/.test(v)||+v<1){$('#egE').textContent='La semilla son cinco cifras, de 00001 a 99999.';return}
       seed=+v;$('#egGo').disabled=true;$('#egGo').textContent='Generando…';
-      const g=CFG[kind]?await genAsync([kind,seed,undefined,{}]):await genAsync(['diario',seed,kind,{}]);closeSheet();
+      const g=CFG[kind]?await genAsync([kind,seed,undefined,genV()===2?{v:2}:{}]):await genAsync(['diario',seed,kind,genV()===2?{v:2}:{}]);closeSheet();
       const c=edFromGame(g,kind);c.title=c.title+' · '+String(seed).padStart(5,'0');edOpen(c)}};draw()}
 function edOpen(c){ED=c;c.amb=c.amb||[];pzEnsure(c);edTab='plano';edTool='rooms';edSel=0;edWho=0;edAltOn=false;edChk=null;
   if(!c.ppl.every(x=>x.av))c.ppl.forEach(x=>{if(!x.av)x.av=edAv(x.g,x.name,c.dress)});

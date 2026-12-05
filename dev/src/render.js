@@ -42,6 +42,8 @@ function backPat(id,k){const[a,b]=BACK[k];const w=`<pattern id="${id}" width="60
   if(k==='puertoBg')return w+`<path d="M4 16q6-6 12 0t12 0M32 44q6-6 12 0t12 0" stroke="${b}" stroke-width="2.5" fill="none" stroke-linecap="round"/></pattern>`;
   if(k==='roofs')return w+`<path d="M15 0v60M30 0v60M45 0v60" stroke="${b}" stroke-width="2"/></pattern>`;
   return w+`<rect width="30" height="60" fill="${b}"/></pattern>`}
+// decoración de fuera del mapa que añade la versión 2 del generador
+const V2DECO={bosqueBg:['abeto','setas','helechos','abeto'],aldeaBg:['olivo','girasoles','colmenas','tractor','calabazas','carretilla'],ciudadBg:['cocheX','furgoneta','moto','cabina','hidrante','buzon','bicicleta','cocheX'],cementerioBg:['rosal','olivo','rosal'],feriaBg:['columpio','carruaje','bicicleta','olivo']};
 const DECO={
 nube:`<path d="M12 40c-6 0-8-10 0-11 0-8 10-11 14-5 4-7 16-6 17 2 8-1 10 10 3 14z" fill="#fff" stroke="#9fc9df" stroke-width="2"/>`,
 lapida:`<path d="M20 50V24a10 10 0 0 1 20 0v26z" fill="#b8b2ab" stroke="${INK}" stroke-width="2"/><path d="M30 26v12M25 31h10" stroke="#7d7a86" stroke-width="2.5"/><rect x="16" y="48" width="28" height="5" fill="#8d8780" stroke="${INK}" stroke-width="1.5"/>`,
@@ -126,7 +128,8 @@ function boardSVG(G,place,opt={}){const b=bt();
       else if(sc.bg==='forest')d=h<.65?'arbol':null;
       else if(sc.bg==='roofs')d=h<.3?'chimeneaT':null;
       else d=h<.45?'seto':h<.65?'flores':null;
-      if(d)s+=`<g transform="translate(${x} ${y})" filter="url(#${uid}sh)"${sc.out?' opacity=".82"':''}>${sc.out&&(d==='pino'||d==='arbol')?OB[d][4]:d==='fuente'?OB.fuente[4]:d==='palmera'?OB.palmera[4]:d==='sombrilla'?OB.sombrilla[4]:DECO[d]}</g>`}}
+      if(!court&&sc.out&&G.opts&&G.opts.v===2&&V2DECO[sc.bg]){const h2=hash(G.seed,i+977),L=V2DECO[sc.bg],city=sc.bg==='ciudadBg';if(h2<.3&&(!city||near8(i)))d=L[Math.floor(h2/.3*L.length)%L.length]}
+      if(d)s+=`<g transform="translate(${x} ${y})" filter="url(#${uid}sh)"${sc.out?' opacity=".82"':''}>${sc.out&&(d==='pino'||d==='arbol')?OB[d][4]:d==='fuente'?OB.fuente[4]:d==='palmera'?OB.palmera[4]:d==='sombrilla'?OB.sombrilla[4]:DECO[d]||(OB[d]&&OB[d][4])||''}</g>`}}
   if(G.outO)G.outO.forEach((o,i)=>{if(o&&!M[i]&&OB[o]&&!OB[o][3]){const[x,y]=xy(i);s+=`<g transform="translate(${x} ${y})" filter="url(#${uid}sh)">${OB[o][4]}</g>`}});
   for(let i=0;i<N*N;i++){const o=G.obj[i];if(!o)continue;const[x,y]=xy(i);s+=`<g transform="translate(${x} ${y})"${FLATOB.has(o)?'':` filter="url(#${uid}sh)"`}>${OB[o][4]}</g>`}
   // muros: entre salas y en el borde de la zona jugable

@@ -136,7 +136,7 @@ function placeSolution(G){
 }
 function furnish(G,cfg){
   const {N,room,pos}=G,obj=Array(N*N).fill(null);
-  G.rooms.forEach((rm,R)=>{const T=THEMES[rm.th],qb={...T.b},qs={...T.s},cells=shuffle(range(N*N).filter(i=>room[i]===R&&!G.ov[i]));
+  G.rooms.forEach((rm,R)=>{const T=thv(rm.th,G.opts&&G.opts.v),qb={...T.b},qs={...T.s},cells=shuffle(range(N*N).filter(i=>room[i]===R&&!G.ov[i]));
     const take=q=>{const ks=Object.keys(q).filter(k=>q[k]>0);if(!ks.length)return null;const k=pick(ks);q[k]--;return k};
     for(const o of T.must||[]){const i=cells.find(j=>!pos.includes(j)&&!obj[j]);if(i!==undefined){obj[i]=o;qb[o]--}}
     for(const i of cells){if(obj[i])continue;if(pos.includes(i)){if(rnd()<.45)obj[i]=take(qs)}
@@ -287,7 +287,7 @@ function generate(diff,seed,scen,opts={}){
   return best}
 function generate0(diff,seed,scen,opts={}){
   rnd=mulberry(seed);const cfg=opts.cfg||CFG[diff],N=cfg.N,SC=scen?SCEN[scen]:null;let L;
-  const mk=()=>SC&&SC.out?layoutOut(scen):SC&&SC.chap?layoutTpl(scen):diff!=='agatha'?layoutHouse(N,cfg.K):scen==='tren'?layoutTrain(N):scen==='barco'?layoutShip(N):scen==='mansion'?layoutMansion(N):scen==='avion'?layoutPlane(N):layoutTpl(scen);
+  const mk=()=>SC&&SC.out?layoutOut(scen,opts.v):SC&&SC.chap?layoutTpl(scen):diff!=='agatha'?layoutHouse(N,cfg.K):scen==='tren'?layoutTrain(N):scen==='barco'?layoutShip(N):scen==='mansion'?layoutMansion(N):scen==='avion'?layoutPlane(N):layoutTpl(scen);
   for(let t=0;;t++){
     if(opts.layout)L=opts.layout;else if(!L||t%30===0)L=mk();
     var G={N,mask:L.mask,room:L.room,rooms:L.rooms,ov:L.ov,hulls:L.hulls||[],diff,seed,scen,opts};G.cells=range(N*N).filter(i=>G.mask[i]);if(opts.obj)G.blk=opts.obj.map(o=>!!o&&OB[o][3]!==1);

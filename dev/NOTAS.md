@@ -33,6 +33,8 @@ Genera `dev/murdoku.html` (claude.ai) y `index.html` (GitHub). No editar esos do
 
 ## Forma de trabajar acordada con el usuario
 
+- **Cambios que afecten a la generación** (y por tanto al caso diario o a lo que da cada código): nunca se aplican de inmediato. Se hacen como una versión nueva del generador activada por fecha a las 0:00 del día siguiente (ver «Versiones del generador»), para respetar el caso del día en curso y los códigos ya compartidos.
+
 - Todo en español. El usuario prueba sobre todo desde el móvil (Android, Brave).
 - Cada cambio se entrega primero y **solo se publica y se sube cuando el usuario lo dice** («Publica y sube»). Entonces: publicar el artefacto y hacer commit + push a `main`.
 - Commits firmados como `Claude <noreply@anthropic.com>`.
@@ -59,6 +61,14 @@ Formato `MECÁNICAS-NIVEL-AÑO-SEMILLA`, por ejemplo `TH-ME-1947-04242`.
 - Un código con nivel de entorno (BO, AL…) se juega con `diff='diario'`: da exactamente el caso del día que tuvo esa semilla y ese estilo, por ejemplo `HOM-PU-1821-09003`.
 - Semilla: 5 cifras, de 00001 a 99999.
 - Los casos por capítulos no tienen código.
+
+## Versiones del generador (desde el 6-12-2026)
+
+- **Versión 1:** la de siempre. Todos los códigos sin marca y los casos diarios hasta el 5-12-2026 salen con ella y no deben cambiar nunca.
+- **Versión 2** (`opts.v===2`): añade los objetos de exterior (coche, tractor, olivo, columpio…) a zonas que ya existían (`TH_V2` en diario.js; `thv(k,v)` devuelve el tema que toca) y seis zonas nuevas: granja, aparcamiento, umbría, paseo marítimo (`paseoM`, porque `paseo` es la cubierta del barco), rosaleda y merendero (`zones2` de cada entorno; se eligen tantas zonas como en la versión 1). La decoración de fuera del mapa también suma objetos nuevos (`V2DECO` en render.js), pero solo en casos de versión 2.
+- Se activa por fecha con `genV()` (ui.js, `GEN_V2=20261206`, hora local): el caso diario de ese día en adelante y los casos nuevos con semilla aleatoria salen en versión 2.
+- En el código se marca con un **2 detrás del nivel**: `HOM-CI2-1992-08796`. `parseCode` lo entiende; los códigos sin el 2 siguen dando la versión 1.
+- **Para una versión 3:** mismo esquema. Nunca tocar lo que use la versión 1 o la 2; comprobar con una copia de la versión anterior que muchas semillas dan exactamente el mismo caso con `herramientas/pruebas/version1_igual.js`.
 
 ## Estilos
 

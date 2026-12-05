@@ -131,42 +131,59 @@ puestos:TH(['los','puestos','Puestos'],'tierra',['#d2b07c','#b8955f'],{puesto:2,
 caravanas:TH(['las','caravanas','Caravanas'],'hierba',['#9cc47a','#88b066'],{caravana:2,hoguera:1,cajas:1},{banqueta:1,silla:1},['caravana'])});
 
 ['cabana','herreria','iglesiaA','cafeteria','portal','lonja','capillaC','carpas'].forEach(k=>THEMES[k].indoor=true);
+/* ---------- versión 2 del generador (casos diarios desde el 6-12-2026 y códigos con «2» tras el nivel) ----------
+   Zonas nuevas y más objetos en las de siempre. Los casos de la versión 1 no cambian: solo se usa con opts.v===2. */
+Object.assign(THEMES,{
+granja:TH(['la','granja','Granja'],'tierra',['#c9a874','#b08f5e'],{tractor:1,abrevadero:1,colmenas:1,carretilla:1},{paja:2},['tractor']),
+aparcamiento:TH(['el','aparcamiento','Aparcamiento'],'asfalto',['#7d7a86','#6a6772'],{cocheX:2,furgoneta:1,moto:1,hidrante:1},{},['cocheX']),
+umbria:TH(['la','umbría','Umbría'],'hierba',['#6f9a5a','#5f8a4c'],{setas:2,helechos:2,abeto:1},{tocon:2},['setas'],.28),
+paseoM:TH(['el','paseo marítimo','Paseo'],'adoquin',['#d8d2c8','#b8b2a8'],{farola:1,cabina:1,bicicleta:1,palmera:1},{bancopq:2},['farola']),
+rosaleda:TH(['la','rosaleda','Rosaleda'],'grava',['#d4ccbf','#b8ad9c'],{rosal:3,sauce:1,angel:1},{bancop:2},['rosal']),
+merendero:TH(['el','merendero','Merendero'],'hierba',['#9cc47a','#88b066'],{columpio:1,carruaje:1,olivo:1},{bancopq:2},['columpio'])});
+const TH_V2={
+claro:{b:{setas:1}},pinar:{b:{abeto:1}},campamento:{b:{bicicleta:1}},
+plaza:{b:{olivo:1,buzon:1}},pozoZ:{b:{carretilla:1}},huerto:{b:{calabazas:1,girasoles:1}},
+callejon:{b:{hidrante:1,moto:1}},parque:{b:{columpio:1,rosal:1,sauce:1}},quioscoZ:{b:{buzon:1,cabina:1}},
+muelle:{b:{carretilla:1}},faroZ:{b:{poste:1}},cipreses:{b:{rosal:1}},caravanas:{b:{carruaje:1}},
+garaje:{b:{cocheX:1,moto:1,bicicleta:1}},invernadero:{b:{cactus:1,rosal:1,helechos:1}},terraza:{b:{cactus:1}},establo:{b:{carretilla:1,abrevadero:1}}};
+const TH_V2C={};
+function thv(k,v){const T=THEMES[k];if(v!==2||!TH_V2[k])return T;return TH_V2C[k]||(TH_V2C[k]={...T,b:{...T.b,...TH_V2[k].b},s:{...T.s,...(TH_V2[k].s||{})}})}
 /* ---------- entornos ---------- */
 const OUT_EDGE=w=>[`estaba en el linde ${w}`,`no estaba en el linde ${w}`];
 const OUT_RULE=w=>`El linde es cualquier casilla en el borde ${w}: junto a una casilla de fuera del mapa.`;
 const ENV=['bosque','aldea','ciudad','puerto','cementerio','feria'];
 Object.assign(SCEN,{
-bosque:{out:true,title:'Un crimen en el bosque',short:'el bosque',en:'en el bosque',bg:'bosqueBg',dress:'mansion',zones:['claro','cabana','pinar','campamento'],wet:['arroyo','rio'],
+bosque:{out:true,title:'Un crimen en el bosque',short:'el bosque',en:'en el bosque',bg:'bosqueBg',dress:'mansion',zones:['claro','cabana','pinar','campamento'],zones2:['claro','cabana','pinar','campamento','umbria'],wet:['arroyo','rio'],
   edge:OUT_EDGE('del bosque'),edgeRule:OUT_RULE('del bosque'),
   victims:[['el guarda forestal Anselmo Roig','Roig','m'],['la micóloga Irene Sastre','Sastre','f'],['el cazador Teodoro Vela','Vela','m'],['la pintora Elvira Mas','Mas','f']],
   jobs:[['el leñador','la leñadora'],['el guarda','la guarda'],['el cazador','la cazadora'],['el carbonero','la carbonera'],['el setero','la setera'],['el excursionista','la excursionista'],['el pastor','la pastora'],['el ornitólogo','la ornitóloga']],
   intro:['La niebla aún no se había levantado del bosque cuando','Al caer la tarde, entre el olor a resina y a hoguera,','Tras una noche de tormenta, con el arroyo crecido,'],
   close:['Nadie ha salido del bosque desde entonces','Los caminos siguen cortados por los árboles caídos','El guarda ha cerrado la única pista forestal']},
-aldea:{out:true,title:'Un crimen en la aldea',short:'la aldea',en:'en la aldea',bg:'aldeaBg',dress:'mansion',zones:['plaza','pozoZ','herreria','huerto','iglesiaA'],
+aldea:{out:true,title:'Un crimen en la aldea',short:'la aldea',en:'en la aldea',bg:'aldeaBg',dress:'mansion',zones:['plaza','pozoZ','herreria','huerto','iglesiaA'],zones2:['plaza','pozoZ','herreria','huerto','iglesiaA','granja'],
   edge:OUT_EDGE('de la aldea'),edgeRule:OUT_RULE('de la aldea'),
   victims:[['el alcalde Fermín Otero','Otero','m'],['la maestra Rosario Peña','Peña','f'],['el boticario Julián Ferro','Ferro','m'],['la molinera Amparo Gil','Gil','f']],
   jobs:[['el herrero','la herrera'],['el panadero','la panadera'],['el hortelano','la hortelana'],['el sacristán','la sacristana'],['el cartero','la cartera'],['el tabernero','la tabernera'],['el molinero','la molinera'],['el pastor','la pastora']],
   intro:['Las campanas de la aldea acababan de dar las doce cuando','Era día de mercado y la aldea entera olía a pan recién hecho cuando','Con la última luz del día, mientras las vacas volvían del prado,'],
   close:['Nadie ha salido de la aldea: el único puente está vigilado','El autobús de línea no pasará hasta mañana','Los vecinos han cerrado las puertas a cal y canto']},
-ciudad:{out:true,title:'Un crimen en la ciudad',short:'la manzana',en:'en la ciudad',bg:'ciudadBg',dress:'tren',zones:['callejon','parque','cafeteria','quioscoZ','portal'],
+ciudad:{out:true,title:'Un crimen en la ciudad',short:'la manzana',en:'en la ciudad',bg:'ciudadBg',dress:'tren',zones:['callejon','parque','cafeteria','quioscoZ','portal'],zones2:['callejon','parque','cafeteria','quioscoZ','portal','aparcamiento'],
   edge:OUT_EDGE('de la manzana'),edgeRule:OUT_RULE('de la manzana'),
   victims:[['el prestamista Leandro Castells','Castells','m'],['la periodista Nuria Ballester','Ballester','f'],['el concejal Aurelio Sanz','Sanz','m'],['la joyera Carlota Ruiz','Ruiz','f']],
   jobs:[['el quiosquero','la quiosquera'],['el camarero','la camarera'],['el portero','la portera'],['el barrendero','la barrendera'],['el taxista','la taxista'],['el músico callejero','la música callejera'],['el repartidor','la repartidora'],['el sereno','la serena']],
   intro:['Bajo la lluvia, entre el ruido de los tranvías,','A primera hora, con las persianas de las tiendas aún bajadas,','Pasada la medianoche, cuando solo quedaban encendidas las farolas,'],
   close:['La policía ha cortado todas las calles de la manzana','Nadie ha salido de la manzana desde entonces','Un agente vigila cada esquina']},
-puerto:{out:true,title:'Un crimen en el puerto',short:'el puerto',en:'en el puerto',bg:'puertoBg',dress:'barco',zones:['muelle','lonja','faroZ'],wet:['barcas','costa'],
+puerto:{out:true,title:'Un crimen en el puerto',short:'el puerto',en:'en el puerto',bg:'puertoBg',dress:'barco',zones:['muelle','lonja','faroZ'],zones2:['muelle','lonja','faroZ','paseoM'],wet:['barcas','costa'],
   edge:OUT_EDGE('del puerto'),edgeRule:OUT_RULE('del puerto'),
   victims:[['el armador Bruno Larrañaga','Larrañaga','m'],['la capitana Marina Oyarzun','Oyarzun','f'],['el farero Ignacio Pazos','Pazos','m'],['la subastadora Lucía Varela','Varela','f']],
   jobs:[['el pescador','la pescadora'],['el estibador','la estibadora'],['el farero','la farera'],['el redero','la redera'],['el subastador','la subastadora'],['el marinero','la marinera'],['el aduanero','la aduanera'],['el patrón','la patrona']],
   intro:['Al amanecer, cuando los barcos volvían a puerto con la marea,','Entre la niebla y el olor a sal, con el faro girando sobre el muelle,','Con el temporal amarrando la flota al puerto,'],
   close:['Ningún barco ha zarpado desde entonces','La capitanía ha cerrado la bocana','El temporal impide salir a la mar']},
-cementerio:{out:true,title:'Un crimen en el cementerio',short:'el cementerio',en:'en el cementerio',bg:'cementerioBg',dress:'victorian',zones:['panteones','tumbas','capillaC','cipreses'],
+cementerio:{out:true,title:'Un crimen en el cementerio',short:'el cementerio',en:'en el cementerio',bg:'cementerioBg',dress:'victorian',zones:['panteones','tumbas','capillaC','cipreses'],zones2:['panteones','tumbas','capillaC','cipreses','rosaleda'],
   edge:OUT_EDGE('del cementerio'),edgeRule:OUT_RULE('del cementerio'),
   victims:[['el sepulturero Gaspar Ribas','Ribas','m'],['la viuda Adela Montenegro','Montenegro','f'],['el notario Eusebio Llorente','Llorente','m'],['la marquesa Inés de Arce','Arce','f']],
   jobs:[['el sepulturero','la sepulturera'],['el capellán','la capellana'],['el jardinero','la jardinera'],['el cantero','la cantera'],['el heredero','la heredera'],['el florista','la florista'],['el vigilante','la vigilante'],['el médium','la médium']],
   intro:['Con la luna llena asomando entre los cipreses,','Después del entierro, cuando ya se había ido casi todo el mundo,','A la hora de cerrar las verjas, bajo una llovizna fría,'],
   close:['La verja del cementerio quedó cerrada con llave','El vigilante jura que nadie ha salido','Nadie se atreve a saltar el muro de noche']},
-feria:{out:true,title:'Un crimen en la feria',short:'la feria',en:'en la feria',bg:'feriaBg',dress:'mansion',zones:['carpas','noriaZ','puestos','caravanas'],
+feria:{out:true,title:'Un crimen en la feria',short:'la feria',en:'en la feria',bg:'feriaBg',dress:'mansion',zones:['carpas','noriaZ','puestos','caravanas'],zones2:['carpas','noriaZ','puestos','caravanas','merendero'],
   edge:OUT_EDGE('del recinto ferial'),edgeRule:OUT_RULE('del recinto ferial'),
   victims:[['el director del circo Ottavio Benetti','Benetti','m'],['la adivina Madame Zelda','Zelda','f'],['el feriante Rufino Coll','Coll','m'],['la equilibrista Paloma Riera','Riera','f']],
   jobs:[['el payaso','la payasa'],['el domador','la domadora'],['el malabarista','la malabarista'],['el tragafuegos','la tragafuegos'],['el feriante','la feriante'],['el mago','la maga'],['el taquillero','la taquillera'],['el acróbata','la acróbata']],
@@ -215,18 +232,18 @@ function outZones(N,cells,K){const set=new Set(cells),comp=[],seen=new Set();
     while(left){const fr=cells.filter(i=>zone[i]<0&&nbs(N,i).some(j=>zone[j]>=0&&set.has(j)));if(!fr.length)break;const i=pick(fr);zone[i]=zone[pick(nbs(N,i).filter(j=>zone[j]>=0&&set.has(j)))];left--}
     if(left)continue;const sz=range(K).map(k=>zone.filter(x=>x===k).length);if(Math.min(...sz)>=4&&Math.max(...sz)<=14)return zone}
   return null}
-function layoutOut(sc){const S=SCEN[sc],N=7;
+function layoutOut(sc,v){const S=SCEN[sc],N=7,Z=v===2&&S.zones2?S.zones2:S.zones;
   for(let t=0;t<300;t++){const m=outMask(N,pick(OUT_SHAPES));if(!outOk(N,m))continue;
     let water=null;if(S.wet){water=outWater(N,m,S.wet[1]);if(!water||water.size<3)continue}
     const land=range(N*N).filter(i=>m[i]&&!(water&&water.has(i))),K=S.zones.length;
     const zone=outZones(N,land,K);if(!zone)continue;
-    const kinds=shuffle(S.zones.slice()),room=Array(N*N).fill(-1);land.forEach(i=>room[i]=zone[i]);const rooms=kinds.map(k=>named(k));
+    const kinds=v===2&&S.zones2?shuffle(Z.slice()).slice(0,K):shuffle(S.zones.slice()),room=Array(N*N).fill(-1);land.forEach(i=>room[i]=zone[i]);const rooms=kinds.map(k=>named(k));
     if(water){water.forEach(i=>room[i]=K);rooms.push(named(S.wet[0]))}
     return{mask:m,room,rooms,ov:{}}}
   throw new Error('sin mapa')}
 // amueblado al aire libre: en las zonas de agua solo se pisa sobre pasaderas o barcas
 function furnishOut(G,cfg){const{N,room,pos}=G,obj=Array(N*N).fill(null);
-  G.rooms.forEach((rm,R)=>{const T=THEMES[rm.th],qb={...T.b},qs={...T.s},cells=shuffle(range(N*N).filter(i=>room[i]===R));
+  G.rooms.forEach((rm,R)=>{const T=thv(rm.th,G.opts&&G.opts.v),qb={...T.b},qs={...T.s},cells=shuffle(range(N*N).filter(i=>room[i]===R));
     const take=q=>{const ks=Object.keys(q).filter(k=>q[k]>0);if(!ks.length)return null;const k=pick(ks);q[k]--;return k};
     if(T.wet){for(const i of cells){if(pos.includes(i)){obj[i]=pick(T.wet);continue}const r=rnd();obj[i]=r<.24?pick(T.wet):r<.36?take(qb)||'agua':'agua'}return}
     for(const o of T.must||[]){const i=cells.find(j=>!pos.includes(j)&&!obj[j]);if(i!==undefined){obj[i]=o;qb[o]--}}
