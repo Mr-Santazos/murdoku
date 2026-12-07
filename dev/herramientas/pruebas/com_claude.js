@@ -42,4 +42,20 @@ console.log('cuaderno sin mecánicas:',await B.evaluate(()=>[...document.querySe
 // casos manipulados: se rechazan
 console.log('manipulados:',await B.evaluate(e=>{const r=[],t=f=>{const c=JSON.parse(JSON.stringify(e.c));f(c);r.push(__dbg.cc(c)?'acepta':'rechaza '+__dbg.why())};
   t(c=>{});t(c=>{delete c.mech.liar});t(c=>{c.mech.weapon.name='la bomba'});t(c=>{c.mech.weapon.cell=(c.mech.weapon.cell+1)%(c.N*c.N)});t(c=>{c.clues.forEach(x=>delete x.lie)});t(c=>{delete c.mech});return r.join(' · ')},mem['casos/ana'].c[code2]));
+// entrega 5: un caso con testigo y pistas físicas (desde el código TP-ME-1947-04242), publicado y jugado por Bruno
+await A.evaluate(()=>creadorHome());await W(400);await click(A,'#edGen');await A.evaluate(()=>{document.querySelector('#egC').value='TP-ME-1947-04242'});await click(A,'#egCgo');await W(3000);
+console.log('desde código TP: testigo',await A.evaluate(()=>!!__dbg.ed().mech.wit),'indicios',await A.evaluate(()=>__dbg.ed().mech.ev.length),'estado',await A.evaluate(()=>__dbg.chk().state));
+await A.evaluate(()=>{__dbg.ed().title='Lo que vio el mayordomo'});await click(A,'[data-et="probar"]');await click(A,'#edPlay');await winGame(A);await click(A,'#eBack');await click(A,'#cpGo');await click(A,'#cpOk');await W(800);
+const code3=await A.evaluate(()=>__dbg.ed().pub&&__dbg.ed().pub.code);console.log('publicado',code3,'mc',JSON.stringify(mem['casos/ana'].c[code3].m.mc));
+await B.evaluate(()=>__dbg.ev('closeSheet();comHome()'));await W(900);await B.screenshot({path:'/tmp/shots/k7-lista-tp.png',fullPage:true});
+await click(B,`[data-cc="${code3}"] h3`);await W(300);await B.screenshot({path:'/tmp/shots/k8-ficha-tp.png'});await click(B,'#ciPlay');await W(900);
+console.log('partida B: testigo',await B.evaluate(()=>__dbg.g().witness&&__dbg.g().witness.name),'indicios',await B.evaluate(()=>(__dbg.g().evidence||[]).length),'objeto testigo',await B.evaluate(()=>__dbg.g().obj.filter(o=>o==='testigo').length));
+await winGame(B);await click(B,'#mMenu');
+await B.evaluate(()=>{__dbg.nb()});await W(300);await B.evaluate(()=>{const s=document.querySelector('[data-nbq="mec"]');s.value='T';s.dispatchEvent(new Event('change',{bubbles:true}))});await W(400);
+console.log('cuaderno filtro T:',await B.evaluate(()=>[...document.querySelectorAll('.nbc h3')].map(x=>x.textContent).join(' | ')));
+await B.evaluate(()=>{const s=document.querySelector('[data-nbq="mec"]');s.value='P';s.dispatchEvent(new Event('change',{bubbles:true}))});await W(400);
+console.log('cuaderno filtro P:',await B.evaluate(()=>[...document.querySelectorAll('.nbc h3')].map(x=>x.textContent).join(' | ')));
+console.log('manipulados TP:',await B.evaluate(e=>{const r=[],t=f=>{const c=JSON.parse(JSON.stringify(e.c));f(c);r.push(__dbg.cc(c)?'acepta':'rechaza '+__dbg.why())};
+  t(c=>{});t(c=>{delete c.mech.wit});t(c=>{c.mech.wit.cell=c.pos[0]});t(c=>{c.mech.ev[0].trait='bomba'});t(c=>{c.mech.ev[0].p=(c.mech.ev[0].p%(c.N-1))+1});t(c=>{c.mech.ev[0].k=c.mech.ev[0].k==='adj'?'room':'adj';c.mech.ev[0].cell=c.pos[c.mech.ev[0].p]});
+  t(c=>{c.clues.push({t:'ev',p:1,e:0,k:'room',n:9})});t(c=>{c.clues.find(x=>x.t==='wit').neg=!c.clues.find(x=>x.t==='wit').neg});t(c=>{c.clues.find(x=>x.t==='wit').k='<b>'});t(c=>{delete c.mech});return r.join(' · ')},mem['casos/ana'].c[code3]));
 console.log('ERR',errs);await b.close()})();

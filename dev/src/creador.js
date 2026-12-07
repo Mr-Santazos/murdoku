@@ -39,6 +39,8 @@ function edGame(c){const N=c.N,g={N,mask:c.mask.map(Boolean),room:c.room.slice()
   const vr=g.pos[0]>=0?g.room[g.pos[0]]:-1,inV=range(N).filter(p=>p&&g.pos[p]>=0&&g.room[g.pos[p]]===vr);g.murderer=inV.length===1?inV[0]:-1;
   g.clues=c.clues.map(strip);g.reserve=c.reserve.map(strip);g.amb=(c.amb||[]).filter(a=>a.tx&&a.tx.trim()&&a.p<N).map(a=>({p:a.p,tx:a.tx.trim()}));
   const M=c.mech||{};if(M.weapon){g.weapon={name:M.weapon.name,icon:M.weapon.icon,cell:M.weapon.cell};g.pos.push(M.weapon.cell)}if(M.liar!=null)g.opts.liar=true;
+  if(M.wit){g.witness={cell:M.wit.cell,name:String(M.wit.name||'').trim()||'el testigo',g:M.wit.g==='f'?'f':'m',av:M.wit.av};if(M.wit.cell>=0&&g.mask[M.wit.cell])g.obj[M.wit.cell]='testigo'}
+  if(M.ev&&M.ev.length)g.evidence=M.ev.map((e,k)=>{const t=edTrait(e.trait)||TRAITS[0];return{cell:e.cell,trait:t[0],label:t[1],gen:t[2],kind:e.k,p:e.p,n:k+1}});
   edScen(c);return g}
 /* ---------- casos nuevos ---------- */
 function edBlank(N,out){edSeedRnd();const th=out?'claro':'salon',ppl=NAME_POOL(N-1).map(([n,g])=>({name:n,g,job:'',av:null})),v=pick(VICTIMS);
@@ -50,10 +52,13 @@ function edFromGame(g,kind){const N=g.N,sc=g.scen?SCEN[g.scen]:null,out=!!(sc&&s
   const c={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),v:1,est:store.get(THEME_K,'clasico'),title:sc?sc.title:'Un crimen en la casa',story:'',place:sc?sc.short:'',N,out,bg:out?sc.bg:'',dress:sc&&sc.dress||'',
     mask:g.mask.map(x=>x?1:0),room:g.room.slice(),rooms:g.rooms.map(r=>({th:r.th,n:r.n.slice()})),obj:g.obj.map(o=>o==='testigo'||o==='sangre'?null:o),
     vic:{name:g.victim,g:g.vg,av:g.people[0].av},ppl:g.people.slice(1).map(x=>({name:x.name,g:x.g,job:x.job||'',av:x.av})),pos:g.pos.slice(0,N),
-    clues:g.clues.filter(x=>x.t!=='wit'&&x.t!=='ev'&&x.t!=='was').map(strip),reserve:(g.reserve||[]).filter(x=>x.t!=='wit'&&x.t!=='ev'&&x.t!=='was').map(strip),target:CFG[kind]?kind:'medio',seed:g.seed,from:kind,d:Date.now()};
+    clues:g.clues.filter(x=>x.t!=='was'&&(g.witness||x.t!=='wit')).map(strip),reserve:(g.reserve||[]).filter(x=>x.t!=='was'&&x.t!=='ev'&&(g.witness||x.t!=='wit')).map(strip),target:CFG[kind]?kind:'medio',seed:g.seed,from:kind,d:Date.now()};
   if(!c.clues.some(x=>x.t==='given'))c.clues.unshift({t:'given',p:0,cell:c.pos[0]});
-  // mecánicas que ya sabe hacer el creador: arma y mentiroso
-  const lie=c.clues.find(x=>x.lie);if(g.weapon||lie)c.mech={...(g.weapon?{weapon:{name:g.weapon.name,icon:g.weapon.icon,cell:g.weapon.cell}}:{}),...(lie?{liar:lie.p}:{})};
+  // mecánicas que ya sabe hacer el creador: arma, mentiroso, testigo y pistas físicas
+  const lie=c.clues.find(x=>x.lie),ev=(g.evidence||[]).slice().sort((a,b)=>a.n-b.n);
+  if(g.weapon||lie||g.witness||ev.length)c.mech={...(g.weapon?{weapon:{name:g.weapon.name,icon:g.weapon.icon,cell:g.weapon.cell}}:{}),...(lie?{liar:lie.p}:{}),
+    ...(g.witness?{wit:{cell:g.witness.cell,name:g.witness.name,g:g.witness.g,av:g.witness.av}}:{}),...(ev.length?{ev:ev.map(e=>({p:e.p,trait:e.trait,cell:e.cell,k:e.kind}))}:{})};
+  if(ev.length)edEvSync(c);
   if(!g.weapon){c.clues=c.clues.filter(x=>x.p!==N&&x.q!==N);c.reserve=c.reserve.filter(x=>x.p!==N&&x.q!==N)}return c}
 /* ---------- comprobaciones ---------- */
 function edIssues(c){const N=c.N,L=[],P=edPeople(c),nm2=p=>P[p].low;
@@ -72,7 +77,7 @@ function edIssues(c){const N=c.N,L=[],P=edPeople(c),nm2=p=>P[p].low;
     if(seen.size<cells.length)L.push(['warn',`${cap(rm.n[0]+' '+rm.n[1])} está partid${rm.n[0]==='la'||rm.n[0]==='las'?'a':'o'} en varios trozos; quien juegue lo verá como una sola ${c.out?'zona':'habitación'}.`])});
   edMechIssues(c,L,nm2);
   return L}
-function edCheck(){const c=ED,iss=edIssues(c),err=iss.filter(x=>x[0]==='err');const r={iss,state:'err',false:[]};
+function edCheck(){const c=ED;edEvSync(c);const iss=edIssues(c),err=iss.filter(x=>x[0]==='err');const r={iss,state:'err',false:[]};
   if(err.length){edChk=r;return r}
   // r.false: las que no valen en la solución del autor (una normal que no se cumple, o la mentira si resulta ser verdad)
   const g=edGame(c),cl=g.clues;r.false=c.clues.map((x,k)=>holds(g,x,g.pos)===!x.lie?-1:k).filter(k=>k>=0);
@@ -99,6 +104,7 @@ function edBoardHTML(c,place,mark,mcol){G=edGame(c);const N=c.N,bad=new Set();
   for(let i=0;i<N*N;i++){const x=(i%N)*CS,y=Math.floor(i/N)*CS;
     if(!c.mask[i])o+=`<rect x="${x+2}" y="${y+2}" width="${CS-4}" height="${CS-4}" fill="${(c.outT&&c.outT[i])||(c.outO&&c.outO[i])?'none':'url(#edhat)'}" stroke="rgba(255,255,255,.55)" stroke-dasharray="5 4" stroke-width="1.5"/>`;
     else if(edTab==='plano'&&edTool==='rooms'&&c.room[i]===edSel)o+=`<rect x="${x+2}" y="${y+2}" width="${CS-4}" height="${CS-4}" fill="rgba(255,214,64,.30)" stroke="#e0a800" stroke-width="3" stroke-dasharray="8 5"/>`;
+    {const E=edM(c).ev||[],k=E.findIndex(e=>e.cell===i);if(k>=0)o+=`<g transform="translate(${x+25} ${y}) scale(.6)">${evMarker(k+1)}</g>`}
     if(mark&&mark.has(i))o+=`<circle cx="${x+CS/2}" cy="${y+CS/2}" r="27" fill="none" stroke="${mcol||'#e8263c'}" stroke-width="4" stroke-dasharray="6 4"/>`}
   for(let i=0;i<N*N;i++){const x=(i%N)*CS,y=Math.floor(i/N)*CS;o+=`<rect data-c="${i}" x="${x}" y="${y}" width="${CS}" height="${CS}" fill="transparent"/>`}
   return s.slice(0,s.lastIndexOf('</svg>'))+o+'</g></svg>'}
@@ -121,7 +127,7 @@ function edApply(i,first){const c=ED,N=c.N;
     if(edOutK.startsWith('o:')){if(!c.outO)c.outO=Array(N*N).fill(null);const o=edOutK.slice(2),k=o==='-'?'':o;if(first&&c.outO[i]===k&&k)edPaint.del=true;const v=edPaint.del?'':k;if(c.outO[i]===v)return false;c.outO[i]=v;return true}
     if(!c.outT)c.outT=Array(N*N).fill(null);if(edOutK==='-'){if(!c.outT[i]&&!(c.outO&&c.outO[i]!=null))return false;c.outT[i]=null;if(c.outO)c.outO[i]=null;return true}const k=edOutK;if(c.outT[i]===k)return false;c.outT[i]=k;return true}
   if(edTool==='mask'){if(first)edPaint.to=!c.mask[i];const to=edPaint.to;if(!!c.mask[i]===to)return false;
-    if(!to){if(c.mask.filter(Boolean).length<=1)return false;c.mask[i]=0;c.room[i]=-1;c.obj[i]=null;const p=c.pos.indexOf(i);if(p>=0)c.pos[p]=-1;const W=edM(c).weapon;if(W&&W.cell===i)W.cell=-1}
+    if(!to){if(c.mask.filter(Boolean).length<=1)return false;c.mask[i]=0;c.room[i]=-1;c.obj[i]=null;const p=c.pos.indexOf(i);if(p>=0)c.pos[p]=-1;const M=edM(c),W=M.weapon;if(W&&W.cell===i)W.cell=-1;if(M.wit&&M.wit.cell===i)M.wit.cell=-1;(M.ev||[]).forEach(e=>{if(e.cell===i)e.cell=-1})}
     else{c.mask[i]=1;if(c.outT)c.outT[i]=null;if(c.outO)c.outO[i]=null;const n=nbs(N,i).find(j=>c.mask[j]&&c.room[j]>=0);c.room[i]=n!==undefined?c.room[n]:Math.min(edSel,c.rooms.length-1)}return true}
   if(!first)return false;
   if(!c.mask[i]){say('Esa casilla está fuera del mapa.',true);return false}
@@ -129,8 +135,13 @@ function edApply(i,first){const c=ED,N=c.N;
     if(edErase||c.obj[i]===edObj){if(!c.obj[i])return false;c.obj[i]=null;return true}
     if(p>=0&&!canStand(edObj)){say(`Ahí está ${edPeople(c)[p].low}: primero quítal${edPeople(c)[p].g==='f'?'a':'o'} o elige algo que se pueda pisar.`,true);return false}
     {const W=edM(c).weapon;if(W&&W.cell===i&&!canStand(edObj)){say(`Ahí está ${W.name}: primero quítala o elige algo que se pueda pisar.`,true);return false}}
+    {const M=edM(c),k=(M.ev||[]).findIndex(e=>e.cell===i);if(M.wit&&M.wit.cell===i){say(`Ahí está ${M.wit.name||'el testigo'}: el testigo tiene que estar en una casilla sin muebles.`,true);return false}
+      if(k>=0&&!canStand(edObj)){say(`Ahí está el indicio ${k+1}: elige algo que se pueda pisar o mueve el indicio.`,true);return false}}
     c.obj[i]=edObj;return true}
-  if(edTool==='ppl'){const W=edM(c).weapon;if(c.obj[i]&&!canStand(c.obj[i])){say(`Ahí hay ${OB[c.obj[i]][1]}: ${edWho===N?'el arma tiene que ir en una casilla que se pueda pisar':'nadie puede estar encima'}.`,true);return false}
+  if(edTool==='ppl'){const W=edM(c).weapon;{const M=edM(c),k=(M.ev||[]).findIndex(e=>e.cell===i);
+      if(M.wit&&M.wit.cell===i){say(`Ahí está ${M.wit.name||'el testigo'}, el testigo: nadie más pudo estar en su casilla.`,true);return false}
+      if(k>=0){say(`Ahí está el indicio ${k+1}: su casilla tiene que quedar libre.`,true);return false}}
+    if(c.obj[i]&&!canStand(c.obj[i])){say(`Ahí hay ${OB[c.obj[i]][1]}: ${edWho===N?'el arma tiene que ir en una casilla que se pueda pisar':'nadie puede estar encima'}.`,true);return false}
     if(edWho===N&&W){if(W.cell===i){W.cell=-1;return true}const p=c.pos.indexOf(i);if(p>=0){say(`Ahí está ${edPeople(c)[p].low}: el arma tiene que ir en una casilla libre.`,true);return false}W.cell=i;return true}
     if(c.pos[edWho]===i){c.pos[edWho]=-1;return true}edSetPos(edWho,i);if(W&&W.cell===i){W.cell=-1;say(`Has puesto a ${edPeople(c)[edWho].low} donde estaba el arma: vuelve a colocarla.`)}
     const nx=range(N).map(k=>(edWho+1+k)%N).find(p=>c.pos[p]<0);if(nx!==undefined)edWho=nx;else if(W&&W.cell<0)edWho=N;return true}
@@ -183,7 +194,7 @@ function edGenSheet(){sheetStack=[];let kind='medio',seed=edRand();
       const b=$('#egCgo');b.disabled=true;b.textContent='Generando…';const o=r.opts||{};
       const g=await genAsync([r.diff,r.seed,r.sc||undefined,{weapon:!!o.weapon,liar:!!o.liar,wit:!!o.wit,ev:!!o.ev,alibi:!!o.alibi,hora:!!o.hora,...(o.v===2?{v:2}:{})}]);closeSheet();
       const c=edFromGame(g,kind);c.title=c.title+' · '+r.code;c.est=r.theme;c.fromCode=r.code;edOpen(c);
-      if(['weapon','liar','wit','ev','alibi','hora','reloj'].some(k=>o[k]))say('Las mecánicas especiales del caso (arma, mentiroso, testigo…) no pasan al creador: te quedan el plano, las personas y las declaraciones normales.',true)};
+      if(['alibi','hora','reloj'].some(k=>o[k]))say('Las coartadas, «una hora antes» y la contrarreloj todavía no pasan al creador: te quedan el plano, las personas, las demás mecánicas y las declaraciones normales.',true)};
     $('#egR').onclick=()=>{seed=edRand();$('#egS').value=String(seed).padStart(5,'0')};
     $('#egGo').onclick=async()=>{const v=$('#egS').value.trim();if(!/^\d{1,5}$/.test(v)||+v<1){$('#egE').textContent='La semilla son cinco cifras, de 00001 a 99999.';return}
       seed=+v;$('#egGo').disabled=true;$('#egGo').textContent='Generando…';
@@ -256,13 +267,14 @@ function edPanel(){const c=ED,p=$('#edPanel');if(!p)return;
     p.querySelector('.edchips').onclick=e=>{const b=e.target.closest('[data-w]');if(b){edWho=+b.dataset.w;edPanel()}};
     $('#edRandP').onclick=()=>{if(!edRandPos())say(c.rooms.length<2?`Primero pinta al menos dos ${c.out?'zonas':'habitaciones'}.`:'No he encontrado ninguna colocación válida: deja más casillas libres o cambia las '+(c.out?'zonas.':'habitaciones.'),true);else{edDrawBoard();edPanel();edRecheck(true)}};
     $('#edClrP').onclick=()=>{c.pos=c.pos.map(()=>-1);if(edM(c).weapon)c.mech.weapon.cell=-1;edWho=0;edDrawBoard();edPanel();edRecheck(true)}}}
-function edRandPos(){const c=ED,g=edGame(c);g.blk=c.obj.map(o=>!!o&&!canStand(o));edSeedRnd();
+function edRandPos(){const c=ED,g=edGame(c),M0=edM(c);g.blk=c.obj.map((o,i)=>(!!o&&!canStand(o))||(M0.wit&&M0.wit.cell===i)||(M0.ev||[]).some(e=>e.cell===i));edSeedRnd();
   for(let t=0;t<400;t++){const s=placeSolution(g);if(!s)return false;const vr=c.room[s[0]];if(s.filter(i=>c.room[i]===vr).length!==2)continue;
-    const W=edM(c).weapon;if(W){const ws=edWCells(c,s);if(!ws.length)continue;W.cell=pick(ws)}c.pos=s;const gc=c.clues.find(x=>x.t==='given');if(gc)gc.cell=s[0];return true}return false}
+    const W=edM(c).weapon;if(W){const ws=edWCells(c,s);if(!ws.length)continue;W.cell=pick(ws)}if(M0.wit&&M0.wit.cell>=0&&c.room[M0.wit.cell]===vr)continue;c.pos=s;const gc=c.clues.find(x=>x.t==='given');if(gc)gc.cell=s[0];
+    (M0.ev||[]).forEach((e,k)=>{const cs=edEvCells(c,k);if(!cs.includes(e.cell))e.cell=cs.length?pick(cs):-1});return true}return false}
 function edResize(N){const c=ED,N0=c.N,m=[],r=[],o=[];
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x;if(y<N0&&x<N0){const j=y*N0+x;m[i]=c.mask[j];r[i]=c.room[j];o[i]=c.obj[j]}else{const j=Math.min(y,N0-1)*N0+Math.min(x,N0-1);m[i]=1;r[i]=c.mask[j]?c.room[j]:0;o[i]=null}}
   const rp=i=>{if(i<0)return-1;const y=Math.floor(i/N0),x=i%N0;return y<N&&x<N?y*N+x:-1};c.pos=c.pos.slice(0,N).map(rp);while(c.pos.length<N)c.pos.push(-1);
-  {const M=edM(c);if(M.weapon)M.weapon.cell=rp(M.weapon.cell);if(M.liar!=null&&M.liar>=N)M.liar=1}
+  {const M=edM(c);if(M.weapon)M.weapon.cell=rp(M.weapon.cell);if(M.liar!=null&&M.liar>=N)M.liar=1;if(M.wit)M.wit.cell=rp(M.wit.cell);if(M.ev){M.ev=M.ev.filter(e=>e.p<N);M.ev.forEach(e=>e.cell=rp(e.cell))}}
   if(N>N0){edSeedRnd();const used=new Set(c.ppl.map(x=>edIni(x.name)));const pool=shuffle(NAMES.filter(([n])=>!used.has(edIni(n))));for(let k=N0;k<N;k++){const x=pool.find(([n])=>!used.has(edIni(n)))||pick(NAMES);used.add(edIni(x[0]));c.ppl.push({name:x[0],g:x[1],job:'',av:edAv(x[1],x[0],c.dress)})}}
   else c.ppl=c.ppl.slice(0,N-1);
   Object.assign(c,{N,mask:m,room:r,obj:o,clues:[],reserve:[]});edWho=Math.min(edWho,N-1);edCleanRooms();edRecheck(true)}
@@ -330,20 +342,20 @@ function listNames2(c){const n=edPeople(c).slice(1).map(p=>p.low);return n.slice
 /* ---- pestaña Declaraciones ---- */
 /* (la pestaña Declaraciones está en declaraciones.js) */
 async function edAuto(keepAll){const c=ED;if(edBusy)return;const iss=edIssues(c).filter(x=>x[0]==='err');if(iss.length){say(iss[0][1],true);return}
-  const g0=edGame(c),lie=c.clues.find(x=>x.lie),fixed=c.clues.filter(x=>x.t!=='given'&&!x.lie&&(keepAll===true||x.m)),bad=fixed.filter(x=>!holds(g0,x,g0.pos));
+  const g0=edGame(c),lie=c.clues.find(x=>x.lie),fixed=c.clues.filter(x=>x.t!=='given'&&x.t!=='ev'&&!x.lie&&(keepAll===true||x.m)),bad=fixed.filter(x=>!holds(g0,x,g0.pos));
   if(bad.length||(lie&&holds(g0,lie,g0.pos))){say(bad.length?'Antes, corrige o borra las declaraciones marcadas en rojo: no se cumplen en tu solución.':'Antes, corrige la mentira: es verdad en tu solución.',true);return}
   const W=edM(c).weapon,same=a=>a.every((v,k)=>v===g0.pos[k]);
   // con mentiroso, si las verdaderas ya bastan, solo hace falta cubrir la regla del mentiroso con la reserva
   if(keepAll===true&&lie){const s=solve(g0,c.clues.filter(x=>!x.lie).map(strip),2,90000);if(s.complete&&s.count===1&&same(s.sol)){const n=edLiarFix(c);edAltOn=false;edRecheck(true);
     say(edChk.state==='ok'?(n?`Listo: ${n} declaración${n>1?'es':''} más para que, sea cual sea la falsa, solo quepa tu solución.`:'Ya tenía una sola solución.'):'No he encontrado bastantes declaraciones en la reserva: pulsa «Volver a generar» o escribe alguna.',edChk.state!=='ok');return}}
   edBusy=true;edPane();const seed=edRand();
-  const opts={layout:{mask:c.mask.map(Boolean),room:c.room.slice(),rooms:c.rooms.map(r=>({th:r.th,n:r.n.slice(),...(r.tile?{tile:r.tile}:{})})),ov:{}},obj:c.obj.slice(),pos:c.pos.slice(),people:edPeople(c),victim:[c.vic.name.trim(),c.vic.g],target:c.target,N:c.N,pieces:pzForWorker(c),fixed:fixed.map(strip),...(W?{weapon:{name:W.name,icon:W.icon,cell:W.cell}}:{})};
+  const opts={layout:{mask:c.mask.map(Boolean),room:c.room.slice(),rooms:c.rooms.map(r=>({th:r.th,n:r.n.slice(),...(r.tile?{tile:r.tile}:{})})),ov:{}},obj:c.obj.slice(),pos:c.pos.slice(),people:edPeople(c),victim:[c.vic.name.trim(),c.vic.g],target:c.target,N:c.N,pieces:pzForWorker(c),fixed:fixed.map(strip),...(W?{weapon:{name:W.name,icon:W.icon,cell:W.cell}}:{}),...(edM(c).wit?{wit:{...edM(c).wit}}:{}),...(edM(c).ev&&edM(c).ev.length?{ev:edM(c).ev.map(e=>({...e}))}:{})};
   let g=null;try{g=await genAsync(['creador',seed,undefined,opts])}catch(e){g=null}edBusy=false;
   if(!g||!g.clues){say('No he podido generar las declaraciones con este plano.',true);edPane();return}
-  c.clues=g.clues.map(strip);c.reserve=(g.reserve||[]).map(strip);c.seed=seed;if(lie){c.clues.push(lie);edLiarFix(c)}edAltOn=false;edRecheck(true);
+  c.clues=g.clues.map(strip);c.reserve=(g.reserve||[]).map(strip);c.seed=seed;edEvSync(c);if(lie){c.clues.push(lie);edLiarFix(c)}edAltOn=false;edRecheck(true);
   const nf=c.clues.length-1-fixed.length;say(edChk.state==='ok'?(fixed.length?`Listo: ${nf} declaraciones nuevas junto a las ${fixed.length} que ya había; dificultad ${ED_LV[edChk.est.level-1].toLowerCase()}.`:`Listo: ${c.clues.length-1} declaraciones, dificultad ${ED_LV[edChk.est.level-1].toLowerCase()}.`):'Generadas, pero el caso aún no tiene solución única: añade alguna declaración.',edChk.state!=='ok')}
 function edAddSheet(){const c=ED,g=edGame(c);G=g;sheetStack=[];
-  const NW=c.N+(g.weapon?1:0),have=new Set(c.clues.map(edKey)),cand=c.reserve.filter(x=>!x.lie&&!have.has(edKey(x))&&(x.p==null||x.p<NW)&&(x.q==null||x.q<NW)&&(x.R==null||x.R<c.rooms.length)&&holds(g,x,g.pos));
+  const NW=c.N+(g.weapon?1:0),have=new Set(c.clues.map(edKey)),cand=c.reserve.filter(x=>!x.lie&&x.t!=='ev'&&(x.t!=='wit'||g.witness)&&!have.has(edKey(x))&&(x.p==null||x.p<NW)&&(x.q==null||x.q<NW)&&(x.R==null||x.R<c.rooms.length)&&holds(g,x,g.pos));
   const alt=edChk&&edChk.alt,kills=x=>alt?!holds(g,x,alt):false;
   const sorted=cand.map((x,k)=>({x,k})).sort((a,b)=>kills(b.x)-kills(a.x));
   sheet('Añadir declaración',`<p>Declaraciones verdaderas en tu solución que el generador dejó en reserva.${alt?' Las marcadas con ★ descartan la otra solución.':''}</p>

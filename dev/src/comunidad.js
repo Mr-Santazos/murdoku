@@ -24,7 +24,7 @@ const COM_BADF=COM_BAD.map(w=>w.endsWith('*')?[comFold(w.slice(0,-1)),1]:[comFol
 function comBad(s){for(const t of comFold(s).split(/[^a-z]+/))if(t)for(const[w,pre]of COM_BADF)if(pre?t.startsWith(w):t===w)return t;return''}
 // textos de un caso que se revisan antes de publicar: [qué es, texto]
 function comTexts(c,au){const L=[['el título',c.title],['el nombre del autor',au],['el nombre de la víctima',c.vic.name],['el lugar del crimen',c.place],['la historia',c.story]];
-  c.ppl.forEach(x=>{L.push(['el nombre de '+(x.name||'un sospechoso'),x.name],['el oficio de '+(x.name||'un sospechoso'),x.job])});
+  c.ppl.forEach(x=>{L.push(['el nombre de '+(x.name||'un sospechoso'),x.name],['el oficio de '+(x.name||'un sospechoso'),x.job])});if(c.mech&&c.mech.wit)L.push(['el nombre del testigo',c.mech.wit.name]);
   c.rooms.forEach(r=>L.push(['el nombre de una sala',r.n[1]],['el rótulo de una sala',r.n[2]]));
   c.clues.forEach(x=>{if(x.tx)L.push(['una declaración',x.tx])});(c.amb||[]).forEach(a=>L.push(['una frase de ambiente',a.tx]));
   pzUsed(c).map(pzGet).filter(Boolean).forEach(d=>L.push(['el nombre de la pieza «'+d.n+'»',d.n]));return L}
@@ -39,7 +39,10 @@ function comAv(a,d=0){if(a==null)return null;if(typeof a==='number')return Numbe
   if(typeof a==='object'){const o={};Object.keys(a).slice(0,30).forEach(k=>{if(/^\w{1,16}$/.test(k))o[k]=comAv(a[k],d+1)});return o}return null}
 const COM_CT=new Set(['given','room','row','col','on','adj','edge','rhas','corner','half','rowobj','colobj','same','north','west','diag','count']);
 const comOk=k=>typeof k==='string'&&(/^u_p[0-9a-z]{4,16}$/.test(k)||(!!OB[k]&&k!=='testigo'&&k!=='sangre'&&!k.startsWith('u_')));
-function comClue(x,N,nR,w,liar){if(!x||typeof x!=='object'||!COM_CT.has(x.t))return null;const o={t:x.t};
+function comClue(x,N,nR,w,liar,wit){if(x&&typeof x==='object'&&x.t==='wit'){ // declaración del testigo: p = a quién vio
+    const p=comInt(x.p,1,N-1);if(!wit||p===null||!ED_WITK.some(k=>k[0]===x.k)||x.lie)return null;const o={t:'wit',p,k:x.k,neg:!!x.neg};if(o.neg&&'nswe'.includes(o.k))return null;
+    if(x.m)o.m=1;if(x.tx){const t=comTxt(x.tx,220).trim();if(t)o.tx=t}return o}
+  if(!x||typeof x!=='object'||!COM_CT.has(x.t))return null;const o={t:x.t};
   const f={p:[-1,w?N:N-1],q:[0,w?N:N-1],R:[0,nR-1],cell:[0,N*N-1],v:[0,N-1],k:[0,N*N]};
   for(const k in f)if(x[k]!=null){const v=comInt(x[k],f[k][0],f[k][1]);if(v===null)return null;o[k]=v}
   if(x.o!=null){if(!comOk(x.o))return null;o.o=x.o}if(x.d!=null){if(!['n','s','e','w'].includes(x.d))return null;o.d=x.d}
@@ -63,9 +66,16 @@ function comCase(r){const no=k=>{comWhy=k;return null};comWhy=0;try{if(!r||typeo
   const rm=r.mech&&typeof r.mech==='object'?r.mech:{},mech={};
   if(rm.weapon&&typeof rm.weapon==='object'){const w=ED_WEAPONS.find(x=>x[0]===rm.weapon.name),cell=comInt(rm.weapon.cell,0,NN-1);if(!w||cell===null)return no(13);mech.weapon={name:w[0],icon:w[1],cell}}
   if(rm.liar!=null){const l=comInt(rm.liar,1,N-1);if(l===null)return no(13);mech.liar=l}
-  if(mech.weapon||mech.liar!=null)c.mech=mech;
-  const cl=x=>comClue(x,N,rooms.length,!!mech.weapon,mech.liar!=null);c.clues=(Array.isArray(r.clues)?r.clues:[]).slice(0,90).map(cl);if(c.clues.some(x=>!x))return no(9);
-  c.reserve=(Array.isArray(r.reserve)?r.reserve:[]).slice(0,90).map(cl).filter(Boolean);
+  // entrega 5: testigo (nombre, sexo, retrato y casilla) e indicios (dueño, rasgo de la lista del juego, casilla y tipo); sus frases se rehacen aquí (edEvSync)
+  if(rm.wit&&typeof rm.wit==='object'){const cell=comInt(rm.wit.cell,0,NN-1),name=comTxt(rm.wit.name,34).trim(),g=rm.wit.g==='f'?'f':'m';if(cell===null||!name)return no(15);
+    let av=comAv(rm.wit.av);if(!av||typeof av!=='object'||Array.isArray(av))av=edAv(g,name,'');mech.wit={cell,name,g,av}}
+  if(rm.ev!=null){if(!Array.isArray(rm.ev)||!rm.ev.length||rm.ev.length>ED_EVMAX)return no(16);
+    mech.ev=rm.ev.map(e=>{const p=comInt(e&&e.p,1,N-1),cell=comInt(e&&e.cell,0,NN-1),t=e&&typeof e.trait==='string'&&edTrait(e.trait),k=e&&['adj','room'].includes(e.k)?e.k:null;return p===null||cell===null||!t||!k?null:{p,trait:t[0],cell,k}});
+    if(mech.ev.some(x=>!x))return no(16)}
+  if(mech.weapon||mech.liar!=null||mech.wit||mech.ev)c.mech=mech;
+  const cl=x=>comClue(x,N,rooms.length,!!mech.weapon,mech.liar!=null,!!mech.wit),noEv=a=>(Array.isArray(a)?a:[]).filter(x=>!(x&&x.t==='ev'));
+  c.clues=noEv(r.clues).slice(0,90).map(cl);if(c.clues.some(x=>!x))return no(9);
+  c.reserve=noEv(r.reserve).slice(0,90).map(cl).filter(Boolean);edEvSync(c);
   c.amb=(Array.isArray(r.amb)?r.amb:[]).slice(0,30).map(a=>({p:comInt(a&&a.p,0,N-1),tx:comTxt(a&&a.tx,220).trim()})).filter(a=>a.p!==null&&a.tx);
   if(edIssues(c).some(x=>x[0]==='err'))return no(10);
   c.reserve=c.reserve.filter(x=>!x.lie);if(mech.liar!=null&&c.clues.filter(x=>x.lie).length!==1)return no(14);
@@ -78,7 +88,7 @@ function comPieces(pz){const ret=comRetired(),bad=[];Object.values(pz&&typeof pz
   if(!pzGet(d.id))pzReg(d,true)});return bad}
 // miniplano del caso para la lista: salas por colores, sin personas
 // letras de las mecánicas, como en los códigos de expediente (A arma, M mentiroso…); viajan en el miniplano (m.mc), que el Apps Script ya devuelve tal cual
-const comMec=c=>{const M=c.mech||{};return(M.weapon?'A':'')+(M.liar!=null?'M':'')};
+const comMec=c=>{const M=c.mech||{};return(M.weapon?'A':'')+(M.liar!=null?'M':'')+(M.wit?'T':'')+(M.ev&&M.ev.length?'P':'')};
 const COM_MECN={A:'Arma',M:'Mentiroso',R:'Contrarreloj',T:'Testigo',P:'Pistas físicas',C:'Coartadas',H:'Una hora antes'};
 const comMecTags=mc=>String(mc||'').split('').filter(k=>COM_MECN[k]).map(k=>`<span class="mecb">${COM_MECN[k]}</span>`).join('');
 const comMini=c=>({N:c.N,r:c.room.map((x,i)=>c.mask[i]?x.toString(36):'.').join(''),th:c.rooms.map(r=>r.th)});

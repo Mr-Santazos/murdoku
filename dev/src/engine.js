@@ -314,11 +314,14 @@ function generate0(diff,seed,scen,opts={}){
   if(opts.weapon&&opts.weapon.cell!=null){const w=opts.weapon.cell;G.weapon={name:opts.weapon.name,icon:opts.weapon.icon,cell:w};pos.push(w)} // creador: arma colocada por el autor
   else if(opts.weapon){const ws=nbs(N,pos[G.murderer]).filter(j=>room[j]===vr&&!pos.includes(j)&&!G.ov[j]);const w=pick(ws);if(!canStand(G.obj[w]))G.obj[w]=null;
     const wp=pick(WEAPONS[scen]||WEAPONS.casa);G.weapon={name:wp[0],icon:wp[1],cell:w};pos.push(w)}
-  if(opts.wit){const occ=new Set(pos),vr2=room[pos[0]];
+  if(opts.wit&&opts.wit.cell!=null){const w=opts.wit.cell;G.obj[w]='testigo';G.witness={cell:w,name:opts.wit.name,g:opts.wit.g,av:opts.wit.av}} // creador: testigo colocado por el autor
+  else if(opts.wit){const occ=new Set(pos),vr2=room[pos[0]];
     const cand=G.cells.filter(i=>!occ.has(i)&&!G.obj[i]&&room[i]!==vr2&&!G.ov[i]&&nbs(N,i).some(j=>G.mask[j]&&!occ.has(j)));
     if(cand.length){const w=pick(cand),wn=pick(WIT_NAMES[scen]||WIT_NAMES[SC&&SC.dress]||WIT_NAMES.def);G.obj[w]='testigo';G.witness={cell:w,name:wn[0],g:wn[1],av:avatar(wn[1],wn[0])}}}
-  if(opts.ev){const uq=()=>TRAITS.some(t=>range(N).filter(p=>p>0&&t[3](G.people[p].av)).length===1);for(let k=0;k<40&&!uq();k++){const p=1+ri(N-1),x=G.people[p];const a=avatar(x.g,x.name);if(x.av.cy)a.cy=x.av.cy;x.av=a}}
-  if(opts.ev){const occ=new Set(pos),tr=TRAITS.map(t=>[t,range(N).filter(p=>p>0&&t[3](G.people[p].av))]).filter(x=>x[1].length===1);
+  const evFix=Array.isArray(opts.ev); // creador: indicios colocados por el autor ({p,trait,cell,k})
+  if(evFix){G.evidence=opts.ev.map((x,k)=>{const t=TRAITS.find(t=>t[0]===x.trait);return{cell:x.cell,trait:t[0],label:t[1],gen:t[2],kind:x.k,p:x.p,n:k+1}});if(!G.evidence.length)delete G.evidence}
+  if(opts.ev&&!evFix){const uq=()=>TRAITS.some(t=>range(N).filter(p=>p>0&&t[3](G.people[p].av)).length===1);for(let k=0;k<40&&!uq();k++){const p=1+ri(N-1),x=G.people[p];const a=avatar(x.g,x.name);if(x.av.cy)a.cy=x.av.cy;x.av=a}}
+  if(opts.ev&&!evFix){const occ=new Set(pos),tr=TRAITS.map(t=>[t,range(N).filter(p=>p>0&&t[3](G.people[p].av))]).filter(x=>x[1].length===1);
     G.evidence=[];const usedP=new Set();
     for(const [t,[p]] of shuffle(tr)){if(usedP.has(p)||G.evidence.length>=2)continue;
       const kind=rnd()<.5?'adj':'room';const near=kind==='adj'?nbs(N,pos[p]).concat(nbs(N,pos[p]).flatMap(j=>nbs(N,j))).filter((j,k,a)=>a.indexOf(j)===k&&Math.max(Math.abs(Math.floor(j/N)-Math.floor(pos[p]/N)),Math.abs(j%N-pos[p]%N))<=1):G.cells.filter(j=>room[j]===room[pos[p]]);
@@ -417,7 +420,7 @@ function customScore(G){const[known,fx]=deduce(G,G.clues),m=G.murderer;
 // opts: layout, obj, pos (solución del autor), people, victim, target ('facil'|'medio'|'dificil'), N
 function generateCustom(seed,opts){if(opts.pieces)for(const k in opts.pieces)regPiece(k,opts.pieces[k]);const want={facil:1,medio:2,dificil:3}[opts.target]||2,base=CFG[opts.target]||CFG.medio;
   const cfg={...base,N:opts.N,given:true,label:'Creado'};let best=null,bs=-1e9;
-  for(let k=0;k<10;k++){const G=generate0('creador',seed+k*7919,undefined,{layout:opts.layout,obj:opts.obj,pos:opts.pos,people:opts.people,victim:opts.victim,cfg,fixed:opts.fixed,...(opts.weapon?{weapon:opts.weapon}:{})});if(!G)return null;
+  for(let k=0;k<10;k++){const G=generate0('creador',seed+k*7919,undefined,{layout:opts.layout,obj:opts.obj,pos:opts.pos,people:opts.people,victim:opts.victim,cfg,fixed:opts.fixed,...(opts.weapon?{weapon:opts.weapon}:{}),...(opts.wit?{wit:opts.wit}:{}),...(opts.ev?{ev:opts.ev}:{})});if(!G)return null;
     G.doors=[];const u=unique(G,G.clues,80000),e=estimateDiff(G,G.clues),ms=customScore(G);G.est=e;
     const sc=(u?100:0)+(ms<0?-30:ms*2)-Math.abs(Math.min(e.level,4)-want)*8;
     if(sc>bs){best=G;bs=sc}if(u&&ms>=Math.ceil((G.N-2)*.6)&&e.level===want)break}

@@ -10,8 +10,8 @@ const edM=c=>c.mech||{};
 // la solución completa: personas y, si hay arma, su casilla al final (como G.pos en una partida)
 const edSol=c=>{const W=edM(c).weapon;return W?c.pos.concat([W.cell]):c.pos.slice()};
 // texto corto de las mecánicas del caso: «arma (el candelabro), mentiroso (Ana)»
-const edMechTxt=c=>{const M=edM(c),L=[];if(M.weapon)L.push(`arma (${M.weapon.name})`);if(M.liar!=null&&c.ppl[M.liar-1])L.push(`mentiroso (${edPeople(c)[M.liar].name})`);return L.join(', ')};
-function edMechTidy(c){if(c.mech&&!c.mech.weapon&&c.mech.liar==null)delete c.mech}
+const edMechTxt=c=>{const M=edM(c),L=[];if(M.weapon)L.push(`arma (${M.weapon.name})`);if(M.liar!=null&&c.ppl[M.liar-1])L.push(`mentiroso (${edPeople(c)[M.liar].name})`);if(M.wit)L.push(`testigo (${String(M.wit.name||'').trim()||'sin nombre'})`);if(M.ev)L.push(M.ev.length===1?'pistas físicas (1 indicio)':`pistas físicas (${M.ev.length} indicios)`);return L.join(', ')};
+function edMechTidy(c){if(c.mech&&!c.mech.weapon&&c.mech.liar==null&&!c.mech.wit&&!c.mech.ev)delete c.mech}
 const edMurd=c=>{if(c.pos[0]<0)return-1;const vr=c.room[c.pos[0]],m=range(c.N).filter(p=>p&&c.pos[p]>=0&&c.room[c.pos[p]]===vr);return m.length===1?m[0]:-1};
 // casillas donde puede estar el arma: sala del cadáver, libres y pegadas al asesino (no en diagonal)
 function edWCells(c,pos){pos=pos||c.pos;const m=edMurd({...c,pos});if(m<0)return[];const vr=c.room[pos[0]];
@@ -30,7 +30,8 @@ function edMechIssues(c,L,nm2){const M=edM(c),N=c.N,W=M.weapon;
   if(M.liar!=null){if(!(M.liar>=1&&M.liar<N))L.push(['err','Elige quién es el mentiroso (pestaña «Mecánicas»).']);
     else if(lies.length>1)L.push(['err','Solo puede haber una mentira.']);
     else if(lies.length&&lies[0].p!==M.liar)L.push(['err',`La mentira tiene que ser una declaración de ${nm2(M.liar)}, el mentiroso.`])}
-  else if(lies.length)L.push(['err','Hay una declaración marcada como mentira, pero el mentiroso está desactivado.'])}
+  else if(lies.length)L.push(['err','Hay una declaración marcada como mentira, pero el mentiroso está desactivado.']);
+  edWitIssues(c,L,nm2)}
 // solucionador con la regla del mentiroso: se prueba cada declaración como la falsa (negada) y se suman las soluciones
 function edSolveM(g,cl,limit,budget){if(!g.opts||!g.opts.liar){const r=solve(g,cl,limit,budget);r.sols=r.sols||[];return r}
   const out={count:0,complete:true,sols:[],sol:null};
@@ -73,8 +74,14 @@ function edMec(p){const c=ED,M=edM(c),N=c.N,P=edPeople(c),W=M.weapon;G=edGame(c)
     <h3 class="sec">Su mentira</h3>${lie?`<div class="edcard ${holds(G,lie,G.pos)?'err':'ok'}"><p><b>${esc(txt(lie))}</b></p>${lie.tx?`<small class="edlog">Lo que comprueba el juego: ${esc(edAutoTxt(lie))}</small>`:''}<p>${holds(G,lie,G.pos)?'✕ Es verdad en tu solución: una mentira tiene que ser falsa.':'✓ Es falsa en tu solución.'}</p></div>`:'<p class="note">Todavía no la has escrito.</p>'}
     <div class="tools"><button class="btn pri" id="emLw">${lie?'✎ Cambiar la mentira':'✎ Escribir la mentira'}</button><button class="btn" id="emLs">${lie?'Proponer otra':'Proponer una'}</button></div>
     <p class="note">Todas las demás declaraciones, también las otras de ${esc(P[M.liar].low)}, tienen que ser verdad. La comprobación en vivo resuelve el caso como quien juega: probando cada declaración como la falsa. Si con alguna sale otra solución, añade declaraciones o pulsa «Completar automáticamente» en «Declaraciones».</p>`}
+  h+=edMecWitHTML(c)+edMecEvHTML(c);
   p.innerHTML=h;
   p.querySelectorAll('[data-mk]').forEach(b=>b.onclick=()=>{const k=b.dataset.mk;c.mech=c.mech||{};
+    if(k==='wit'){const nw=c.clues.filter(x=>x.t==='wit').length;if(c.mech.wit){const go=()=>{delete c.mech.wit;c.clues=c.clues.filter(x=>x.t!=='wit');c.reserve=c.reserve.filter(x=>x.t!=='wit');edMechTidy(c);edRecheck(true);edMec(p)};
+        if(nw)confirmBox('¿Quitar al testigo?',`Se borrarán sus ${nw} declaraciones.`,'Quitar','Cancelar',go);else go();return}
+      const nm=edWitNames(c)[0],cs=edWitCells(c);c.mech.wit={name:nm[0],g:nm[1],av:edAv(nm[1],nm[0],c.dress),cell:cs.length?pick(cs):-1};edRecheck(true);edMec(p);return}
+    if(k==='ev'){if(c.mech.ev){const go=()=>{delete c.mech.ev;edMechTidy(c);edRecheck(true);edMec(p)};if(c.mech.ev.length)confirmBox('¿Quitar las pistas físicas?',`Se borrarán ${c.mech.ev.length>1?'los '+c.mech.ev.length+' indicios':'el indicio'} del plano.`,'Quitar','Cancelar',go);else go();return}
+      c.mech.ev=[];edEvSel=0;edRecheck(true);edMec(p);return}
     if(k==='weapon'){if(c.mech.weapon){const go=()=>{delete c.mech.weapon;c.clues=c.clues.filter(x=>x.p!==N&&x.q!==N);c.reserve=c.reserve.filter(x=>x.p!==N&&x.q!==N);edMechTidy(c);edRecheck(true);edMec(p)};
         if(nW)confirmBox('¿Quitar el arma?',`Se borrarán las ${nW} declaraciones sobre ella.`,'Quitar','Cancelar',go);else go();return}
       const ws=WEAPONS[c.out?(c.bg||'').replace(/Bg$/,''):'casa']||WEAPONS.casa,w=ws[0];c.mech.weapon={name:w[0],icon:w[1],cell:edWCells(c)[0]??-1};edRecheck(true);edMec(p);return}
@@ -87,8 +94,131 @@ function edMec(p){const c=ED,M=edM(c),N=c.N,P=edPeople(c),W=M.weapon;G=edGame(c)
   const el=$('#emL');if(el)el.onclick=e=>{const b=e.target.closest('[data-lp]');if(!b)return;const q=+b.dataset.lp;if(q===M.liar)return;
     const go=()=>{M.liar=q;c.clues=c.clues.filter(x=>!x.lie);edRecheck(true);edMec(p)};if(lie)confirmBox('¿Cambiar de mentiroso?',`Se borrará la mentira de ${esc(P[M.liar].low)}.`,'Cambiar','Cancelar',go);else go()};
   const lw=$('#emLw');if(lw)lw.onclick=()=>edClueSheet(lie?c.clues.indexOf(lie):null,{lie:true});
+  edMecWitBind(p,c);edMecEvBind(p,c);
   const ls=$('#emLs');if(ls)ls.onclick=()=>{if(edChk&&edChk.state==='err'){say(edChk.iss.find(x=>x[0]==='err')[1],true);return}ls.disabled=true;ls.textContent='Buscando…';
     setTimeout(()=>{const r=edLieSuggest(c);if(!r){say('No se me ocurre ninguna mentira para esta persona.',true);edMec(p);return}
       c.clues=c.clues.filter(x=>!x.lie);c.clues.push({...r.x,lie:1});let msg='Propuesta: «'+txt(r.x)+'».';
       if(!r.ok&&c.clues.some(x=>x.t!=='given'&&!x.lie)){const n=edLiarFix(c);msg+=n>0?` He añadido ${n} declaración${n>1?'es':''} de la reserva para que siga teniendo una sola solución.`:n<0?' Con ella el caso admite más de una solución: añade declaraciones o pulsa «Completar automáticamente».':''}
       edRecheck(true);edMec(p);say(msg)},30)}}
+
+/* ===================== Entrega 5: testigo y pistas físicas =====================
+   c.mech.wit={cell,name,g,av}: el testigo no es sospechoso; ocupa su casilla (en la partida, el objeto 'testigo') pero no
+   fila ni columna, y no puede estar en la sala de la víctima. Sus declaraciones son t:'wit' con p = la persona que vio
+   y k = room|near|row|col (con neg) o n|s|w|e (sin neg), las mismas frases que usa el generador.
+   c.mech.ev=[{p,trait,cell,k:'adj'|'room'}]: indicios numerados (n = posición+1, máx. 3). Cada uno es de un sospechoso
+   que se reconoce por un rasgo de su retrato que no tiene nadie más (TRAITS). Su declaración t:'ev' va en c.clues y se
+   rehace sola desde c.mech.ev (edEvSync, en cada comprobación). */
+const ED_EVMAX=3;
+const ED_WITK=[['room',H=>`Lo vio (o no) en su misma ${H}`],['near',()=>'Lo vio (o no) a dos casillas o menos'],['row',()=>'Lo vio (o no) en su misma fila'],['col',()=>'Lo vio (o no) en su misma columna'],
+  ['n',()=>'Lo vio más al norte'],['s',()=>'Lo vio más al sur'],['w',()=>'Lo vio más al oeste'],['e',()=>'Lo vio más al este']];
+const edTrait=k=>TRAITS.find(t=>t[0]===k);
+const edHasT=(t,a)=>{try{return!!(a&&t[3](a))}catch(e){return false}};
+// rasgos que solo tiene un sospechoso: los que puede delatar un indicio
+function edTraits(c){const P=edPeople(c);return TRAITS.map(t=>[t,range(c.N).filter(p=>p>0&&edHasT(t,P[p].av))]).filter(x=>x[1].length===1).map(([t,[p]])=>({t,p}))}
+const edWitP=W=>({name:cap(W.name||'el testigo'),tag:'Testigo',g:W.g,color:'#6c7a89',bg:'#c9ccd5',av:W.av});
+function edWitNames(c){const k=c.out?(c.bg||'').replace(/Bg$/,''):'',seen=new Set();return(WIT_NAMES[k]||[]).concat(WIT_NAMES[c.dress]||[],WIT_NAMES.def).filter(([n])=>!seen.has(n)&&seen.add(n))}
+const edCheb=(N,a,b)=>Math.max(Math.abs(Math.floor(a/N)-Math.floor(b/N)),Math.abs(a%N-b%N));
+// casillas libres de personas, arma, testigo e indicios (salvo el indicio k)
+function edBusyCells(c,skipEv){const M=edM(c),s=new Set(c.pos.filter(i=>i>=0));if(M.weapon&&M.weapon.cell>=0)s.add(M.weapon.cell);if(M.wit&&M.wit.cell>=0)s.add(M.wit.cell);
+  (M.ev||[]).forEach((e,k)=>{if(k!==skipEv&&e.cell>=0)s.add(e.cell)});return s}
+// dónde puede estar el testigo: en el mapa, sin muebles, libre y fuera de la sala de la víctima
+function edWitCells(c){const M=edM(c),b=edBusyCells(c),vr=c.pos[0]>=0?c.room[c.pos[0]]:-1;if(M.wit&&M.wit.cell>=0)b.delete(M.wit.cell);
+  return range(c.N*c.N).filter(i=>c.mask[i]&&!c.obj[i]&&!b.has(i)&&c.room[i]!==vr)}
+// dónde puede estar el indicio k: libre, sin nada que bloquee y, según el tipo, alrededor de su dueño o en su sala
+function edEvCells(c,k){const e=edM(c).ev[k],o=c.pos[e.p];if(!(o>=0))return[];const b=edBusyCells(c,k);
+  return range(c.N*c.N).filter(i=>c.mask[i]&&!b.has(i)&&!(c.obj[i]&&!canStand(c.obj[i]))&&(e.k==='adj'?edCheb(c.N,i,o)<=1:c.room[i]===c.room[o]))}
+// las declaraciones de los indicios salen de c.mech.ev (una por indicio colocado)
+function edEvSync(c){const E=edM(c).ev||[];c.reserve=c.reserve.filter(x=>x.t!=='ev');
+  c.clues=c.clues.filter(x=>x.t!=='ev').concat(E.map((e,k)=>e.cell>=0?{t:'ev',p:e.p,e:e.cell,k:e.k,n:k+1}:null).filter(Boolean))}
+function edWitIssues(c,L,nm2){const M=edM(c),W=M.wit,N=c.N,H=edHab(c),err=t=>L.push(['err',t]);
+  if(W){const w=W.cell;if(!String(W.name||'').trim())err('El testigo no tiene nombre (pestaña «Mecánicas»).');
+    if(!(w>=0))err('Coloca al testigo en el plano (pestaña «Mecánicas»).');
+    else if(!c.mask[w])err('El testigo está fuera del mapa.');
+    else{const p=c.pos.indexOf(w);if(p>=0)err(`El testigo está en la misma casilla que ${nm2(p)}: nadie más pudo estar en su casilla.`);
+      else if(M.weapon&&M.weapon.cell===w)err('El testigo está en la casilla del arma.');
+      else if(c.obj[w])err(`El testigo está sobre ${OB[c.obj[w]][1]}: tiene que estar en una casilla sin muebles.`);
+      else if(c.pos[0]>=0&&c.room[w]===c.room[c.pos[0]])err(`El testigo no puede estar en la ${H} de la víctima: habría visto el crimen.`)}}
+  else if(c.clues.some(x=>x.t==='wit'))err('Hay declaraciones del testigo, pero el testigo está desactivado.');
+  const E=M.ev||[],own=edTraits(c),P=edPeople(c);if(E.length>ED_EVMAX)err(`Como mucho, ${ED_EVMAX} indicios.`);
+  if(M.ev&&!M.ev.length)err('Añade al menos un indicio (pestaña «Mecánicas») o desactiva las pistas físicas.');
+  E.forEach((e,k)=>{const n=k+1,t=edTrait(e.trait);if(!t||!(e.p>=1&&e.p<N)||!['adj','room'].includes(e.k)){err(`El indicio ${n} está mal: bórralo y vuelve a crearlo.`);return}
+    const u=own.find(x=>x.t[0]===e.trait);
+    if(!u||u.p!==e.p){err(`El indicio ${n} (${t[1]}) ya no señala solo a ${nm2(e.p)}: ${edHasT(t,P[e.p].av)?'otro sospechoso tiene el mismo rasgo en su retrato':'su retrato ya no tiene ese rasgo'}. Cambia el retrato o el indicio.`);return}
+    if(E.some((f,j)=>j<k&&f.trait===e.trait))err(`Los indicios ${E.findIndex(f=>f.trait===e.trait)+1} y ${n} son iguales.`);
+    const i=e.cell,o=c.pos[e.p];if(!(i>=0)){err(`Coloca el indicio ${n} en el plano (pestaña «Mecánicas»).`);return}
+    if(!c.mask[i])err(`El indicio ${n} está fuera del mapa.`);
+    else if(c.pos.includes(i))err(`El indicio ${n} está en la casilla de ${nm2(c.pos.indexOf(i))}: tiene que quedar libre.`);
+    else if(M.weapon&&M.weapon.cell===i)err(`El indicio ${n} está en la casilla del arma.`);
+    else if(W&&W.cell===i)err(`El indicio ${n} está en la casilla del testigo.`);
+    else if(c.obj[i]&&!canStand(c.obj[i]))err(`El indicio ${n} está sobre ${OB[c.obj[i]][1]}, que no se puede pisar.`);
+    else if(E.some((f,j)=>j<k&&f.cell===i))err(`Los indicios ${E.findIndex(f=>f.cell===i)+1} y ${n} están en la misma casilla.`);
+    else if(o>=0&&!(e.k==='adj'?edCheb(N,i,o)<=1:c.room[i]===c.room[o]))err(`El indicio ${n} tiene que estar ${e.k==='adj'?'en una de las casillas que rodean a':'en la misma '+H+' que'} ${nm2(e.p)}, su dueño.`)});
+  if(c.clues.some(x=>x.lie&&(x.t==='wit'||x.t==='ev')))err('La mentira tiene que ser una declaración del mentiroso, no del testigo ni un indicio.')}
+// valores que hacen verdadera una declaración del testigo
+function edWitDef(g,p,k){const N=g.N,w=g.witness.cell,i=g.pos[p],r=Math.floor(i/N),q=i%N,wr=Math.floor(w/N),wc=w%N;
+  if('nswe'.includes(k)){const ok={n:r<wr,s:r>wr,w:q<wc,e:q>wc};if(!ok[k])k=['n','s','w','e'].find(d=>ok[d])||'n';return{t:'wit',p,k,neg:false}}
+  const x={t:'wit',p,k,neg:false};x.neg=!holds(g,x,g.pos);return x}
+// da a un sospechoso un retrato con un rasgo que no tenga nadie más (como hace el generador), sin estropear los indicios que ya hay
+function edGiveTrait(c){const E=edM(c).ev||[],okE=()=>{const o=edTraits(c);return E.every(e=>o.some(x=>x.t[0]===e.trait&&x.p===e.p))},
+    free=()=>edTraits(c).filter(x=>!E.some(e=>e.trait===x.t[0])),before=new Set(free().map(x=>x.p)),tk=new Set(E.map(e=>e.p)),cand=range(c.N).filter(p=>p>0&&!tk.has(p)&&!before.has(p));
+  for(let t=0;t<120&&cand.length;t++){const p=cand[Math.floor(Math.random()*cand.length)],x=c.ppl[p-1],old=x.av;x.av=edAv(x.g,x.name,c.dress);
+    if(okE()&&free().some(o=>!before.has(o.p)))return p;x.av=old}return 0}
+
+/* ---- secciones de la pestaña ---- */
+let edEvSel=0;
+function edMecWitHTML(c){const M=edM(c),W=M.wit,N=c.N,H=edHab(c),tg=(k,on,l,d)=>`<button class="tg${on?' on':''}" data-mk="${k}" aria-pressed="${on}"><b>${l}</b><span>${d}</span></button>`;
+  let h=`<div class="menu edmec">${tg('wit',!!W,'Testigo ocular','Alguien que no es sospechoso vio cosas desde su sitio. No ocupa fila ni columna, pero nadie más pudo estar en su casilla.')}</div>`;
+  if(!W)return h;const cells=edWitCells(c),nw=c.clues.filter(x=>x.t==='wit').length;
+  h+=`<div class="edp" id="emWp"><button class="edav" id="emWa" title="Otro aspecto" aria-label="Otro aspecto">${avatarSVG(edWitP(W))}<i>🎲</i></button><div class="edpf">
+    <input class="edin" id="emWname" value="${esc(W.name||'')}" maxlength="34" placeholder="la doncella" aria-label="Nombre del testigo">
+    <div class="edseg sm" id="emWg"><button class="tab${W.g!=='f'?' on':''}" data-wg="m">Testigo (él)</button><button class="tab${W.g==='f'?' on':''}" data-wg="f">Testigo (ella)</button></div></div></div>
+    <div class="edchips" id="emWs">${edWitNames(c).slice(0,8).map(([n,g])=>`<button class="edchip add" data-wn="${esc(n)}" data-wg2="${g}"><b>${esc(n)}</b></button>`).join('')}</div>
+    <p class="note">Con artículo, como saldrá en el texto: «${esc(cap(W.name||'la doncella'))} vio a…».</p>
+    <h3 class="sec">¿Dónde estaba?</h3><p class="tipb">${W.cell>=0?`${esc(cap(W.name||'El testigo'))} está en <b>${cellTxt(W.cell)}</b>. `:''}${cells.length?`Toca una de las casillas marcadas: libres, sin muebles y fuera de la ${H} de la víctima.`:`No queda ninguna casilla libre y sin muebles fuera de la ${H} de la víctima.`}</p>
+    <div class="board edboard" id="emWB">${edBoardHTML(c,edSol(c),new Set(cells),'#1f8a4c')}</div>
+    <p class="note">${nw?`${esc(cap(W.name||'El testigo'))} tiene ${nw} declaración${nw>1?'es':''}.`:'Todavía no ha dicho nada.'} Dice dónde vio a cada sospechoso respecto a su sitio: en su ${H}, cerca, en su fila o columna, más al norte…</p>
+    <div class="tools"><button class="btn pri" id="emWw" ${W.cell>=0?'':'disabled'}>✎ Escribir lo que vio</button></div>`;
+  return h}
+function edMecWitBind(p,c){const M=edM(c),W=M.wit,re=()=>{edRecheck(true);edMec(p)};if(!W)return;
+  const nmI=$('#emWname');nmI.oninput=()=>{W.name=nmI.value;edRecheck()};nmI.onchange=()=>{W.name=nmI.value.trim();re()};
+  $('#emWa').onclick=()=>{W.av=edAv(W.g,W.name,c.dress);edSave();$('#emWa').innerHTML=avatarSVG(edWitP(W))+'<i>🎲</i>'};
+  $('#emWg').onclick=e=>{const b=e.target.closest('[data-wg]');if(!b||b.dataset.wg===W.g)return;W.g=b.dataset.wg;W.av=edAv(W.g,W.name,c.dress);re()};
+  $('#emWs').onclick=e=>{const b=e.target.closest('[data-wn]');if(!b)return;W.name=b.dataset.wn;if(W.g!==b.dataset.wg2){W.g=b.dataset.wg2;W.av=edAv(W.g,W.name,c.dress)}re()};
+  $('#emWB').onclick=e=>{const t=e.target.closest('[data-c]');if(!t)return;const i=+t.dataset.c,ok=edWitCells(c).includes(i);
+    if(i===W.cell){W.cell=-1;re();return}
+    if(!ok){const H=edHab(c),b=edBusyCells(c);say(!c.mask[i]?'Esa casilla está fuera del mapa.':b.has(i)?'Esa casilla está ocupada.':c.obj[i]?`Ahí hay ${OB[c.obj[i]][1]}: el testigo tiene que estar en una casilla sin muebles.`:`El testigo no puede estar en la ${H} de la víctima.`,true);return}
+    W.cell=i;re()};
+  $('#emWw').onclick=()=>edClueSheet(null,{wit:true})}
+function edMecEvHTML(c){const M=edM(c),E=M.ev,N=c.N,H=edHab(c),P=edPeople(c),tg=(k,on,l,d)=>`<button class="tg${on?' on':''}" data-mk="${k}" aria-pressed="${on}"><b>${l}</b><span>${d}</span></button>`;
+  let h=`<div class="menu edmec">${tg('ev',!!E,'Pistas físicas','Indicios numerados en el plano. Cada uno es de un solo sospechoso, que se reconoce por su retrato: ceniza de pipa, una patilla de gafas, pelos de barba…')}</div>`;
+  if(!E)return h;if(edEvSel>=E.length)edEvSel=Math.max(0,E.length-1);
+  h+=E.map((e,k)=>{const t=edTrait(e.trait)||TRAITS[0],sel=k===edEvSel;return`<div class="edcard edev${sel?' on':''}" data-ek="${k}"><div class="edevh"><span class="mi"><svg viewBox="0 0 60 60">${evMarker(k+1)}</svg></span><b>Indicio ${k+1}: ${esc(t[1])}</b><button class="edx" data-ex="${k}" aria-label="Quitar el indicio">✕</button></div>
+    <p class="edevw"><span class="mi">${avatarSVG(P[e.p])}</span>De ${esc(P[e.p].low)}${e.cell>=0?` · en ${cellTxt(e.cell)}`:' · <b>sin colocar</b>'}</p>
+    <div class="edseg sm" data-ekk="${k}"><button class="tab${e.k==='adj'?' on':''}" data-v="adj">Su dueño, alrededor</button><button class="tab${e.k==='room'?' on':''}" data-v="room">Su dueño, en esa ${H}</button></div>
+    ${sel?'':`<div class="tools"><button class="btn sm" data-es="${k}">Colocar en el plano</button></div>`}</div>`}).join('');
+  if(E.length){const cells=edEvCells(c,edEvSel),e=E[edEvSel];
+    h+=`<h3 class="sec">¿Dónde estaba el indicio ${edEvSel+1}?</h3><p class="tipb">${cells.length?`Toca una de las casillas marcadas: ${e.k==='adj'?'las de alrededor de':'las de la '+H+' de'} ${esc(P[e.p].low)}, libres.`:c.pos[e.p]<0?`Primero coloca a ${esc(P[e.p].low)} en el plano.`:`No queda ninguna casilla libre ${e.k==='adj'?'alrededor de':'en la '+H+' de'} ${esc(P[e.p].low)}.`}</p>
+    <div class="board edboard" id="emEB">${edBoardHTML(c,edSol(c),new Set(cells),'#c9a000')}</div>`}
+  h+=E.length<ED_EVMAX?`<div class="tools"><button class="btn pri" id="emEa">+ Añadir un indicio</button></div>`:'';
+  h+=`<p class="note">Quien juegue verá cada indicio en el plano con su frase: «Indicio 1: ceniza de pipa, encontrada en B3. Su dueño estuvo en una de las casillas que lo rodean». No le dice de quién es: tiene que descubrirlo mirando los retratos. Las frases de los indicios salen solas en «Declaraciones».</p>`;
+  return h}
+function edMecEvBind(p,c){const M=edM(c),E=M.ev,re=()=>{edRecheck(true);edMec(p)};if(!E)return;
+  p.querySelectorAll('[data-ex]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();E.splice(+b.dataset.ex,1);if(edEvSel>=E.length)edEvSel=Math.max(0,E.length-1);re()});
+  p.querySelectorAll('[data-es]').forEach(b=>b.onclick=()=>{edEvSel=+b.dataset.es;edMec(p);const B=$('#emEB');if(B)B.scrollIntoView({block:'center',behavior:'smooth'})});
+  p.querySelectorAll('[data-ekk]').forEach(s=>s.onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;const k=+s.dataset.ekk,x=E[k];if(x.k===b.dataset.v)return;x.k=b.dataset.v;edEvSel=k;
+    if(x.cell>=0&&!edEvCells(c,k).includes(x.cell)){const cs=edEvCells(c,k);x.cell=cs.length?pick(cs):-1}re()});
+  const eb=$('#emEB');if(eb)eb.onclick=e=>{const t=e.target.closest('[data-c]');if(!t)return;const i=+t.dataset.c,x=E[edEvSel];if(!x)return;
+    if(i===x.cell){x.cell=-1;re();return}
+    if(!edEvCells(c,edEvSel).includes(i)){const H=edHab(c),P=edPeople(c);say(!c.mask[i]?'Esa casilla está fuera del mapa.':edBusyCells(c,edEvSel).has(i)?'Esa casilla está ocupada: el indicio tiene que quedar libre.':c.obj[i]&&!canStand(c.obj[i])?`Ahí hay ${OB[c.obj[i]][1]}.`:`Tiene que estar ${x.k==='adj'?'alrededor de':'en la '+H+' de'} ${P[x.p].low}, su dueño.`,true);return}
+    x.cell=i;re()};
+  const ea=$('#emEa');if(ea)ea.onclick=()=>edEvAddSheet(p)}
+function edEvAddSheet(p){const c=ED,M=edM(c),E=M.ev,P=edPeople(c);sheetStack=[];
+  const draw=()=>{const used=new Set(E.map(e=>e.trait)),L=edTraits(c).filter(x=>!used.has(x.t[0])).sort((a,b)=>a.p-b.p);
+    sheet('Añadir un indicio',`<p>Elige qué se encontró. Solo salen los rasgos que tiene <b>un único</b> sospechoso en su retrato, para que el indicio lo señale a él.</p>
+      <div class="hm edadd">${L.length?L.map(({t,p:q})=>`<button data-et="${t[0]}"><span class="mi">${avatarSVG(P[q])}</span><b>${esc(cap(t[1]))}</b><small>De ${esc(P[q].low)}</small></button>`).join(''):'<p class="note">Ningún sospechoso tiene en su retrato un rasgo propio (pipa, monóculo, gafas, barba, moño…) que no comparta con otro.</p>'}</div>
+      <div class="tools"><button class="btn" id="eeG">${L.length?'Otro sospechoso con rasgo propio':'Dar un rasgo propio a alguien'}</button><button class="btn" data-close>Cancelar</button></div>
+      <p class="note">Cambia al azar el retrato de un sospechoso hasta que tenga algo que no tenga nadie más. También puedes cambiar los retratos en «Personas» (🎲) o elegir otro vestuario: con el de época salen pipas, monóculos, perlas y tocados.</p>`);
+    $('#mbox').querySelectorAll('[data-et]').forEach(b=>b.onclick=()=>{const o=edTraits(c).find(x=>x.t[0]===b.dataset.et);if(!o)return;const x={p:o.p,trait:o.t[0],cell:-1,k:'adj'};E.push(x);edEvSel=E.length-1;
+      let cs=edEvCells(c,edEvSel);if(!cs.length){x.k='room';cs=edEvCells(c,edEvSel)}if(cs.length)x.cell=pick(cs);closeSheet();edRecheck(true);edMec(p);say(`Indicio ${E.length}: ${o.t[1]}, de ${P[o.p].low}.${x.cell>=0?' Lo he puesto en '+cellTxt(x.cell)+'; tócalo en el plano para moverlo.':''}`)});
+    $('#eeG').onclick=()=>{const q=edGiveTrait(c);if(q){edSave();draw();say(`He cambiado el retrato de ${edPeople(c)[q].low}.`)}else say('No lo he conseguido: prueba a cambiar algún retrato en «Personas».',true)}};
+  draw()}

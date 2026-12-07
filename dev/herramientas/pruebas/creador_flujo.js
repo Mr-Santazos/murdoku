@@ -1,4 +1,4 @@
-// Recorrido del creador de casos con puppeteer-core (al final, entrega 4: arma y mentiroso): genera un caso del bosque, borra declaraciones hasta que haya varias soluciones,
+// Recorrido del creador de casos con puppeteer-core (al final, entrega 4: arma y mentiroso; entrega 5: testigo y pistas físicas): genera un caso del bosque, borra declaraciones hasta que haya varias soluciones,
 // añade una, rompe la solución, regenera, lo prueba y lo gana, y abre el editor en estilo pixel. Capturas en /tmp/shots.
 // Usa /tmp/dbg.html: copia de dev/murdoku.html con window.__dbg={g:()=>G,s:()=>S,win:()=>{S.place=G.pos.slice();check()},ed:()=>ED,chk:()=>edChk} antes de function draw(){
 const p=require('/tmp/pp/node_modules/puppeteer-core');const W=ms=>new Promise(r=>setTimeout(r,ms));
@@ -61,4 +61,48 @@ await click('[data-et="plano"]');await click('[data-tool="ppl"]');await shot('43
 await click('[data-et="probar"]');await click('#edPlay');await shot('44-intro-mec');await click('#bPlay');await W(300);
 await pg.evaluate(()=>__dbg.win());await W(500);{const m=await pg.evaluate(()=>__dbg.g().murderer);await pg.click(`#mbox .acc [data-p="${m}"]`)};await W(600);await shot('45-ganado-mec');
 await click('#eBack');
+// ---- entrega 5: testigo y pistas físicas ----
+{const st=()=>pg.evaluate(()=>__dbg.chk().state),busy=async()=>{for(let k=0;k<40&&await pg.evaluate(()=>__dbg.ev('edBusy'));k++)await W(300);await W(600)},
+  msg=()=>pg.evaluate(()=>document.querySelector('#status').textContent),tap=async(sel,j)=>{await pg.evaluate((s,j)=>document.querySelector(`${s} [data-c="${j}"]`).dispatchEvent(new MouseEvent('click',{bubbles:true})),sel,j);await W(350)};
+await pg.evaluate(()=>{localStorage.setItem('murdoku-theme',JSON.stringify('clasico'))});await pg.reload();await W(800);
+// desde el código de un caso con testigo y pistas: se conservan
+await click('[data-go="creador"]');await click('#edGen');await pg.evaluate(()=>{document.querySelector('#egC').value='TP-ME-1947-04242'});await click('#egCgo');await W(3000);
+console.log('desde código TP: mech',await pg.evaluate(()=>JSON.stringify(__dbg.ed().mech)),'estado',await st(),'decl. testigo',await pg.evaluate(()=>__dbg.ed().clues.filter(x=>x.t==='wit').length),'indicios',await pg.evaluate(()=>__dbg.ed().clues.filter(x=>x.t==='ev').length),'aviso:',await msg());
+await click('[data-et="mec"]');await full('50-mec-desde-codigo');await click('[data-et="decl"]');await full('51-decl-desde-codigo');
+// un caso sin mecánicas: activar testigo y pistas a mano
+await pg.evaluate(()=>creadorHome());await W(400);await click('#edGen');await click('[data-k="medio"]');await pg.evaluate(()=>{document.querySelector('#egS').value='04242'});await click('#egGo');await W(1800);
+await click('[data-et="mec"]');await click('[data-mk="wit"]');console.log('con testigo',await st(),await pg.evaluate(()=>JSON.stringify({...__dbg.ed().mech.wit,av:0})));
+const vic=await pg.evaluate(()=>{const c=__dbg.ed();return c.pos[0]});await tap('#emWB',vic);console.log('testigo en la casilla de la víctima:',await msg());
+const wcs=await pg.evaluate(()=>__dbg.ev('edWitCells(ED)'));await tap('#emWB',wcs[0]);console.log('testigo en',await pg.evaluate(()=>__dbg.ed().mech.wit.cell),'=',wcs[0]);
+await pg.evaluate(()=>document.querySelectorAll('#emWs [data-wn]')[1].click());await W(300);console.log('nombre',await pg.evaluate(()=>__dbg.ed().mech.wit.name));
+await full('52-mec-testigo');
+await click('#emWw');await shot('53-hoja-testigo');
+console.log('falsa no se guarda:',await pg.evaluate(()=>{const n=document.querySelector('#ecWn');const on=n.querySelector('.tab.on').dataset.v;n.querySelector(`[data-v="${on==='1'?'0':'1'}"]`).click();return document.querySelector('#ecOk').disabled}));
+await pg.evaluate(()=>{const n=document.querySelector('#ecWn');n.querySelector('.tab:not(.on)').click()});await W(200);
+await pg.evaluate(()=>{const s=document.querySelector('#ecWk');s.value='near';s.dispatchEvent(new Event('change'))});await W(200);await shot('54-hoja-testigo-cerca');
+await click('#ecOk');console.log('añadida:',await msg(),'estado',await st());
+// pistas físicas
+await click('[data-mk="ev"]');console.log('pistas sin indicios',await st(),await pg.evaluate(()=>__dbg.chk().iss.filter(x=>x[0]==='err').map(x=>x[1]).join(' | ')));
+await click('#emEa');await shot('55-hoja-indicio');
+if(!await pg.$('#mbox [data-et]')){await click('#eeG');console.log('rasgo propio:',await msg())}
+await pg.evaluate(()=>document.querySelector('#mbox [data-et]').click());await W(500);console.log('indicio:',await msg(),JSON.stringify(await pg.evaluate(()=>__dbg.ed().mech.ev)));
+await click('#emEa');if(!await pg.$('#mbox [data-et]')){await click('#eeG');console.log('rasgo propio:',await msg())}await pg.evaluate(()=>{const b=document.querySelector('#mbox [data-et]');if(b)b.click();else closeSheet()});await W(500);
+// segundo indicio: en la misma sala
+await pg.evaluate(()=>document.querySelector('[data-ekk="1"] [data-v="room"]')&&document.querySelector('[data-ekk="1"] [data-v="room"]').click());await W(400);
+const ec=await pg.evaluate(()=>__dbg.ev('edEvCells(ED,edEvSel).filter(i=>i!==ED.mech.ev[edEvSel].cell)'));if(ec.length)await tap('#emEB',ec[ec.length-1]);
+console.log('indicios',JSON.stringify(await pg.evaluate(()=>__dbg.ed().mech.ev)),'estado',await st());await full('56-mec-pistas');
+// generar con todo
+await click('[data-et="decl"]');await click('#edAuto');await busy();console.log('regenerado',await st(),await msg());
+console.log('testigo',await pg.evaluate(()=>__dbg.ed().clues.filter(x=>x.t==='wit').length),'indicios',await pg.evaluate(()=>__dbg.ed().clues.filter(x=>x.t==='ev').length));await full('57-decl-testigo-pistas');
+for(let k=0;k<12;k++){if(await st()==='multi')break;await pg.evaluate(()=>{const b=[...document.querySelectorAll('[data-del]')];b[0].click()});await W(400)}
+console.log('tras borrar',await st());if(await pg.$('#edFill')){await click('#edFill');await busy();console.log('completado',await st(),await msg())}
+await click('[data-et="plano"]');await click('[data-tool="ppl"]');
+const wcell=await pg.evaluate(()=>__dbg.ed().mech.wit.cell);await pg.evaluate(j=>{const t=document.querySelector(`#edBoard [data-c="${j}"]`);const q=t.getBoundingClientRect();t.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,clientX:q.x+q.width/2,clientY:q.y+q.height/2}))},wcell);await W(300);console.log('persona sobre el testigo:',await msg());
+await shot('58-plano');
+await click('[data-et="probar"]');await click('#edPlay');await full('59-intro');await click('#bPlay');await W(400);await full('60-partida');
+await pg.evaluate(()=>__dbg.win());await W(500);{const m=await pg.evaluate(()=>__dbg.g().murderer);await pg.click(`#mbox .acc [data-p="${m}"]`)};await W(600);await shot('61-ganado');
+await click('#eBack');
+// romper un indicio cambiando el retrato de su dueño
+console.log('retrato cambiado:',await pg.evaluate(()=>__dbg.ev("(()=>{const c=ED,e=c.mech.ev[0],x=c.ppl[e.p-1];for(let k=0;k<200;k++){x.av=edAv(x.g,x.name,c.dress);if(!edTraits(c).some(o=>o.t[0]===e.trait&&o.p===e.p))break}edRecheck(true);return edChk.iss.filter(x=>x[0]==='err').map(x=>x[1]).join(' | ')})()")));
+}
 console.log('ERR',errs);await b.close()})();
