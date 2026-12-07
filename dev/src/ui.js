@@ -922,7 +922,7 @@ function chapterFinal(){
 const BOOK_K='murdoku-cuaderno';
 const motiveOf=g=>MOTIVES[(Math.abs(Math.imul(g.seed+2*7919,2654435761))%1e6)%MOTIVES.length];
 function addNotebook(t,pts){const b=store.get(BOOK_K,[]),m=G.murderer,pm=G.people[m],ix=G.bookId?b.findIndex(x=>x.id===G.bookId):-1,prev=ix>=0?b.splice(ix,1)[0]:{};
-  b.push({...prev,id:G.bookId||prev.id||Date.now().toString(36),st:'closed',code:G.code||'',d:Date.now(),sc:G.com?'':G.scen||'',lv:lvKey(G),title:bookTitle(G),...(G.com?{com:1}:{}),
+  b.push({...prev,id:G.bookId||prev.id||Date.now().toString(36),st:'closed',code:G.code||'',d:Date.now(),sc:G.com?'':G.scen||'',lv:lvKey(G),title:bookTitle(G),...(G.com?{com:1,mec:G.comMec||''}:{}),
     diff:G.com?'Comunidad':CFG[G.diff].label,who:{name:pm.name,tag:pm.tag,ini:pm.ini,color:pm.color,bg:pm.bg,g:pm.g,av:pm.av},victim:G.victim,place:roomTxt(G.room[G.pos[0]]),
     weapon:G.weapon?G.weapon.name:'',motive:motiveOf(G),t,relax:!!G.opts.relax,pts,h:S.hints+S.dd});
   store.set(BOOK_K,b.slice(-300))}
@@ -930,7 +930,7 @@ const bookTitle=g=>g.com?(g.ctitle||'Caso de la comunidad'):g.chapter?`Caso por 
 function bookOpen(){const b=store.get(BOOK_K,[]);let e=G.code?b.filter(x=>x.code===G.code).pop():null;
   // si el caso ya está en el cuaderno (abierto, resuelto o perdido) no se vuelve a añadir
   if(e){if(e.st==='saved')e.st='open';if(e.st==='open')e.d=Date.now();G.bookId=e.id;store.set(BOOK_K,b);return}
-  if(!e){e={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),st:'open',code:G.code||'',sc:G.com?'':G.scen||'',lv:lvKey(G),title:bookTitle(G),diff:G.com?'Comunidad':CFG[G.diff].label,...(G.com?{com:1}:{}),fav:!!b.find(x=>x.code&&x.code===G.code&&x.fav)};b.push(e)}
+  if(!e){e={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),st:'open',code:G.code||'',sc:G.com?'':G.scen||'',lv:lvKey(G),title:bookTitle(G),diff:G.com?'Comunidad':CFG[G.diff].label,...(G.com?{com:1,mec:G.comMec||''}:{}),fav:!!b.find(x=>x.code&&x.code===G.code&&x.fav)};b.push(e)}
   e.d=Date.now();G.bookId=e.id;store.set(BOOK_K,b.slice(-300))}
 function bookMark(st){const b=store.get(BOOK_K,[]),e=b.find(x=>x.id===G.bookId);if(e&&e.st!=='closed'){e.st=st;e.d=Date.now();store.set(BOOK_K,b)}}
 function favList(){const seen=new Set();return store.get(BOOK_K,[]).filter(x=>x.fav&&x.code&&!seen.has(x.code)&&seen.add(x.code)).map(x=>({code:x.code,title:x.title,d:x.d}))}
@@ -942,13 +942,13 @@ function playCode(code){if(/^COM-/i.test(code)){comOpen(code);return}const r=par
 let nbF='all',nbQ={tipo:'',dif:'',mec:'',est:''};
 const DAILY_LVS=['BO','AL','CI','PU','CE','FE'];
 function nbInfo(x){const c=(x.code||'').toUpperCase(),p=c.split('-').map((s,k)=>k===1&&/^[A-Z]{2}2$/.test(s)?s.slice(0,2):s),o={tipo:'normal',dif:'',mec:[],est:''};
-  if(/^COM-/.test(c))o.tipo='comunidad';else if(/^Caso por cap/i.test(x.title||''))o.tipo='capitulos';
+  if(/^COM-/.test(c)){o.tipo='comunidad';o.known=typeof x.mec==='string';o.mec=o.known?x.mec.split(''):[]}else if(/^Caso por cap/i.test(x.title||''))o.tipo='capitulos';
   else if(/^Caso del d/i.test(x.title||'')||DAILY_LVS.includes(p[1]))o.tipo='diario';else if(x.sc)o.tipo='especial';
   if(p.length===4&&!/^COM/.test(c)){o.mec=p[0]==='HOM'?[]:p[0].split('');const y=+p[2];o.est=Object.keys(CODE_YEARS).find(t=>y>=CODE_YEARS[t][0]&&y<=CODE_YEARS[t][1])||'';
     o.dif={FA:'facil',ME:'medio',DI:'dificil'}[p[1]]||''}
   if(!o.dif&&o.tipo==='normal')o.dif={'Fácil':'facil','Medio':'medio','Difícil':'dificil'}[x.diff]||'';return o}
 const nbStyleName=k=>(THEMES_UI.find(t=>t[0]===k)||[])[1]||({acuarela:'Acuarela',plano:'Plano de arquitecto',grabado:'Grabado de periódico',gotico:'Gótico',western:'Western'})[k]||k;
-function nbMatch(x){const i=nbInfo(x);return(!nbQ.tipo||i.tipo===nbQ.tipo)&&(!nbQ.dif||i.dif===nbQ.dif)&&(!nbQ.mec||(nbQ.mec==='none'?(x.code&&!i.mec.length&&i.tipo!=='comunidad'):i.mec.includes(nbQ.mec)))&&(!nbQ.est||i.est===nbQ.est)}
+function nbMatch(x){const i=nbInfo(x);return(!nbQ.tipo||i.tipo===nbQ.tipo)&&(!nbQ.dif||i.dif===nbQ.dif)&&(!nbQ.mec||(nbQ.mec==='none'?(x.code&&!i.mec.length&&(i.tipo!=='comunidad'||i.known)):i.mec.includes(nbQ.mec)))&&(!nbQ.est||i.est===nbQ.est)}
 function nbFilterHTML(b){const sel=(k,l,opts)=>`<label><span>${l}</span><select data-nbq="${k}"><option value="">${k==='mec'?'Cualquiera':'Todos'}</option>${opts.map(([v,t])=>`<option value="${v}"${nbQ[k]===v?' selected':''}>${t}</option>`).join('')}</select></label>`;
   const ests=[...new Set(b.map(x=>nbInfo(x).est).filter(Boolean))],act=Object.values(nbQ).filter(Boolean).length;
   return`<details class="nbfilt"${act?' open':''}><summary>Filtrar${act?` · ${act} activo${act>1?'s':''}`:''}</summary><div class="nbfg">

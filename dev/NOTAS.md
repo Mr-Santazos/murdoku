@@ -25,7 +25,7 @@ Genera `dev/murdoku.html` (claude.ai) y `index.html` (GitHub). No editar esos do
   - `estilos.js`: los cinco estilos exclusivos del diario (`DAILY_STYLES`): sus entradas en `BT`, conversión de colores (`fx`, `bgfx`, `furn`), capas extra (`defs`, `post`) y rótulos de zona (`PILLS`).
   - `render.js`: dibujo del tablero (`boardSVG`), avatares (`avatarSVG`, `cyberize`, `retroize`, `pixelize`), estilos del tablero (`BT`, `setBoardTheme`), peones y cadáver.
   - `ui.js`: toda la interfaz (inicio, menús, partida, cuaderno, estadísticas, ranking, códigos de expediente, cuaderno y favoritos).
-  - `creador.js`, `piezas.js`, `declaraciones.js`, `comunidad.js`: el creador de casos (editor y comprobación en vivo; pintor de piezas y galería; pestaña Declaraciones con las guiadas y el ambiente; casos de la comunidad). `build.py` y `build_gh.py` los meten, en ese orden, **dentro del bloque principal de `ui.js`**, justo antes del `start();` final, para que vean `G`, `S`, `store`, `sheet`, `layout`, etc.
+  - `creador.js`, `piezas.js`, `declaraciones.js`, `mecanicas.js`, `comunidad.js`: el creador de casos (editor y comprobación en vivo; pintor de piezas y galería; pestaña Declaraciones con las guiadas y el ambiente; pestaña Mecánicas; casos de la comunidad). `build.py` y `build_gh.py` los meten, en ese orden, **dentro del bloque principal de `ui.js`**, justo antes del `start();` final, para que vean `G`, `S`, `store`, `sheet`, `layout`, etc.
 - Orden de los scripts: motor = `ob_old` + `ob_new` + `engine` + `data2` + `diario`; dibujo = `px` + `render` + `estilos`; interfaz = `ui` (con `creador` dentro). Lo que se declara con `const` dentro de `ui.js` vive en un bloque y no se ve desde los otros scripts (por eso `DAILY_STYLES` está en `estilos.js`).
 - **La cabecera HTML y TODO el CSS** están al principio de `dev/murdoku.html`, hasta `<script id="eng">`. `build.py` reutiliza esa cabecera; para tocar estilos se edita esa parte de `dev/murdoku.html` y se reconstruye.
 - `build_gh.py` toma `ui.js` y le cambia el bloque del ranking de Claude por el de Google Sheets (lo saca de `dev/gh/ui_gh.js`, la versión anterior ya construida), añade el botón de instalar, el service worker y los favoritos en la nube (`cloudFavs`).
@@ -139,7 +139,7 @@ Entrada: botón «Creador de casos» en la portada y en «Nuevo caso» (`go('cre
 - **Declaraciones automáticas**: `generate('creador',seed,undefined,opts)` → `generateCustom` (se ejecuta en el worker con `genAsync`). Usa `generate0` con `opts.layout`, `opts.obj`, `opts.pos` (solución fija), `opts.people`, `opts.victim` y `opts.cfg` (CFG de la dificultad pedida con el N del caso); prueba 10 semillas y se queda con la de solución única, asesino deducido al final (`customScore`) y nivel estimado igual al pedido. La reserva sirve para «Añadir declaración» (marca con ★ las que descartan la otra solución) y para las pistas al jugar. Se pueden borrar declaraciones una a una (pasan a la reserva).
 - **Probar**: `edPlay()` monta la partida con `G.test=true` (no guarda partida, ni estadísticas, ni cuaderno); al acusar bien sale `edWin` con tiempo, pistas y el cierre narrado; «Salir» o «Volver al editor» vuelven a la pestaña Probar (`edBack`). Solo se puede probar con solución única.
 - Cambios en el motor que **no alteran** ningún caso existente (comprobado con 70 casos de todos los niveles, mecánicas, especiales y diario): `solve` devuelve también `sols` (hasta `limit` soluciones), `generate0` acepta `opts.cfg` y `opts.pos`, y `generate` despacha `'creador'`.
-- Sin mecánicas (arma, testigo…) en los casos creados, de momento.
+- Mecánicas en los casos creados: desde la entrega 4 (ver «Mecánicas especiales en el creador»).
 
 ## Creador de casos: lo que hay (entrega 2)
 
@@ -176,7 +176,7 @@ Todo en `comunidad.js` (prefijo `com`), con ganchos pequeños en `ui.js`, `cread
 - **Filtro de palabras** (`COM_BAD` en el juego y `MALAS` en el script, misma lista): minúsculas, sin tildes, ñ = ny, números típicos por letras (0→o, 4→a…) y letras repetidas juntadas; palabras enteras o raíces con `*`. Se aplica al publicar (títulos, nombres, oficios, salas, historia, declaraciones con texto propio, ambiente, nombres de piezas) y la lista oculta los títulos o autores que no pasen.
 - Script v3 (`dev/gh/Codigo.gs`): reglas `casos`, `piezas`, `valoraciones` (1–5, solo con el id propio, no los casos propios: error `propio`) y `jugadas`, acción `comunidad`, `retirados_`, vistas legibles y `malas_`. Probado en node con un simulador de Apps Script (`dev/herramientas/pruebas/gas.js`).
 
-## Mecánicas especiales en el creador (plan acordado el 7-12-2026; entregas 4, 5 y 6)
+## Mecánicas especiales en el creador (plan acordado el 7-12-2026; entregas 4, 5 y 6; la 4 HECHA)
 
 Objetivo: que el creador permita montar casos con las mecánicas del juego, que se respeten al probar, al publicar en la comunidad y al jugar, y que «Partir del código de un caso» conserve las mecánicas del original (hoy se descartan: `edFromGame` filtra `lie`, `wit`, `ev` y `was`, y se avisa con un `say`).
 
@@ -190,7 +190,7 @@ Principios comunes a las tres entregas:
 - Los casos con mecánicas deben mostrarse en la comunidad con sus etiquetas (como las de los casos generados) y el cuaderno debe filtrarlos por mecánica.
 - Forma de trabajar de siempre: enseñar capturas, esperar «Publica y sube» antes de publicar el artifact y hacer push.
 
-Entrega 4 · Mentiroso y arma
+Entrega 4 · Mentiroso y arma (HECHA, ver «Mecánicas en el creador: lo que hay»)
 - Mentiroso: elegir qué sospechoso miente; sus declaraciones se marcan como falsas (`lie`) y el editor le ayuda a escribirlas (que de verdad no se cumplan). Comprobar solución única con la regla del mentiroso.
 - Arma: colocar el arma en una casilla del plano (`G.weapon`) y permitir declaraciones sobre ella, con las mismas frases que usa el generador.
 - Abrir desde código un caso con A o M conserva la mecánica.
@@ -205,9 +205,27 @@ Entrega 6 · Coartadas, una hora antes y contrarreloj
 - Contrarreloj: ordenar las muertes y comprobar, como `setupReloj`, que el caso sigue teniendo una sola solución a medida que los muertos se llevan sus declaraciones.
 - Abrir desde código un caso con C, H o R conserva la mecánica.
 
+## Mecánicas en el creador: lo que hay (entrega 4)
+
+Todo en `mecanicas.js` (pestaña «Mecánicas», entre Historia y Declaraciones), con ganchos en `creador.js`, `declaraciones.js`, `comunidad.js` y `ui.js`.
+
+- **Datos:** `c.mech={weapon:{name,icon,cell},liar:p}`; sin mecánicas no hay `c.mech` (`edMechTidy` lo borra si queda vacío), así que los casos anteriores no cambian. `edGame` pone `g.weapon` y añade su casilla al final de `g.pos` (el arma es la «persona» N, como en una partida) y `g.opts.liar`. `edSol(c)` = solución completa (personas + arma). En el editor, `holds` se llama siempre con `g.pos`.
+- **Arma:** interruptor; se elige de `ED_WEAPONS` (todas las de `WEAPONS`, sin repetir, con su icono de `WICON`). Se coloca tocando el plano de la pestaña (marca en verde las casillas válidas: `edWCells`) o con la ficha «Arma» de la herramienta Personas del Plano. `edMechIssues` (dentro de `edIssues`) exige: colocada, libre, pisable, en la sala de la víctima y pegada al asesino (`nbs`, sin diagonal). Al poner a alguien encima, al sacar la casilla del mapa o al poner un mueble que bloquea, se avisa o se quita. «Colocar al azar» también la coloca. Declaraciones sobre el arma: las del generador (`on`, `adj`, `edge`, `north`/`west` con `p:N` o `q:N`; `ED_WTYPES`), escritas a mano eligiendo «Arma» como quien lo dice o generadas. Al quitar el arma se borran sus declaraciones.
+- **Mentiroso:** misma regla que el juego: exactamente una declaración (salvo la casilla del cadáver) es falsa. El autor elige quién miente (`mech.liar`) y escribe su mentira: en la hoja guiada, con el mentiroso, «Dice la verdad / Es su mentira» (`lie:1`, tiene que ser falsa en la solución; `edFalse` busca la variante falsa de la declaración elegida); solo una mentira, y si se escribe otra sustituye a la anterior. «Proponer una» (`edLieSuggest`): como el generador (sala, junto a un objeto, más al norte que otro), prueba hasta 8 y prefiere una que deje solución única; si no, completa con la reserva. La mentira se ve en el editor con la etiqueta roja «mentira» y no pasa a la reserva al borrarla. Sin mentira, estado `nolie` («Falta la mentira»).
+- **Comprobación:** `edSolveM` (con mentiroso: una `solve` por hipótesis, con la declaración negada (`negate`) y las demás ciertas, y se suman las soluciones; sin mentiroso, `solve` tal cual). `edCheck`: `r.false` = las que no se cumplen o la mentira si es verdad; `multi` si salen 2+ soluciones (aunque alguna hipótesis agote el presupuesto), luego `big`, `none`, `ok`/`other`. Dificultad con `estimateDiff` sin la mentira. Tarda unos pocos ms.
+- **Generar / Completar:** `edAuto` manda el arma fija a `generateCustom` (`opts.weapon` con `cell`) y no manda la mentira como fija; después la vuelve a poner y `edLiarFix` añade declaraciones de la reserva hasta que, sea cual sea la falsa, solo quepa la solución del autor (como el bucle del generador). «Completar» con mentiroso y verdaderas ya únicas solo hace `edLiarFix`.
+- **Partir del código de un caso:** `edFromGame` conserva el arma (`g.weapon`) y el mentiroso (`liar` = quien dice la declaración `lie`); sus declaraciones y reserva se quedan. Testigo, pistas, «una hora antes» (y coartadas/contrarreloj) siguen sin pasar: el aviso lo dice.
+- **Probar:** `edPlay` lleva `opts.liar` y el hueco del arma en `S.place`; la pestaña Probar muestra las mecánicas (`edMechTxt`).
+- **Motor** (no cambia ningún caso: `version1_igual.js` con 63 casos de v1 y los mismos con `v:2`, 0 distintos): `generate0` acepta `opts.weapon={name,icon,cell}` (arma fija; el antiguo `weapon:true` sigue igual), `generateCustom` lo pasa, y `solve` también rellena `sols` cuando hay arma.
+- **Comunidad:** el caso publicado lleva `c.mech`; `comCase` lo sanea (arma solo de `ED_WEAPONS` y casilla en rango; mentiroso 1..N−1; `comClue` admite `p`/`q` = N solo con arma y en los tipos de arma, y `lie` solo con mentiroso; exactamente una mentira; todas ciertas salvo la mentira, que debe ser falsa; `edSolveM` con solución única que es la del autor). `comSig` añade `c.mech` solo si existe (las huellas de los casos ya publicados no cambian). Las letras de las mecánicas (`comMec`: A, M…) viajan en el miniplano, `m.mc`, porque el Apps Script v3 devuelve `m` tal cual en la acción `comunidad`: no hace falta tocar el script. La lista y la ficha muestran las etiquetas (`comMecTags`, clase `.mecb`). `comPlay` pone `opts.liar` y `G.comMec`.
+- **Cuaderno:** las entradas de la comunidad guardan `mec` (letras, '' si no hay) al abrir, al cerrar y al guardar desde la ficha (`comKeep`); `nbInfo` las usa y el filtro «Mecánica» las encuentra (también «Sin mecánicas» para las que tienen `mec`; las antiguas, sin el campo, no salen en ese filtro).
+- Pruebas: final de `creador_flujo.js` (arma, casillas válidas, mentira a mano, regenerar, completar con mentiroso, Personas con arma, probar y ganar) y de `com_claude.js` (abrir `AM-ME-1947-04242` en el creador, publicar, etiquetas, jugar, filtro del cuaderno, casos manipulados rechazados).
+
 ## Pruebas
 
 `dev/herramientas/pruebas/` tiene ejemplos con puppeteer-core y Chrome (rutas absolutas del entorno original: ajustar `executablePath`, la ruta de `node_modules` y los ficheros de fuentes de @fontsource). Para el caso diario, en una copia de depuración: `await __dbg.ng('diario',{seed:4242},'bosque')` con el estilo puesto antes con `applyTheme('grabado',false)`. Para depurar se inyecta en una copia del HTML un objeto `window.__dbg` sustituyendo `function draw(){` por `window.__dbg={g:()=>G,s:()=>S,draw:()=>draw(),ng:(d,o,sc)=>newGame(d,sc||"",o)};function draw(){`.
+
+Las pruebas usan `/tmp/pp/node_modules/puppeteer-core` y `/usr/bin/google-chrome`; `com_gh.js` necesita una copia de `gas.js` en `/tmp/pp/gas.js`.
 
 Copias de depuración: `dev/herramientas/pruebas/copia_depuracion.sh` (crea `/tmp/dbg.html` y `/tmp/dbg_gh.html` con `__dbg`, incluido `__dbg.ev(código)` para evaluar dentro del bloque de `ui.js`). Comunidad: `com_gh.js` (dos jugadores contra el Apps Script real ejecutado en node con `gas.js`; publicar, palabra prohibida, explorar, filtros, ficha, jugar, continuar tras recargar, valorar, abrir por código, cuaderno, favoritos, retirar desde la hoja; con `node com_gh.js /ruta/al/script_viejo.gs` prueba el modo sin acción `comunidad`) y `com_claude.js` (base de datos falsa con dos usuarios y el dueño; moderación).
 

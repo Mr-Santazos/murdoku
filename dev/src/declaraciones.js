@@ -7,7 +7,10 @@ const edAutoTxt=x=>txt({...x,tx:''});
 const edKey=x=>[x.t,x.p,x.q,x.R,x.o,x.v,x.d,x.k,!!x.neg].join('|');
 const edHab=c=>c.out?'zona':'habitación';
 const edObjs=c=>[...new Set(c.obj.filter(o=>o&&o!=='testigo'&&o!=='sangre'&&OB[o]))].sort((a,b)=>OB[a][0].localeCompare(OB[b][0],'es'));
-function edTypes(c){const H=edHab(c);return[
+// lo que se puede decir del arma: lo mismo que usa el generador
+const ED_WTYPES=['on','adj','edge','north','west'];
+function edTypes(c,w){const H=edHab(c);if(w)return[['on','Estaba (o no) sobre un objeto','Dónde estaba'],['adj','Estaba (o no) junto a un objeto','Dónde estaba'],['edge',c.out?'Estaba (o no) en el linde del mapa':'Estaba (o no) junto a una pared exterior','Dónde estaba'],
+  ['north','Estaba más al norte que una persona','Otra persona'],['west','Estaba más al oeste que una persona','Otra persona']];return[
   ['room',`Estaba (o no) en una ${H}`,'Dónde estaba'],['row','Estaba en una fila','Dónde estaba'],['col','Estaba en una columna','Dónde estaba'],
   ['half','Estaba en una mitad del plano','Dónde estaba'],['edge',c.out?'Estaba (o no) en el linde del mapa':'Estaba (o no) junto a una pared exterior','Dónde estaba'],['corner',`Estaba (o no) en una esquina de su ${H}`,'Dónde estaba'],
   ['on','Estaba (o no) sobre un objeto','Objetos'],['adj','Estaba (o no) junto a un objeto','Objetos'],['rhas',`Estaba en una ${H} con (o sin) un objeto`,'Objetos'],
@@ -16,7 +19,7 @@ function edTypes(c){const H=edHab(c);return[
   ['west','Estaba más al oeste que otra persona','Otra persona'],['diag','Estaba (o no) en diagonal junto a otra persona','Otra persona']]}
 // valores iniciales: los que hacen verdadera la declaración en la solución del autor, para que solo tenga que retocar
 function edDefaults(c,g,t,p){const N=c.N;if(p<0)return{t:'count',p:-1,R:0,k:range(N).filter(q=>g.room[c.pos[q]]===0).length,neg:false};
-  const i=c.pos[p],r=Math.floor(i/N),k=i%N,R=g.room[i],objs=edObjs(c),oth=range(N).filter(q=>q!==p);
+  const i=g.pos[p],r=Math.floor(i/N),k=i%N,R=g.room[i],objs=edObjs(c),oth=range(N).filter(q=>q!==p&&(p<N||q));
   const firstObj=(test,list=objs)=>{const a=list.find(test);return a?[a,false]:list.length?[list[0],true]:null};
   switch(t){
   case'room':return{t,p,R,neg:false};case'row':return{t,p,v:r};case'col':return{t,p,v:k};
@@ -27,14 +30,14 @@ function edDefaults(c,g,t,p){const N=c.N;if(p<0)return{t:'count',p:-1,R:0,k:rang
   case'rhas':{const f=firstObj(o=>roomHas(g,R,o));return f&&{t,p,o:f[0],neg:f[1]}}
   case'rowobj':case'colobj':{const f=firstObj(o=>lineHas(g,i,o,t==='colobj'));return f&&{t,p,o:f[0],neg:f[1]}}
   case'same':{const q=oth.find(q=>q&&g.room[c.pos[q]]===R);return{t,p,q:q!=null?q:oth.find(q=>q)||oth[0],neg:q==null}}
-  case'north':{const q=oth.find(q=>Math.floor(c.pos[q]/N)>r);return{t,p,q:q!=null?q:oth[0]}}
-  case'west':{const q=oth.find(q=>c.pos[q]%N>k);return{t,p,q:q!=null?q:oth[0]}}
+  case'north':{const q=oth.find(q=>Math.floor(g.pos[q]/N)>r);return{t,p,q:q!=null?q:oth[0]}}
+  case'west':{const q=oth.find(q=>g.pos[q]%N>k);return{t,p,q:q!=null?q:oth[0]}}
   case'diag':{const q=oth.find(q=>Math.abs(Math.floor(c.pos[q]/N)-r)===1&&Math.abs(c.pos[q]%N-k)===1);return{t,p,q:q!=null?q:oth[0],neg:q==null}}}
   return null}
 
 /* ---- pestaña ---- */
 function edDecl(p){const c=ED,r=edChk||edCheck();G=edGame(c);c.amb=c.amb||[];
-  const P=G.people,fal=new Set(r.false),groups=[[-1,'Hechos comprobados']].concat(P.map((x,k)=>[k,k?x.name:'La víctima'])),busy=edBusy;
+  const P=G.people,fal=new Set(r.false),groups=[[-1,'Hechos comprobados']].concat(P.map((x,k)=>[k,k?x.name:'La víctima']),G.weapon?[[c.N,cap(G.weapon.name)+' · el arma']]:[]),busy=edBusy,liar=edM(c).liar;
   let head='';
   if(r.state==='err')head=`<div class="edcard err"><b>Antes de las declaraciones, termina el plano:</b><ul>${r.iss.filter(x=>x[0]==='err').map(x=>`<li>${esc(x[1])}</li>`).join('')}</ul></div>`;
   else if(r.state==='ok'){const e=r.est;head=`<div class="edcard ok"><b>✓ El caso tiene una única solución, y es la tuya.</b><p>Dificultad estimada: <b>${ED_LV[e.level-1]}</b>. Un detective que deduce paso a paso lo resuelve en ${e.rounds} ronda${e.rounds===1?'':'s'} de deducción${e.trials?` y necesita probar ${e.trials} hipótesis`:' sin tantear'}${e.stuck?', pero alguna casilla solo sale probando a fondo':''}.</p></div>`}
@@ -44,13 +47,14 @@ function edDecl(p){const c=ED,r=edChk||edCheck();G=edGame(c);c.amb=c.amb||[];
       <button class="btn sm" id="edAltB">${edAltOn?'Ocultar el plano':'Ver en el plano'}</button>${edAltOn?`<div class="board edalt">${edBoardHTML(c,alt,new Set(diff.map(k=>alt[k])))}</div>`:''}
       <p class="note">${r.state==='multi'?'Escribe una declaración que descarte la otra solución, pulsa «Completar automáticamente» o añade una de la reserva.':'Revisa las declaraciones marcadas en rojo: no se cumplen en tu solución.'}</p></div>`;G=edGame(c)}
   else if(r.state==='none')head=`<div class="edcard err"><b>✕ Ninguna colocación cumple todas las declaraciones a la vez.</b><p>${fal.size?'Las marcadas en rojo no se cumplen en tu solución: corrígelas, bórralas o vuelve a generarlas.':'Revisa las declaraciones.'}</p></div>`;
+  else if(r.state==='nolie')head=`<div class="edcard warn"><b>Falta la mentira.</b><p>${esc(P[liar].name)} es el mentiroso: escribe la declaración falsa que dice, o deja que el juego te proponga una.</p><div class="tools"><button class="btn pri sm" id="edLieW">✎ Escribir la mentira</button><button class="btn sm" id="edLieM">Ir a «Mecánicas»</button></div></div>`;
   else if(r.state==='big')head=`<div class="edcard warn"><b>⚠ Hay demasiadas posibilidades para comprobarlo.</b><p>Escribe más declaraciones o pulsa «Completar automáticamente».</p></div>`;
   else head=`<div class="edcard warn"><b>Todavía no hay declaraciones.</b><p>Escríbelas tú, eligiendo en los menús qué dice cada sospechoso, o deja que el juego las genere a partir de tu plano y tu solución.</p></div>`;
   const warns=r.iss.filter(x=>x[0]==='warn'),nm0=c.clues.filter(x=>x.m).length,canComplete=r.state==='multi'||r.state==='big'||r.state==='nocl';
-  const item=({x,ci})=>`<li class="${fal.has(ci)?'bad':''}"><span>${esc(txt(x))}</span>${fal.has(ci)?' <i>no se cumple en tu solución</i>':''}${x.m?' <i class="edtag">a mano</i>':''}${x.tx?`<small class="edlog">Lo que comprueba el juego: ${esc(edAutoTxt(x))}</small>`:''}${x.t==='given'?'':`<span class="edbt"><button class="edx" data-ed="${ci}" aria-label="Cambiar la declaración">✎</button><button class="edx" data-del="${ci}" aria-label="Borrar la declaración">✕</button></span>`}</li>`;
+  const item=({x,ci})=>`<li class="${fal.has(ci)?'bad':''}"><span>${esc(txt(x))}</span>${fal.has(ci)?(x.lie?' <i>es verdad en tu solución: una mentira tiene que ser falsa</i>':' <i>no se cumple en tu solución</i>'):''}${x.lie?' <i class="edtag lie">mentira</i>':''}${x.m&&!x.lie?' <i class="edtag">a mano</i>':''}${x.tx?`<small class="edlog">Lo que comprueba el juego: ${esc(edAutoTxt(x))}</small>`:''}${x.t==='given'?'':`<span class="edbt"><button class="edx" data-ed="${ci}" aria-label="Cambiar la declaración">✎</button><button class="edx" data-del="${ci}" aria-label="Borrar la declaración">✕</button></span>`}</li>`;
   const ambOf=k=>c.amb.map((a,ai)=>({a,ai})).filter(({a})=>a.p===k).map(({a,ai})=>`<li class="amb"><span>«${esc(a.tx)}»</span> <i class="edtag amb">ambiente</i><span class="edbt"><button class="edx" data-am="${ai}" aria-label="Cambiar la frase">✎</button><button class="edx" data-amx="${ai}" aria-label="Borrar la frase">✕</button></span></li>`).join('');
   const list=groups.map(([k,t])=>{const cl=c.clues.map((x,ci)=>({x,ci})).filter(({x})=>x.p===k),am=k>=0?ambOf(k):'';if(!cl.length&&!am)return'';
-    return`<div class="pc edpc">${k>=0?polaroid(P[k],k):'<div class="fx">?</div>'}<div><small>${esc(t)}</small><ul>${cl.map(item).join('')}${am}</ul></div></div>`}).join('');
+    return`<div class="pc edpc">${k===c.N?weaponCard(G):k>=0?polaroid(P[k],k):'<div class="fx">?</div>'}<div><small>${esc(t)}</small><ul>${cl.map(item).join('')}${am}</ul></div></div>`}).join('');
   p.innerHTML=`${head}${warns.length?`<div class="edcard note"><ul>${warns.map(x=>`<li>${esc(x[1])}</li>`).join('')}</ul></div>`:''}
   <div class="tools"><button class="btn pri" id="edWrite" ${r.state==='err'?'disabled':''}>✎ Escribir una declaración</button>${canComplete&&c.clues.length>1?`<button class="btn pri" id="edFill" ${busy?'disabled':''}>${busy?'Completando…':'Completar automáticamente'}</button>`:''}</div>
   ${canComplete&&c.clues.length>1?'<p class="note">«Completar» añade las declaraciones que falten hasta que solo quepa tu solución, sin tocar las que ya hay.</p>':''}
@@ -67,18 +71,22 @@ function edDecl(p){const c=ED,r=edChk||edCheck();G=edGame(c);c.amb=c.amb||[];
   const cl=$('#edClr');if(cl)cl.onclick=()=>confirmBox('¿Borrar todas las declaraciones?','Se quedará solo la casilla del cadáver, también sin las escritas a mano. Las frases de ambiente se conservan.','Borrar','Cancelar',()=>{c.clues=c.clues.filter(x=>x.t==='given');edRecheck(true)});
   const ab=$('#edAltB');if(ab)ab.onclick=()=>{edAltOn=!edAltOn;edDecl(p)};
   const ad=$('#edAdd');if(ad)ad.onclick=edAddSheet;
-  p.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const k=+b.dataset.del,x=c.clues[k];c.clues.splice(k,1);const s=strip(x);delete s.m;delete s.tx;if(!c.reserve.some(y=>edKey(y)===edKey(s)))c.reserve.unshift(s);edRecheck(true)});
+  const lw=$('#edLieW');if(lw)lw.onclick=()=>edClueSheet(null,{lie:true});const lm=$('#edLieM');if(lm)lm.onclick=()=>{edTab='mec';edScreen()};
+  p.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const k=+b.dataset.del,x=c.clues[k];c.clues.splice(k,1);const s=strip(x);delete s.m;delete s.tx;if(!x.lie&&!c.reserve.some(y=>edKey(y)===edKey(s)))c.reserve.unshift(s);edRecheck(true)});
   p.querySelectorAll('[data-ed]').forEach(b=>b.onclick=()=>edClueSheet(+b.dataset.ed));
   p.querySelectorAll('[data-am]').forEach(b=>b.onclick=()=>edAmbSheet(+b.dataset.am));
   p.querySelectorAll('[data-amx]').forEach(b=>b.onclick=()=>{c.amb.splice(+b.dataset.amx,1);edSave();edDecl(p)})}
 
 /* ---- declaración guiada ---- */
-function edClueSheet(ci){const c=ED,N=c.N,edit=ci!=null&&c.clues[ci];G=edGame(c);const g=G,P=g.people,H=edHab(c);sheetStack=[];
-  let x=edit?strip(c.clues[ci]):edDefaults(c,g,'room',1),tx=edit?(x.tx||''):'';delete x.tx;delete x.m;
-  const objs=edObjs(c),T=edTypes(c),vr=g.room[c.pos[0]];
+// o.lie: abrirla como la mentira del mentiroso (desde «Mecánicas»)
+function edClueSheet(ci,o={}){const c=ED,N=c.N,edit=ci!=null&&c.clues[ci];G=edGame(c);const g=G,P=g.people,H=edHab(c),M=edM(c),hasW=!!(g.weapon&&g.weapon.cell>=0);sheetStack=[];
+  let x=edit?strip(c.clues[ci]):edDefaults(c,g,'room',o.lie&&M.liar!=null?M.liar:1),tx=edit?(x.tx||''):'',lie=edit?!!x.lie:!!(o.lie&&M.liar!=null);delete x.tx;delete x.m;delete x.lie;
+  if(lie&&!edit)x=edFalse(x,g)||x;
+  const objs=edObjs(c),vr=g.room[c.pos[0]],nmW=cap(hasW?g.weapon.name:'');
   const sel=(k,opts,val)=>`<select class="edin" data-k="${k}">${opts.map(([v,l])=>`<option value="${v}"${String(v)===String(val)?' selected':''}>${esc(l)}</option>`).join('')}</select>`;
   const yn=(a,b)=>`<div class="edseg sm" data-k="neg"><button class="tab${x.neg?'':' on'}" data-v="0">${a}</button><button class="tab${x.neg?' on':''}" data-v="1">${b}</button></div>`;
-  const roomsO=c.rooms.map((rm,R)=>[R,cap(rm.n[0]+' '+rm.n[1])]),objO=l=>l.map(o=>[o,cap(OB[o][0])]),whoO=range(N).filter(q=>q!==x.p).map(q=>[q,q?P[q].name:'La víctima']);
+  const roomsO=c.rooms.map((rm,R)=>[R,cap(rm.n[0]+' '+rm.n[1])]),objO=l=>l.map(o=>[o,cap(OB[o][0])]);
+  const whoO=()=>range(N).filter(q=>q!==x.p&&(x.p<N||q)).map(q=>[q,q?P[q].name:'La víctima']).concat(hasW&&x.p<N&&(x.t==='north'||x.t==='west')?[[N,nmW+' (el arma)']]:[]);
   const params=()=>{switch(x.t){
     case'room':return`<div class="edrow"><span>${cap(H)}</span>${sel('R',roomsO,x.R)}</div>${yn('Estaba','No estaba')}`;
     case'row':return`<div class="edrow"><span>Fila</span>${sel('v',range(N).map(k=>[k,'Fila '+(k+1)]),x.v)}</div>`;
@@ -89,29 +97,35 @@ function edClueSheet(ci){const c=ED,N=c.N,edit=ci!=null&&c.clues[ci];G=edGame(c)
     case'on':{const st=objs.filter(o=>OB[o][3]);return st.length?`<div class="edrow"><span>Objeto</span>${sel('o',objO(st),x.o)}</div>${yn('Estaba encima','No estaba encima')}`:'<p class="note">No hay en el plano ningún objeto sobre el que se pueda estar.</p>'}
     case'adj':case'rowobj':case'colobj':return`<div class="edrow"><span>Objeto</span>${sel('o',objO(objs),x.o)}</div>${yn(x.t==='adj'?'Estaba junto':'Había','No '+(x.t==='adj'?'estaba junto':'había'))}`;
     case'rhas':{const cnt=!x.neg&&!NOCOUNT.has(x.o);return`<div class="edrow"><span>Objeto</span>${sel('o',objO(objs),x.o)}</div>${yn('Con','Sin')}${cnt?`<div class="edrow"><span>Cuántos</span>${sel('k',[['','Al menos uno']].concat([1,2,3,4,5].map(k=>[k,'Exactamente '+k])),x.k==null?'':x.k)}</div>`:''}`}
-    case'same':case'diag':return`<div class="edrow"><span>Con</span>${sel('q',whoO,x.q)}</div>${x.t==='same'?yn('Misma '+H,H==='zona'?'Zonas distintas':'Habitaciones distintas'):yn('En diagonal','No en diagonal')}`;
-    case'north':case'west':return`<div class="edrow"><span>Que</span>${sel('q',whoO,x.q)}</div><p class="note">Para decir «más al ${x.t==='north'?'sur':'este'}», escribe la declaración de la otra persona.</p>`;
+    case'same':case'diag':return`<div class="edrow"><span>Con</span>${sel('q',whoO(),x.q)}</div>${x.t==='same'?yn('Misma '+H,H==='zona'?'Zonas distintas':'Habitaciones distintas'):yn('En diagonal','No en diagonal')}`;
+    case'north':case'west':return`<div class="edrow"><span>Que</span>${sel('q',whoO(),x.q)}</div><p class="note">Para decir «más al ${x.t==='north'?'sur':'este'}», escribe la declaración de la otra persona${hasW&&x.p<N?' (o del arma)':''}.</p>`;
     case'count':return`<div class="edrow"><span>${cap(H)}</span>${sel('R',roomsO,x.R)}</div><div class="edrow"><span>Personas</span>${sel('k',range(N+1).map(k=>[k,k?k===1?'Una sola':'Exactamente '+k:'Nadie']),x.k)}</div>`}return''};
-  const draw=()=>{const ok=holds(g,x,c.pos),dup=c.clues.some((y,k)=>k!==ci&&edKey(y)===edKey(x)),alt=edChk&&edChk.alt,kills=alt&&!holds(g,x,alt);
-    const tells=x.p===g.murderer&&((x.t==='room'&&!x.neg&&x.R===vr)||(x.t==='same'&&x.q===0&&!x.neg));
-    const auto=edAutoTxt(x);
-    sheet(edit?'Cambiar la declaración':'Escribir una declaración',`<h3 class="sec">¿Quién lo dice?</h3><div class="edchips ppl" id="ecP">${range(N).slice(1).map(q=>`<button class="edchip${q===x.p?' on':''}" data-p="${q}"><span class="mi">${avatarSVG(P[q])}</span><b>${esc(P[q].tag)}</b></button>`).join('')}<button class="edchip${x.p<0?' on':''}" data-p="-1"><b>Hecho comprobado</b></button></div>
-      ${x.p<0?'<p class="note">Un hecho comprobado no es de nadie: dice cuántas personas había en una '+H+'.</p>':`<h3 class="sec">¿Qué dice?</h3><select class="edin" id="ecT">${[...new Set(T.map(t=>t[2]))].map(gr=>`<optgroup label="${gr}">${T.filter(t=>t[2]===gr).map(([k,l])=>`<option value="${k}"${k===x.t?' selected':''}>${esc(l)}</option>`).join('')}</optgroup>`).join('')}</select>`}
+  const draw=()=>{const tr=holds(g,x,g.pos),ok=lie?!tr:tr,isLiar=M.liar!=null&&x.p===M.liar,dup=c.clues.some((y,k)=>k!==ci&&edKey(y)===edKey(x)),alt=edChk&&edChk.alt,kills=!lie&&alt&&!holds(g,x,alt);
+    const tells=!lie&&x.p===g.murderer&&((x.t==='room'&&!x.neg&&x.R===vr)||(x.t==='same'&&x.q===0&&!x.neg));
+    const T=edTypes(c,x.p===N),auto=edAutoTxt(x),oldLie=lie&&c.clues.find((y,k)=>y.lie&&k!==ci);
+    sheet(lie?(edit?'Cambiar la mentira':'Escribir la mentira'):edit?'Cambiar la declaración':'Escribir una declaración',`<h3 class="sec">¿Quién lo dice?</h3><div class="edchips ppl" id="ecP">${range(N).slice(1).map(q=>`<button class="edchip${q===x.p?' on':''}" data-p="${q}"><span class="mi">${avatarSVG(P[q])}</span><b>${esc(P[q].tag)}</b>${q===M.liar?'<small>mentiroso</small>':''}</button>`).join('')}${hasW?`<button class="edchip${x.p===N?' on':''}" data-p="${N}"><span class="mi wp"><svg viewBox="0 0 60 60">${WICON[g.weapon.icon]||WICON.hoja}</svg></span><b>Arma</b></button>`:''}<button class="edchip${x.p<0?' on':''}" data-p="-1"><b>Hecho comprobado</b></button></div>
+      ${x.p<0?'<p class="note">Un hecho comprobado no es de nadie: dice cuántas personas había en una '+H+'.</p>':x.p===N?`<p class="note">No es de nadie: dice dónde estaba ${esc(g.weapon.name)}, como las pistas sobre el arma de los casos del juego.</p>`:''}
+      ${isLiar?`<div class="edseg" id="ecL"><button class="tab${lie?'':' on'}" data-l="0">Dice la verdad</button><button class="tab${lie?' on':''}" data-l="1">Es su mentira</button></div><p class="note">${esc(P[x.p].name)} es el mentiroso: tiene una sola declaración falsa; las demás son verdad.</p>`:''}
+      ${x.p<0?'':`<h3 class="sec">¿Qué dice?</h3><select class="edin" id="ecT">${[...new Set(T.map(t=>t[2]))].map(gr=>`<optgroup label="${gr}">${T.filter(t=>t[2]===gr).map(([k,l])=>`<option value="${k}"${k===x.t?' selected':''}>${esc(l)}</option>`).join('')}</optgroup>`).join('')}</select>`}
       <div id="ecQ">${params()}</div>
       <div class="edcard ${ok?dup?'warn':'ok':'err'}"><small>El juego lo redacta así:</small><p><b>${esc(auto)}</b></p>
-        <p>${ok?'✓ Es verdad en tu solución.':'✕ No se cumple en tu solución: con ella el caso no tendría la solución que has puesto.'}${dup?' Ya está en la lista.':''}${ok&&kills?' ★ Descarta la otra solución que ahora admite el caso.':''}</p>${ok&&tells?'<p class="note">Ojo: esta declaración señala directamente al asesino.</p>':''}</div>
+        <p>${lie?(ok?'✓ Es falsa en tu solución: sirve como mentira.':'✕ Es verdad en tu solución: una mentira tiene que ser falsa.'):ok?'✓ Es verdad en tu solución.':'✕ No se cumple en tu solución: con ella el caso no tendría la solución que has puesto.'}${dup?' Ya está en la lista.':''}${ok&&kills?' ★ Descarta la otra solución que ahora admite el caso.':''}</p>${ok&&tells?'<p class="note">Ojo: esta declaración señala directamente al asesino.</p>':''}${oldLie?`<p class="note">Sustituirá a la mentira de ahora: «${esc(txt(oldLie))}».</p>`:''}</div>
       <h3 class="sec">Con tus palabras (opcional)</h3><textarea id="ecTx" class="edin ta short" rows="3" maxlength="200" placeholder="${esc(auto)}">${esc(tx)}</textarea>
       <p class="note">Puedes cambiar la redacción, pero no el sentido: el juego comprueba lo de arriba, no tu frase. Si lo dejas vacío, sale la frase del juego.</p>
       <div class="tools"><button class="btn pri" id="ecOk" ${ok&&!dup?'':'disabled'}>${edit?'Guardar':'Añadir'}</button>${edit?'<button class="btn" id="ecDel">Borrar</button>':''}<button class="btn" data-close>Cancelar</button></div>`);
     const mb=$('#mbox');
-    $('#ecP').onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;const q=+b.dataset.p;if(q===x.p)return;const t=q<0?'count':x.t==='count'?'room':x.t;x=edDefaults(c,g,t,q)||edDefaults(c,g,'room',q);draw()};
-    const ts=$('#ecT');if(ts)ts.onchange=e=>{const nx=edDefaults(c,g,e.target.value,x.p);if(!nx){say('No hay objetos en el plano para esa declaración.',true);draw();return}x=nx;draw()};
+    $('#ecP').onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;const q=+b.dataset.p;if(q===x.p)return;
+      const t=q<0?'count':q===N?(ED_WTYPES.includes(x.t)?x.t:'adj'):x.t==='count'?'room':x.t;x=edDefaults(c,g,t,q)||edDefaults(c,g,q===N?'edge':'room',q);
+      if(lie&&q===M.liar)x=edFalse(x,g)||x;else lie=false;draw()};
+    const lt=$('#ecL');if(lt)lt.onclick=e=>{const b=e.target.closest('[data-l]');if(!b)return;const l=b.dataset.l==='1';if(l===lie)return;lie=l;x=(l?edFalse(x,g):edDefaults(c,g,x.t,x.p))||x;draw()};
+    const ts=$('#ecT');if(ts)ts.onchange=e=>{let nx=edDefaults(c,g,e.target.value,x.p);if(!nx){say('No hay objetos en el plano para esa declaración.',true);draw();return}if(lie)nx=edFalse(nx,g)||nx;x=nx;draw()};
     mb.querySelectorAll('#ecQ select').forEach(s=>s.onchange=()=>{const k=s.dataset.k,v=s.value;if(k==='o')x.o=v;else if(k==='d')x.d=v;else if(k==='k'&&x.t==='rhas'){if(v==='')delete x.k;else x.k=+v}else x[k]=+v;
       if(x.t==='rhas'&&(x.neg||NOCOUNT.has(x.o)))delete x.k;draw()});
     const ng=mb.querySelector('#ecQ [data-k="neg"]');if(ng)ng.onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;x.neg=b.dataset.v==='1';if(x.t==='rhas'&&x.neg)delete x.k;draw()};
     $('#ecTx').oninput=e=>{tx=e.target.value};
-    $('#ecOk').onclick=()=>{const t2=tx.trim().replace(/\s+/g,' '),y={...x,m:1};if(t2&&t2!==auto)y.tx=t2;if(edit)c.clues[ci]=y;else c.clues.push(y);closeSheet();edRecheck(true);say((edit?'Cambiada: ':'Añadida: ')+txt(y))};
-    const dl=$('#ecDel');if(dl)dl.onclick=()=>{c.clues.splice(ci,1);closeSheet();edRecheck(true)}};
+    $('#ecOk').onclick=()=>{const t2=tx.trim().replace(/\s+/g,' '),y={...x,m:1};if(t2&&t2!==auto)y.tx=t2;if(lie)y.lie=1;if(edit)c.clues[ci]=y;else c.clues.push(y);
+      if(lie)c.clues=c.clues.filter(z=>z===y||!z.lie);closeSheet();edRecheck(true);if(edTab==='mec')edPane();say((lie?'Mentira: ':edit?'Cambiada: ':'Añadida: ')+txt(y))};
+    const dl=$('#ecDel');if(dl)dl.onclick=()=>{c.clues.splice(ci,1);closeSheet();edRecheck(true);if(edTab==='mec')edPane()}};
   draw()}
 
 /* ---- frases de ambiente ---- */

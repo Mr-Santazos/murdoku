@@ -39,11 +39,13 @@ function comAv(a,d=0){if(a==null)return null;if(typeof a==='number')return Numbe
   if(typeof a==='object'){const o={};Object.keys(a).slice(0,30).forEach(k=>{if(/^\w{1,16}$/.test(k))o[k]=comAv(a[k],d+1)});return o}return null}
 const COM_CT=new Set(['given','room','row','col','on','adj','edge','rhas','corner','half','rowobj','colobj','same','north','west','diag','count']);
 const comOk=k=>typeof k==='string'&&(/^u_p[0-9a-z]{4,16}$/.test(k)||(!!OB[k]&&k!=='testigo'&&k!=='sangre'&&!k.startsWith('u_')));
-function comClue(x,N,nR){if(!x||typeof x!=='object'||!COM_CT.has(x.t))return null;const o={t:x.t};
-  const f={p:[-1,N-1],q:[0,N-1],R:[0,nR-1],cell:[0,N*N-1],v:[0,N-1],k:[0,N*N]};
+function comClue(x,N,nR,w,liar){if(!x||typeof x!=='object'||!COM_CT.has(x.t))return null;const o={t:x.t};
+  const f={p:[-1,w?N:N-1],q:[0,w?N:N-1],R:[0,nR-1],cell:[0,N*N-1],v:[0,N-1],k:[0,N*N]};
   for(const k in f)if(x[k]!=null){const v=comInt(x[k],f[k][0],f[k][1]);if(v===null)return null;o[k]=v}
   if(x.o!=null){if(!comOk(x.o))return null;o.o=x.o}if(x.d!=null){if(!['n','s','e','w'].includes(x.d))return null;o.d=x.d}
-  if('neg' in x)o.neg=!!x.neg;if(x.m)o.m=1;if(x.tx){const t=comTxt(x.tx,220).trim();if(t)o.tx=t}return o}
+  if('neg' in x)o.neg=!!x.neg;if(x.m)o.m=1;if(x.tx){const t=comTxt(x.tx,220).trim();if(t)o.tx=t}
+  if(o.p===N&&!['on','adj','edge','north','west'].includes(o.t))return null;if(o.q===N&&!['north','west'].includes(o.t))return null;
+  if(x.lie){if(!liar)return null;o.lie=1}return o}
 // devuelve el caso listo para edGame, o null si no es válido o no tiene una única solución (la del autor)
 let comWhy=0; // motivo del último rechazo (para depurar)
 function comCase(r){const no=k=>{comWhy=k;return null};comWhy=0;try{if(!r||typeof r!=='object')return no(1);const N=comInt(r.N,ED_MIN,ED_MAX);if(N===null)return no(2);const NN=N*N,arr=(a,n)=>Array.isArray(a)&&a.length===n;
@@ -57,18 +59,28 @@ function comCase(r){const no=k=>{comWhy=k;return null};comWhy=0;try{if(!r||typeo
   const bgs=(out?ED_OUT:ED_INT).map(x=>x[0]),c={id:'com',v:1,title:comTxt(r.title,60),story:comTxt(r.story,900),place:comTxt(r.place,30).trim(),N,out,bg:bgs.includes(r.bg)?r.bg:out?'bosqueBg':'',
     dress:ED_DRESS.some(x=>x[0]===r.dress)?r.dress:'',...(edStyleOk(r.est)?{est:r.est}:{}),mask,room,rooms,obj,...(Array.isArray(r.outT)&&r.outT.length===NN?{outT:r.outT.map((k,i)=>!mask[i]&&outTileOk(k)?k:null)}:{}),...(Array.isArray(r.outO)&&r.outO.length===NN?{outO:r.outO.map((o,i)=>mask[i]?null:o===''?'':comOk(o)&&OB[o]&&!OB[o][3]?o:null)}:{}),vic:pp(r.vic),ppl:r.ppl.map(x=>({...pp(x),job:comTxt(x&&x.job,30)})),pos,clues:[],reserve:[],amb:[],seed:comInt(r.seed,1,2e9)||1,target:'medio'};
   [c.vic].concat(c.ppl).forEach(x=>{if(!x.av||typeof x.av!=='object'||Array.isArray(x.av))x.av=edAv(x.g,x.name,'')});
-  const cl=x=>comClue(x,N,rooms.length);c.clues=(Array.isArray(r.clues)?r.clues:[]).slice(0,90).map(cl);if(c.clues.some(x=>!x))return no(9);
+  // mecánicas (entrega 4): arma de la lista del juego y mentiroso; lo que no se reconozca se descarta
+  const rm=r.mech&&typeof r.mech==='object'?r.mech:{},mech={};
+  if(rm.weapon&&typeof rm.weapon==='object'){const w=ED_WEAPONS.find(x=>x[0]===rm.weapon.name),cell=comInt(rm.weapon.cell,0,NN-1);if(!w||cell===null)return no(13);mech.weapon={name:w[0],icon:w[1],cell}}
+  if(rm.liar!=null){const l=comInt(rm.liar,1,N-1);if(l===null)return no(13);mech.liar=l}
+  if(mech.weapon||mech.liar!=null)c.mech=mech;
+  const cl=x=>comClue(x,N,rooms.length,!!mech.weapon,mech.liar!=null);c.clues=(Array.isArray(r.clues)?r.clues:[]).slice(0,90).map(cl);if(c.clues.some(x=>!x))return no(9);
   c.reserve=(Array.isArray(r.reserve)?r.reserve:[]).slice(0,90).map(cl).filter(Boolean);
   c.amb=(Array.isArray(r.amb)?r.amb:[]).slice(0,30).map(a=>({p:comInt(a&&a.p,0,N-1),tx:comTxt(a&&a.tx,220).trim()})).filter(a=>a.p!==null&&a.tx);
   if(edIssues(c).some(x=>x[0]==='err'))return no(10);
-  const g=edGame(c);if(!c.clues.every(x=>holds(g,x,c.pos)))return no(11);c.reserve=c.reserve.filter(x=>holds(g,x,c.pos));
-  const s=solve(g,c.clues.map(strip),2,90000);if(!s.complete||s.count!==1||!s.sols[0].every((v,k)=>v===c.pos[k]))return no(12);
+  c.reserve=c.reserve.filter(x=>!x.lie);if(mech.liar!=null&&c.clues.filter(x=>x.lie).length!==1)return no(14);
+  const g=edGame(c);if(!c.clues.every(x=>holds(g,x,g.pos)===!x.lie))return no(11);c.reserve=c.reserve.filter(x=>holds(g,x,g.pos));
+  const s=edSolveM(g,c.clues.map(strip),2,90000);if(!s.complete||s.count!==1||!s.sols[0].every((v,k)=>v===g.pos[k]))return no(12);
   return c}catch(e){comWhy='excepción: '+e.message;return null}}
 // registra las piezas que trae el caso publicado (las retiradas se ven como una caja con interrogación)
 function comPieces(pz){const ret=comRetired(),bad=[];Object.values(pz&&typeof pz==='object'?pz:{}).slice(0,60).forEach(r=>{const d=pzValid(r);if(!d||pzHash(d)!==d.id)return;
   if(ret.has(d.id)){bad.push(d.id);if(d.k==='s')TILES[d.id]='144e';else pzReg({...d,n:'pieza retirada',a:'una',s1:'',px:PZ_MISSING},true);return}
   if(!pzGet(d.id))pzReg(d,true)});return bad}
 // miniplano del caso para la lista: salas por colores, sin personas
+// letras de las mecánicas, como en los códigos de expediente (A arma, M mentiroso…); viajan en el miniplano (m.mc), que el Apps Script ya devuelve tal cual
+const comMec=c=>{const M=c.mech||{};return(M.weapon?'A':'')+(M.liar!=null?'M':'')};
+const COM_MECN={A:'Arma',M:'Mentiroso',R:'Contrarreloj',T:'Testigo',P:'Pistas físicas',C:'Coartadas',H:'Una hora antes'};
+const comMecTags=mc=>String(mc||'').split('').filter(k=>COM_MECN[k]).map(k=>`<span class="mecb">${COM_MECN[k]}</span>`).join('');
 const comMini=c=>({N:c.N,r:c.room.map((x,i)=>c.mask[i]?x.toString(36):'.').join(''),th:c.rooms.map(r=>r.th)});
 function comMapSVG(m){try{const N=comInt(m&&m.N,ED_MIN,ED_MAX),r=String(m&&m.r||''),th=Array.isArray(m&&m.th)?m.th:[];if(N===null||r.length!==N*N||!/^[0-9a-z.]+$/.test(r))return'';
   const Z=10,cell=i=>r[i]==='.'?-1:parseInt(r[i],36);let o='',w='';
@@ -78,7 +90,7 @@ function comMapSVG(m){try{const N=comInt(m&&m.N,ED_MIN,ED_MAX),r=String(m&&m.r||
   return`<svg viewBox="-2 -2 ${N*Z+4} ${N*Z+4}" aria-hidden="true">${o}<path d="${w}" stroke="#2a211c" stroke-width="1.6" stroke-linecap="square" fill="none"/></svg>`}catch(e){return''}}
 // resumen de un caso para la lista (lo que manda el servidor o lo que se calcula aquí)
 function comSum(x){if(!x||!COM_RE.test(x.code))return null;const t=comTxt(x.t,60).trim()||'Caso sin título',au=comTxt(x.au,24).trim()||'Anónimo';if(comBad(t)||comBad(au))return null;
-  return{code:x.code,t,au,lv:comInt(x.lv,1,4)||2,N:comInt(x.N,ED_MIN,ED_MAX)||7,out:!!x.out,n:comInt(x.n,0,200)||0,d:+x.d||0,m:x.m,media:Number(x.media)||0,votos:comInt(x.votos,0,1e6)||0,partidas:comInt(x.partidas,0,1e6)||0,mio:!!x.mio}}
+  return{code:x.code,t,au,lv:comInt(x.lv,1,4)||2,mc:x.m&&typeof x.m.mc==='string'&&/^[AMRTPCH]{1,7}$/.test(x.m.mc)?x.m.mc:'',N:comInt(x.N,ED_MIN,ED_MAX)||7,out:!!x.out,n:comInt(x.n,0,200)||0,d:+x.d||0,m:x.m,media:Number(x.media)||0,votos:comInt(x.votos,0,1e6)||0,partidas:comInt(x.partidas,0,1e6)||0,mio:!!x.mio}}
 function comAgg(cases,votes,plays,me,ret){const V={},P={};
   votes.forEach(v=>{if(v.e>=1&&v.e<=5){(V[v.code]=V[v.code]||[]).push(+v.e)}});plays.forEach(p=>{P[p.code]=(P[p.code]||0)+1});
   return cases.filter(x=>x.e&&!ret.has(x.code)).map(x=>{const e=x.e,v=V[x.code]||[];return comSum({...e,code:x.code,media:v.length?v.reduce((a,b)=>a+b,0)/v.length:0,votos:v.length,partidas:P[x.code]||0,mio:x.owner===me})}).filter(Boolean)}
@@ -133,17 +145,17 @@ async function comRetire(id,on){const env=await comEnv();if(env.gh)throw comFail
 const comBook=code=>store.get(BOOK_K,[]).filter(x=>x.code===code);
 const comSolved=code=>comBook(code).some(x=>(x.st||'closed')==='closed');
 function comKeep(code,title,fav){const b=store.get(BOOK_K,[]),has=b.filter(x=>x.code===code);
-  if(has.length){if(fav!==undefined)has.forEach(x=>x.fav=fav)}else b.push({id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),st:'saved',com:1,code,title,diff:'Comunidad',d:Date.now(),fav:!!fav});
+  if(has.length){if(fav!==undefined)has.forEach(x=>x.fav=fav)}else{const L=COM&&COM.list.find(y=>y.code===code),mec=L?L.mc:G&&G.com===code?G.comMec:undefined;b.push({id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),st:'saved',com:1,code,title,diff:'Comunidad',d:Date.now(),fav:!!fav,...(mec!=null?{mec}:{})})}
   store.set(BOOK_K,b.slice(-300));favSync()}
 const comFav=code=>comBook(code).some(x=>x.fav);
 
 /* ---------- publicar desde el creador (pestaña Probar) ---------- */
 // huella de la lógica del caso: si cambia después de resolverlo en «Probar», hay que volver a probarlo
-function comSig(c){const s=JSON.stringify([c.N,c.mask,c.room,c.obj,c.pos,c.clues.map(x=>{const o={...x};delete o.tx;delete o.m;delete o._ok;return o})]);let h=0x811c9dc5;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return(h>>>0).toString(36)}
+function comSig(c){const s=JSON.stringify([c.N,c.mask,c.room,c.obj,c.pos,c.clues.map(x=>{const o={...x};delete o.tx;delete o.m;delete o._ok;return o})].concat(c.mech?[c.mech]:[]));let h=0x811c9dc5;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return(h>>>0).toString(36)}
 function comEntry(c,au){const r=edChk&&edChk.est?edChk.est.level:2,pz={};pzUsed(c).forEach(id=>{const d=pzGet(id);if(d)pz[id]={...d}});
   const cc={title:c.title.trim(),story:c.story.trim(),place:c.place,...(edStyleOk(c.est)?{est:c.est}:{}),N:c.N,out:c.out,bg:c.bg,dress:c.dress,mask:c.mask,room:c.room,rooms:c.rooms,obj:c.obj,vic:c.vic,ppl:c.ppl,pos:c.pos,...(c.outT&&c.outT.some(Boolean)?{outT:c.outT.map((k,i)=>c.mask[i]?null:k)}:{}),...(c.outO&&c.outO.some(o=>o!=null)?{outO:c.outO.map((o,i)=>c.mask[i]?null:o)}:{}),
-    clues:c.clues.map(strip),reserve:c.reserve.map(strip).slice(0,60),amb:(c.amb||[]).filter(a=>a.tx&&a.tx.trim()),seed:c.seed};
-  const e={v:1,t:cc.title,au,lv:r,N:c.N,out:!!c.out,n:c.clues.length-1,d:Date.now(),m:comMini(c),c:cc,pz};
+    clues:c.clues.map(strip),reserve:c.reserve.map(strip).slice(0,60),amb:(c.amb||[]).filter(a=>a.tx&&a.tx.trim()),seed:c.seed,...(c.mech?{mech:c.mech}:{})};
+  const e={v:1,t:cc.title,au,lv:r,N:c.N,out:!!c.out,n:c.clues.length-1,d:Date.now(),m:{...comMini(c),...(comMec(c)?{mc:comMec(c)}:{})},c:cc,pz};
   while(JSON.stringify(e).length>42000&&cc.reserve.length)cc.reserve=cc.reserve.slice(0,Math.floor(cc.reserve.length/2));return e}
 function comPubHTML(c){const r=edChk||edCheck(),ok=r.state==='ok',tested=c.tw&&c.tw===comSig(c),P=c.pub;
   const it=(b,t)=>`<li class="${b?'y':'n'}">${b?'✓':'✕'} ${t}</li>`;
@@ -217,7 +229,7 @@ function comList(){const l=$('#cmL');if(!l||!COM)return;const fold=s=>String(s).
   if(!L.length){l.innerHTML=`<div class="story"><p>${COM.list.length?'Ningún caso cumple esos filtros.':'Todavía no hay casos publicados. ¡Crea el primero!'}</p></div>`;return}
   l.innerHTML=`<div class="cmlist">${L.slice(0,150).map(x=>{const solved=comSolved(x.code),fav=comFav(x.code);
     return`<article class="cmc" data-cc="${x.code}"><div class="cmap">${comMapSVG(x.m)}</div><div class="cmt"><h3>${esc(x.t)}</h3><small>por ${esc(x.au)}${x.mio?' (tú)':''} · ${new Date(x.d).toLocaleDateString('es-ES',{day:'numeric',month:'short'})}</small>
-    <div class="cmeta"><span class="lvb ${COM_LVC[x.lv]}">${ED_LV[x.lv-1]}</span><span>${x.N}×${x.N} · ${x.out?'exterior':'interior'}</span><span>${comStarsTxt(x)}</span><span>▶ ${x.partidas} partida${x.partidas===1?'':'s'}</span>${solved?'<span class="ok">✓ resuelto</span>':''}</div>
+    <div class="cmeta"><span class="lvb ${COM_LVC[x.lv]}">${ED_LV[x.lv-1]}</span><span>${x.N}×${x.N} · ${x.out?'exterior':'interior'}</span>${comMecTags(x.mc)}<span>${comStarsTxt(x)}</span><span>▶ ${x.partidas} partida${x.partidas===1?'':'s'}</span>${solved?'<span class="ok">✓ resuelto</span>':''}</div>
     <div class="nbtools"><button class="btn pri" data-cplay="${x.code}">${solved?'Jugar de nuevo':'Jugar'}</button><button class="ccode" data-cpy="${x.code}" title="Copiar el código">${x.code}</button><button class="star${fav?' on':''}" data-cfav="${x.code}" aria-label="Favorito" title="Favorito">${fav?'★':'☆'}</button></div></div></article>`}).join('')}</div>`}
 function comStars(n,id){return`<div class="cstars" id="${id}" role="group" aria-label="Valoración">${[1,2,3,4,5].map(k=>`<button data-star="${k}" class="${k<=n?'on':''}" aria-label="${k} estrella${k>1?'s':''}">${k<=n?'★':'☆'}</button>`).join('')}</div>`}
 function comBindStars(id,code,msg){const w=$('#'+id);if(!w)return;w.onclick=async e=>{const b=e.target.closest('[data-star]');if(!b)return;const n=+b.dataset.star,m=$(msg);
@@ -228,7 +240,7 @@ function comInfo(code){const x=COM&&COM.list.find(y=>y.code===code);if(!x){comOp
   const solved=comSolved(code),inBook=comBook(code).length>0,vote=comSt().votes[code]||0;
   const draw=()=>{sheet(esc(x.t),`<p class="note">por <b>${esc(x.au)}</b>${x.mio?' (tú)':''} · publicado el ${new Date(x.d).toLocaleDateString('es-ES',{day:'numeric',month:'long',year:'numeric'})}</p>
     <div class="cmbig">${comMapSVG(x.m)}</div>
-    <div class="cmeta"><span class="lvb ${COM_LVC[x.lv]}">${ED_LV[x.lv-1]}</span><span>${x.N}×${x.N} · ${x.out?'exterior':'interior'} · ${x.N-1} sospechosos · ${x.n} declaraciones</span><span>${comStarsTxt(x)}</span><span>▶ ${x.partidas} partida${x.partidas===1?'':'s'}</span>${solved?'<span class="ok">✓ resuelto</span>':''}</div>
+    <div class="cmeta"><span class="lvb ${COM_LVC[x.lv]}">${ED_LV[x.lv-1]}</span><span>${x.N}×${x.N} · ${x.out?'exterior':'interior'} · ${x.N-1} sospechosos · ${x.n} declaraciones</span>${comMecTags(x.mc)}<span>${comStarsTxt(x)}</span><span>▶ ${x.partidas} partida${x.partidas===1?'':'s'}</span>${solved?'<span class="ok">✓ resuelto</span>':''}</div>
     <div class="tools"><button class="btn pri big" id="ciPlay">${solved?'Jugar de nuevo ▶':'Jugar ▶'}</button></div>
     <div class="tools"><button class="btn" id="ciFav">${comFav(code)?'★ Quitar de favoritos':'☆ Añadir a favoritos'}</button><button class="btn" id="ciBook" ${comBook(code).length?'disabled':''}>${comBook(code).length?'En tu cuaderno':'Guardar en el cuaderno'}</button><button class="ccode" data-cpy="${code}">${code}</button><button class="btn" id="ciSh">Compartir</button></div>
     ${x.mio?`<h3 class="sec">Es tu caso</h3><p class="note">No puedes valorarlo tú. Para cambiarlo, ábrelo en el creador y actualiza la publicación.</p><div class="tools"><button class="btn" id="ciDel">Retirarlo de la comunidad</button></div>`
@@ -265,10 +277,10 @@ async function comOpen0(code){S=null;G=null;clearInterval(window.__mt);closeShee
   if(!c||comBad(c.title)){fail('Este caso está dañado o no tiene una única solución, así que no se puede jugar.');return}
   comSet(s=>{s.cases[code]={...e,_at:Date.now()}});comPlay(e,c)}
 function comPlay(e,c){const M=mods(),au=comTxt(e.au,24).trim()||'Anónimo';const g=edGame(c);
-  g.com=e.code;g.code=e.code;g.ctitle=c.title.trim()||'Caso sin título';g.cau=au;g.comc={c,pz:e.pz||{}};g.opts={relax:!!M.relax};if(edStyleOk(c.est)){if(window.MTHEME!==c.est)applyTheme(c.est,false);g.forceTheme=c.est}else g.forceTheme=null;g.theme=window.MTHEME;
+  g.com=e.code;g.code=e.code;g.ctitle=c.title.trim()||'Caso sin título';g.cau=au;g.comc={c,pz:e.pz||{}};g.comMec=comMec(c);g.opts={relax:!!M.relax,...(g.opts.liar?{liar:true}:{})};if(edStyleOk(c.est)){if(window.MTHEME!==c.est)applyTheme(c.est,false);g.forceTheme=c.est}else g.forceTheme=null;g.theme=window.MTHEME;
   g.reserve=g.reserve.filter(x=>!g.clues.some(y=>JSON.stringify(y)===JSON.stringify(x)));SCEN.creador.author='Caso de la comunidad · por '+au;
   G=g;bookOpen();{const st=loadStats();st.started.comunidad=(st.started.comunidad||0)+1;saveStats(st)}
-  S={place:Array(G.N).fill(-1),marks:new Set(),notes:new Map(),struck:new Set(),hist:[],cell:-1,hints:0,dd:0,wrong:0,t0:Date.now(),done:false,flag:-1,dead:[],paused:true};
+  S={place:Array(G.N+(G.weapon?1:0)).fill(-1),marks:new Set(),notes:new Map(),struck:new Set(),hist:[],cell:-1,hints:0,dd:0,wrong:0,t0:Date.now(),done:false,flag:-1,dead:[],paused:true};
   S.place[0]=G.pos[0];layout();clearInterval(window.__mt);window.__mt=setInterval(tick,1000);scrollTo(0,0)}
 // al continuar una partida guardada: vuelve a montar el escenario y las piezas
 function comRestore(g){if(!g||!g.comc)return;comPieces(g.comc.pz);edScen(g.comc.c);SCEN.creador.author='Caso de la comunidad · por '+(g.cau||'Anónimo')}

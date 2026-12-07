@@ -1,7 +1,7 @@
 // Entrega 2 del creador: pinta un mueble y una baldosa (galería falsa en memoria, como window.claude.use('db')),
 // los usa en un caso, escribe declaraciones guiadas con frase propia, completa automáticamente, añade ambiente y lo juega.
 // Usa /tmp/dbg.html (copia de dev/murdoku.html con window.__dbg). Capturas en /tmp/shots.
-const p=require('/home/claude/thumb/node_modules/puppeteer-core');const W=ms=>new Promise(r=>setTimeout(r,ms));
+const p=require('/tmp/pp/node_modules/puppeteer-core');const W=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{const b=await p.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});const pg=await b.newPage();
 await pg.setViewport({width:400,height:860,deviceScaleFactor:2,isMobile:true,hasTouch:false});
 const errs=[];pg.on('pageerror',e=>errs.push(e.stack));pg.on('console',m=>{if(m.type()==='error')errs.push(m.text())});

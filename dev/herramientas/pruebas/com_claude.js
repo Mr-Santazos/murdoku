@@ -26,4 +26,20 @@ console.log('dueño modera:',await O.evaluate(()=>document.querySelector('#cmMe'
 await click(B,'#mbox [data-close]');await B.evaluate(()=>comHome());await W(900);console.log('tarjetas B tras retirar',await B.evaluate(()=>document.querySelectorAll('.cmc').length));
 // Ana no puede volver a publicar ese código
 await A.evaluate(()=>{closeSheet();edPane()});await W(300);await click(A,'#cpUp');await W(800);console.log('Ana actualiza:',await A.evaluate(()=>document.querySelector('#status').textContent));
+// entrega 4: un caso con arma y mentiroso (desde el código AM-ME-1947-04242), publicado y jugado por Bruno
+await A.evaluate(()=>creadorHome());await W(400);await click(A,'#edGen');await A.evaluate(()=>{document.querySelector('#egC').value='AM-ME-1947-04242'});await click(A,'#egCgo');await W(3000);
+console.log('desde código: mech',await A.evaluate(()=>JSON.stringify(__dbg.ed().mech)),'estado',await A.evaluate(()=>__dbg.chk().state));
+await A.evaluate(()=>{__dbg.ed().title='La mentira del candelabro'});await click(A,'[data-et="probar"]');await click(A,'#edPlay');await winGame(A);await click(A,'#eBack');await click(A,'#cpGo');await click(A,'#cpOk');await W(800);
+const code2=await A.evaluate(()=>__dbg.ed().pub&&__dbg.ed().pub.code);console.log('publicado con mecánicas',code2,'mc',JSON.stringify(mem['casos/ana'].c[code2].m.mc));
+await B.evaluate(()=>__dbg.ev('closeSheet();comHome()'));await W(900);await B.screenshot({path:'/tmp/shots/k4-lista-mec.png',fullPage:true});
+await click(B,`[data-cc="${code2}"] h3`);await W(300);await B.screenshot({path:'/tmp/shots/k5-ficha-mec.png'});await click(B,'#ciPlay');await W(900);
+console.log('partida B: arma',await B.evaluate(()=>!!__dbg.g().weapon),'mentiroso',await B.evaluate(()=>!!__dbg.g().opts.liar),'casillas',await B.evaluate(()=>__dbg.s().place.length));
+await B.screenshot({path:'/tmp/shots/k6-intro-mec.png'});await winGame(B);await click(B,'#mMenu');
+await B.evaluate(()=>{__dbg.nb()});await W(300);await B.evaluate(()=>{const s=document.querySelector('[data-nbq="mec"]');s.value='M';s.dispatchEvent(new Event('change',{bubbles:true}))});await W(400);
+console.log('cuaderno filtro M:',await B.evaluate(()=>[...document.querySelectorAll('.nbc h3')].map(x=>x.textContent).join(' | ')));
+await B.evaluate(()=>{const s=document.querySelector('[data-nbq="mec"]');s.value='none';s.dispatchEvent(new Event('change',{bubbles:true}))});await W(400);
+console.log('cuaderno sin mecánicas:',await B.evaluate(()=>[...document.querySelectorAll('.nbc h3')].map(x=>x.textContent).join(' | ')));
+// casos manipulados: se rechazan
+console.log('manipulados:',await B.evaluate(e=>{const r=[],t=f=>{const c=JSON.parse(JSON.stringify(e.c));f(c);r.push(__dbg.cc(c)?'acepta':'rechaza '+__dbg.why())};
+  t(c=>{});t(c=>{delete c.mech.liar});t(c=>{c.mech.weapon.name='la bomba'});t(c=>{c.mech.weapon.cell=(c.mech.weapon.cell+1)%(c.N*c.N)});t(c=>{c.clues.forEach(x=>delete x.lie)});t(c=>{delete c.mech});return r.join(' · ')},mem['casos/ana'].c[code2]));
 console.log('ERR',errs);await b.close()})();

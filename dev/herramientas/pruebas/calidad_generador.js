@@ -1,4 +1,4 @@
-const p=require('/home/claude/thumb/node_modules/puppeteer-core');
+const p=require('/tmp/pp/node_modules/puppeteer-core');
 (async()=>{const b=await p.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox'],protocolTimeout:900000});const pg=await b.newPage();
 const errs=[];pg.on('pageerror',e=>errs.push(e.message));
 await pg.goto('file:///tmp/dbg2.html');
