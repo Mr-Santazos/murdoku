@@ -40,6 +40,8 @@ function edGame(c){const N=c.N,g={N,mask:c.mask.map(Boolean),room:c.room.slice()
   g.clues=c.clues.map(strip);g.reserve=c.reserve.map(strip);g.amb=(c.amb||[]).filter(a=>a.tx&&a.tx.trim()&&a.p<N).map(a=>({p:a.p,tx:a.tx.trim()}));
   const M=c.mech||{};if(M.weapon){g.weapon={name:M.weapon.name,icon:M.weapon.icon,cell:M.weapon.cell};g.pos.push(M.weapon.cell)}if(M.liar!=null)g.opts.liar=true;
   if(M.wit){g.witness={cell:M.wit.cell,name:String(M.wit.name||'').trim()||'el testigo',g:M.wit.g==='f'?'f':'m',av:M.wit.av};if(M.wit.cell>=0&&g.mask[M.wit.cell])g.obj[M.wit.cell]='testigo'}
+  if(M.alibi)g.opts.alibi=true;if(M.hora)g.opts.hora=true;
+  if(M.reloj){g.opts.reloj=true;g.kill=(M.reloj.kill||[]).slice();g.kd=(M.reloj.kd||[]).slice();g.kiv=M.reloj.kiv||edKivDef(N);g.night=0}
   if(M.ev&&M.ev.length)g.evidence=M.ev.map((e,k)=>{const t=edTrait(e.trait)||TRAITS[0];return{cell:e.cell,trait:t[0],label:t[1],gen:t[2],kind:e.k,p:e.p,n:k+1}});
   edScen(c);return g}
 /* ---------- casos nuevos ---------- */
@@ -59,6 +61,11 @@ function edFromGame(g,kind){const N=g.N,sc=g.scen?SCEN[g.scen]:null,out=!!(sc&&s
   if(g.weapon||lie||g.witness||ev.length)c.mech={...(g.weapon?{weapon:{name:g.weapon.name,icon:g.weapon.icon,cell:g.weapon.cell}}:{}),...(lie?{liar:lie.p}:{}),
     ...(g.witness?{wit:{cell:g.witness.cell,name:g.witness.name,g:g.witness.g,av:g.witness.av}}:{}),...(ev.length?{ev:ev.map(e=>({p:e.p,trait:e.trait,cell:e.cell,k:e.kind}))}:{})};
   if(ev.length)edEvSync(c);
+  // entrega 6: coartadas (declaraciones same con alibi) y «una hora antes» (cada declaración de las 22:00 pasa a una casilla de esa sala, la más cercana a donde estaba a las 23:00)
+  if(c.clues.some(x=>x.alibi)||(g.opts&&g.opts.alibi)){c.mech=c.mech||{};c.mech.alibi=1}else c.reserve=c.reserve.filter(x=>!x.alibi);
+  {const was=g.clues.filter(x=>x.t==='was');if(was.length||(g.opts&&g.opts.hora)){c.mech=c.mech||{};const at=Array(N).fill(-1),d=(a,b)=>Math.abs(Math.floor(a/N)-Math.floor(b/N))+Math.abs(a%N-b%N);
+    for(const x of was){const i=c.pos[x.p],cs=range(N*N).filter(j=>c.mask[j]&&c.room[j]===x.R&&!(c.obj[j]&&!canStand(c.obj[j]))&&!at.includes(j)).sort((a,b)=>d(a,i)-d(b,i)||a-b);if(cs.length)at[x.p]=cs[0]}
+    c.mech.hora={at};edWasSync(c)}}
   if(!g.weapon){c.clues=c.clues.filter(x=>x.p!==N&&x.q!==N);c.reserve=c.reserve.filter(x=>x.p!==N&&x.q!==N)}return c}
 /* ---------- comprobaciones ---------- */
 function edIssues(c){const N=c.N,L=[],P=edPeople(c),nm2=p=>P[p].low;
@@ -77,7 +84,7 @@ function edIssues(c){const N=c.N,L=[],P=edPeople(c),nm2=p=>P[p].low;
     if(seen.size<cells.length)L.push(['warn',`${cap(rm.n[0]+' '+rm.n[1])} está partid${rm.n[0]==='la'||rm.n[0]==='las'?'a':'o'} en varios trozos; quien juegue lo verá como una sola ${c.out?'zona':'habitación'}.`])});
   edMechIssues(c,L,nm2);
   return L}
-function edCheck(){const c=ED;edEvSync(c);const iss=edIssues(c),err=iss.filter(x=>x[0]==='err');const r={iss,state:'err',false:[]};
+function edCheck(){const c=ED;edEvSync(c);edWasSync(c);edRelojTidy(c);const iss=edIssues(c),err=iss.filter(x=>x[0]==='err');const r={iss,state:'err',false:[]};
   if(err.length){edChk=r;return r}
   // r.false: las que no valen en la solución del autor (una normal que no se cumple, o la mentira si resulta ser verdad)
   const g=edGame(c),cl=g.clues;r.false=c.clues.map((x,k)=>holds(g,x,g.pos)===!x.lie?-1:k).filter(k=>k>=0);
@@ -88,27 +95,32 @@ function edCheck(){const c=ED;edEvSync(c);const iss=edIssues(c),err=iss.filter(x
   else if(!s.complete){r.state='big'}
   else if(s.count===0)r.state='none';
   else{r.state=same(s.sols[0])?'ok':'other';r.alt=s.sols.find(a=>!same(a))||null}
-  if(r.state==='ok'){r.est=estimateDiff(g,cl.filter(x=>!x.lie).map(strip))}
+  if(r.state==='ok'){r.est=estimateDiff(g,cl.filter(x=>!x.lie).map(strip));
+    // contrarreloj: tras cada muerte tiene que seguir habiendo una sola solución
+    if(edM(c).reloj){r.steps=edRelojSteps(c,g);if(r.steps.some(x=>x===false))r.state='reloj'}}
   edChk=r;return r}
 const ED_ST={ok:['ok','✓ Solución única'],multi:['warn','⚠ Hay más de una solución'],none:['err','✕ Las declaraciones se contradicen'],other:['err','✕ La única solución no es la tuya'],
-  nocl:['warn','Faltan las declaraciones'],nolie:['warn','Falta la mentira'],big:['warn','⚠ Demasiadas posibilidades'],err:['err','✕ El caso no está completo']};
+  nocl:['warn','Faltan las declaraciones'],nolie:['warn','Falta la mentira'],reloj:['warn','⚠ La contrarreloj no se sostiene'],big:['warn','⚠ Demasiadas posibilidades'],err:['err','✕ El caso no está completo']};
 function edStatusHTML(){const r=edChk;if(!r)return'';const[k,t]=ED_ST[r.state];
-  const sub=r.state==='err'?esc(r.iss.find(x=>x[0]==='err')[1]):r.state==='ok'?`Dificultad estimada: <b>${ED_LV[r.est.level-1]}</b>`:r.state==='nocl'?'Escríbelas o pulsa «Generar declaraciones»':r.state==='nolie'?'Escríbela en la pestaña «Mecánicas»':r.state==='multi'?'Añade o cambia declaraciones':r.state==='big'?'Añade declaraciones para poder comprobarlo':'Revisa las declaraciones marcadas';
+  const sub=r.state==='err'?esc(r.iss.find(x=>x[0]==='err')[1]):r.state==='ok'?`Dificultad estimada: <b>${ED_LV[r.est.level-1]}</b>`:r.state==='nocl'?'Escríbelas o pulsa «Generar declaraciones»':r.state==='nolie'?'Escríbela en la pestaña «Mecánicas»':r.state==='reloj'?'Tras alguna muerte hay varias soluciones: cambia el orden en «Mecánicas»':r.state==='multi'?'Añade o cambia declaraciones':r.state==='big'?'Añade declaraciones para poder comprobarlo':'Revisa las declaraciones marcadas';
   return`<button class="edst ${k}" id="edSt"><b>${t}</b><span>${sub}</span></button>`}
 function edRecheck(now){clearTimeout(edT);const go=()=>{edCheck();edSave();const s=$('#edStW');if(s)s.innerHTML=edStatusHTML();if(edTab==='decl'||edTab==='probar')edPane()};if(now)go();else edT=setTimeout(go,260)}
 /* ---------- tablero del editor ---------- */
-function edBoardHTML(c,place,mark,mcol){G=edGame(c);const N=c.N,bad=new Set();
-  for(let p=0;p<N;p++)for(let q=p+1;q<N;q++){const a=place[p],b=place[q];if(a>=0&&b>=0&&(Math.floor(a/N)===Math.floor(b/N)||a%N===b%N)){bad.add(p);bad.add(q)}}
-  place.forEach((i,p)=>{if(i>=0&&c.obj[i]&&!canStand(c.obj[i]))bad.add(p)});
+function edBoardHTML(c,place,mark,mcol,opt={}){G=edGame(c);const N=c.N,bad=new Set();
+  if(!opt.h22)for(let p=0;p<N;p++)for(let q=p+1;q<N;q++){const a=place[p],b=place[q];if(a>=0&&b>=0&&(Math.floor(a/N)===Math.floor(b/N)||a%N===b%N)){bad.add(p);bad.add(q)}}
+  if(!opt.h22)place.forEach((i,p)=>{if(i>=0&&c.obj[i]&&!canStand(c.obj[i]))bad.add(p)});
   let s=boardSVG(G,place,{bad});let o=`<g transform="translate(${PAD} ${PAD})"><defs><pattern id="edhat" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="12" height="12" fill="rgba(20,16,20,.18)"/><path d="M0 0v12" stroke="rgba(255,255,255,.35)" stroke-width="2.5"/></pattern></defs>`;
   for(let i=0;i<N*N;i++){const x=(i%N)*CS,y=Math.floor(i/N)*CS;
     if(!c.mask[i])o+=`<rect x="${x+2}" y="${y+2}" width="${CS-4}" height="${CS-4}" fill="${(c.outT&&c.outT[i])||(c.outO&&c.outO[i])?'none':'url(#edhat)'}" stroke="rgba(255,255,255,.55)" stroke-dasharray="5 4" stroke-width="1.5"/>`;
     else if(edTab==='plano'&&edTool==='rooms'&&c.room[i]===edSel)o+=`<rect x="${x+2}" y="${y+2}" width="${CS-4}" height="${CS-4}" fill="rgba(255,214,64,.30)" stroke="#e0a800" stroke-width="3" stroke-dasharray="8 5"/>`;
     {const E=edM(c).ev||[],k=E.findIndex(e=>e.cell===i);if(k>=0)o+=`<g transform="translate(${x+25} ${y}) scale(.6)">${evMarker(k+1)}</g>`}
-    if(mark&&mark.has(i))o+=`<circle cx="${x+CS/2}" cy="${y+CS/2}" r="27" fill="none" stroke="${mcol||'#e8263c'}" stroke-width="4" stroke-dasharray="6 4"/>`}
+    // 22:00: el plano en penumbra (salvo donde hay alguien) y, en un círculo, dónde estaba a las 23:00 la persona elegida
+    if(opt.h22&&c.mask[i]&&!place.includes(i))o+=`<rect x="${x}" y="${y}" width="${CS}" height="${CS}" fill="rgba(18,28,84,.30)"/>`;
+    if(mark&&mark.has(i))o+=`<circle cx="${x+CS/2}" cy="${y+CS/2}" r="27" fill="none" stroke="${mcol||'#e8263c'}" stroke-width="4" stroke-dasharray="6 4"/>`;
+    if(opt.h22&&opt.ghost===i)o+=`<circle cx="${x+CS/2}" cy="${y+CS/2}" r="21" fill="rgba(255,255,255,.55)" stroke="#fff" stroke-width="3" stroke-dasharray="4 3"/><text x="${x+CS/2}" y="${y+CS/2+5}" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" font-size="14" fill="#18204f">23:00</text>`}
   for(let i=0;i<N*N;i++){const x=(i%N)*CS,y=Math.floor(i/N)*CS;o+=`<rect data-c="${i}" x="${x}" y="${y}" width="${CS}" height="${CS}" fill="transparent"/>`}
   return s.slice(0,s.lastIndexOf('</svg>'))+o+'</g></svg>'}
-function edDrawBoard(){const b=$('#edBoard');if(b)b.innerHTML=edBoardHTML(ED,edSol(ED))}
+function edDrawBoard(){const b=$('#edBoard');if(b)b.innerHTML=edHour&&edM(ED).hora?edHoraBoardHTML(ED):edBoardHTML(ED,edSol(ED))}
 /* ---------- cambios sobre el plano ---------- */
 function edCleanRooms(){const c=ED;let R=c.rooms.length;
   while(R--){if(R===edSel&&c.rooms.length>1)continue;if(c.rooms.length>1&&!c.room.some((x,i)=>c.mask[i]&&x===R))edDropRoom(R)}
@@ -121,13 +133,13 @@ function edDropRoom(R){const c=ED;c.rooms.splice(R,1);c.room=c.room.map(x=>x===R
 function edSetPos(p,i){const c=ED,o=c.pos.indexOf(i);if(o>=0&&o!==p)c.pos[o]=-1;c.pos[p]=i;const gc=c.clues.find(x=>x.t==='given');if(p===0&&gc)gc.cell=i}
 let edOutK=null;
 const ED_OUTOB=['arbol','pino','abeto','olivo','sauce','palmera','cipres','matorral','rosal','girasoles','helechos','setas','calabazas','cactus','roca','cocheX','furgoneta','moto','bicicleta','tractor','carruaje','carro','farola','poste','hidrante','cabina','buzon','columpio','fuente','pozo','abrevadero','carretilla','colmenas','valla','contenedor','espantapajaros','tienda','hoguera','lena','juncos','boya','tumba','cruz','angel','sombrilla'];
-function edApply(i,first){const c=ED,N=c.N;
+function edApply(i,first){const c=ED,N=c.N;if(edHour&&edM(c).hora)return edHoraApply(i,first);
   if(edTool==='rooms'){if(!c.mask[i]){if(first)say('Esa casilla está fuera del mapa: actívala con «Fuera del mapa».',true);return false}if(c.room[i]===edSel)return false;c.room[i]=edSel;return true}
   if(edTool==='mask'&&edOutK){if(c.mask[i]){if(first)say('Esa casilla es del mapa: para pintarla de exterior, sácala primero con «Forma del mapa».',true);return false}
     if(edOutK.startsWith('o:')){if(!c.outO)c.outO=Array(N*N).fill(null);const o=edOutK.slice(2),k=o==='-'?'':o;if(first&&c.outO[i]===k&&k)edPaint.del=true;const v=edPaint.del?'':k;if(c.outO[i]===v)return false;c.outO[i]=v;return true}
     if(!c.outT)c.outT=Array(N*N).fill(null);if(edOutK==='-'){if(!c.outT[i]&&!(c.outO&&c.outO[i]!=null))return false;c.outT[i]=null;if(c.outO)c.outO[i]=null;return true}const k=edOutK;if(c.outT[i]===k)return false;c.outT[i]=k;return true}
   if(edTool==='mask'){if(first)edPaint.to=!c.mask[i];const to=edPaint.to;if(!!c.mask[i]===to)return false;
-    if(!to){if(c.mask.filter(Boolean).length<=1)return false;c.mask[i]=0;c.room[i]=-1;c.obj[i]=null;const p=c.pos.indexOf(i);if(p>=0)c.pos[p]=-1;const M=edM(c),W=M.weapon;if(W&&W.cell===i)W.cell=-1;if(M.wit&&M.wit.cell===i)M.wit.cell=-1;(M.ev||[]).forEach(e=>{if(e.cell===i)e.cell=-1})}
+    if(!to){if(c.mask.filter(Boolean).length<=1)return false;c.mask[i]=0;c.room[i]=-1;c.obj[i]=null;const p=c.pos.indexOf(i);if(p>=0)c.pos[p]=-1;const M=edM(c),W=M.weapon;if(W&&W.cell===i)W.cell=-1;if(M.wit&&M.wit.cell===i)M.wit.cell=-1;(M.ev||[]).forEach(e=>{if(e.cell===i)e.cell=-1});if(M.hora)M.hora.at=M.hora.at.map(x=>x===i?-1:x)}
     else{c.mask[i]=1;if(c.outT)c.outT[i]=null;if(c.outO)c.outO[i]=null;const n=nbs(N,i).find(j=>c.mask[j]&&c.room[j]>=0);c.room[i]=n!==undefined?c.room[n]:Math.min(edSel,c.rooms.length-1)}return true}
   if(!first)return false;
   if(!c.mask[i]){say('Esa casilla está fuera del mapa.',true);return false}
@@ -144,13 +156,14 @@ function edApply(i,first){const c=ED,N=c.N;
     if(c.obj[i]&&!canStand(c.obj[i])){say(`Ahí hay ${OB[c.obj[i]][1]}: ${edWho===N?'el arma tiene que ir en una casilla que se pueda pisar':'nadie puede estar encima'}.`,true);return false}
     if(edWho===N&&W){if(W.cell===i){W.cell=-1;return true}const p=c.pos.indexOf(i);if(p>=0){say(`Ahí está ${edPeople(c)[p].low}: el arma tiene que ir en una casilla libre.`,true);return false}W.cell=i;return true}
     if(c.pos[edWho]===i){c.pos[edWho]=-1;return true}edSetPos(edWho,i);if(W&&W.cell===i){W.cell=-1;say(`Has puesto a ${edPeople(c)[edWho].low} donde estaba el arma: vuelve a colocarla.`)}
+    {const P=edPeople(c),L=edM(c).hora?range(N).filter(q=>q>0&&edHoraFix(c,q,false)):[];if(L.length)say(`${cap(L.map(q=>P[q].low).join(' y '))} ya no ${L.length>1?'podían':'podía'} estar donde ${L.length>1?'estaban':'estaba'} a las 22:00 (en una hora solo se pasa a una ${edHab(c)} contigua): ${L.length>1?'los':'l'+(P[L[0]].g==='f'?'a':'o')} he quitado de esa hora. Vuelve a colocar${L.length>1?'los':'l'+(P[L[0]].g==='f'?'a':'o')} en el modo «22:00».`)}
     const nx=range(N).map(k=>(edWho+1+k)%N).find(p=>c.pos[p]<0);if(nx!==undefined)edWho=nx;else if(W&&W.cell<0)edWho=N;return true}
   return false}
 function edBindBoard(){const b=$('#edBoard');if(!b)return;
   const cellAt=e=>{const el=document.elementFromPoint(e.clientX,e.clientY),t=el&&el.closest&&el.closest('#edBoard [data-c]');return t?+t.dataset.c:-1};
   b.onpointerdown=e=>{const i=cellAt(e);if(i<0)return;say('');edPaint={last:i,ch:false};const ch=edApply(i,true);edPaint.ch=ch;if(ch)edDrawBoard();
-    if(edTool==='rooms'||edTool==='mask'){try{b.setPointerCapture(e.pointerId)}catch(x){}}else{edEnd()}};
-  b.onpointermove=e=>{if(!edPaint||(edTool!=='rooms'&&edTool!=='mask'))return;const i=cellAt(e);if(i<0||i===edPaint.last)return;edPaint.last=i;if(edApply(i,false)){edPaint.ch=true;edDrawBoard()}e.preventDefault()};
+    if(!edHour&&(edTool==='rooms'||edTool==='mask')){try{b.setPointerCapture(e.pointerId)}catch(x){}}else{edEnd()}};
+  b.onpointermove=e=>{if(!edPaint||edHour||(edTool!=='rooms'&&edTool!=='mask'))return;const i=cellAt(e);if(i<0||i===edPaint.last)return;edPaint.last=i;if(edApply(i,false)){edPaint.ch=true;edDrawBoard()}e.preventDefault()};
   const edEnd=()=>{if(!edPaint)return;const ch=edPaint.ch;edPaint=null;if(ch){edCleanRooms();edDrawBoard();edPanel();edRecheck()}};
   b.onpointerup=edEnd;b.onpointercancel=edEnd}
 /* ---------- pantallas ---------- */
@@ -193,8 +206,10 @@ function edGenSheet(){sheetStack=[];let kind='medio',seed=edRand();
       const r=parseCode(v);if(r.err){E.textContent=r.err;return}const kind=r.diff==='diario'||r.diff==='agatha'?r.sc:r.diff;if(!kind||!(CFG[kind]||SCEN[kind])){E.textContent='Ese caso no se puede abrir en el creador.';return}
       const b=$('#egCgo');b.disabled=true;b.textContent='Generando…';const o=r.opts||{};
       const g=await genAsync([r.diff,r.seed,r.sc||undefined,{weapon:!!o.weapon,liar:!!o.liar,wit:!!o.wit,ev:!!o.ev,alibi:!!o.alibi,hora:!!o.hora,...(o.v===2?{v:2}:{})}]);closeSheet();
-      const c=edFromGame(g,kind);c.title=c.title+' · '+r.code;c.est=r.theme;c.fromCode=r.code;edOpen(c);
-      if(['alibi','hora','reloj'].some(k=>o[k]))say('Las coartadas, «una hora antes» y la contrarreloj todavía no pasan al creador: te quedan el plano, las personas, las demás mecánicas y las declaraciones normales.',true)};
+      const c=edFromGame(g,kind);c.title=c.title+' · '+r.code;c.est=r.theme;c.fromCode=r.code;
+      // contrarreloj: el mismo orden de muertes que en la partida (setupReloj sobre el caso generado)
+      if(o.reloj){const keep=G;G=g;try{setupReloj();c.mech=c.mech||{};c.mech.reloj={kill:g.kill.slice(),kd:(g.kd||[]).slice(),kiv:g.kiv}}catch(x){}G=keep}
+      edOpen(c)};
     $('#egR').onclick=()=>{seed=edRand();$('#egS').value=String(seed).padStart(5,'0')};
     $('#egGo').onclick=async()=>{const v=$('#egS').value.trim();if(!/^\d{1,5}$/.test(v)||+v<1){$('#egE').textContent='La semilla son cinco cifras, de 00001 a 99999.';return}
       seed=+v;$('#egGo').disabled=true;$('#egGo').textContent='Generando…';
@@ -211,26 +226,30 @@ function edScreen(){const c=ED;edStyle();
   <div id="edPane"></div><div class="status" id="status" role="status"></div>`;
   $('#edExit').onclick=()=>{edSave();creadorHome()};
   $('#app').querySelector('.edtabs').onclick=e=>{const b=e.target.closest('[data-et]');if(!b)return;edTab=b.dataset.et;$('#app').querySelectorAll('[data-et]').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-selected',x===b)});say('');edPane()};
-  $('#edStW').onclick=e=>{const to=edChk&&edChk.state==='nolie'?'mec':'decl';if(e.target.closest('#edSt')&&edTab!==to){edTab=to;edScreen()}};
+  $('#edStW').onclick=e=>{const to=edChk&&(edChk.state==='nolie'||edChk.state==='reloj')?'mec':'decl';if(e.target.closest('#edSt')&&edTab!==to){edTab=to;edScreen()}};
   edPane()}
 function edPane(){const p=$('#edPane');if(!p)return;p.onclick=p.oninput=null;edScen(ED);
   if(edTab==='plano')edPlano(p);else if(edTab==='gente')edGente(p);else if(edTab==='historia')edHistoria(p);else if(edTab==='decl')edDecl(p);else if(edTab==='mec')edMec(p);else edProbar(p)}
 /* ---- pestaña Plano ---- */
-function edPlano(p){const c=ED;
-  p.innerHTML=`<div class="edtools" role="toolbar">${[['rooms',c.out?'Zonas':'Habitaciones'],['obj','Muebles'],['mask','Fuera del mapa'],['ppl','Personas']].map(([k,l])=>`<button class="tab${k===edTool?' on':''}" data-tool="${k}">${l}</button>`).join('')}</div>
-  <div class="board edboard${edTool==='rooms'||edTool==='mask'?' paint':''}" id="edBoard"></div><div id="edPanel" class="edpanel"></div>
-  <details class="rules edset"${c.clues.length?'':' open'}><summary>Tablero: tamaño, tipo y alrededores</summary>
+function edPlano(p){const c=ED,hh=!!edM(c).hora;if(!hh)edHour=0;
+  // con «una hora antes», el plano tiene dos horas: 23:00 (la solución) y 22:00 (dónde estaban una hora antes)
+  const hr=hh?`<div class="edseg edhour" id="edHr" role="tablist"><button class="tab${edHour?'':' on'}" data-h="0">23:00 · el crimen</button><button class="tab${edHour?' on':''}" data-h="1">22:00 · una hora antes</button></div>`:'';
+  p.innerHTML=`${hr}${edHour?'':`<div class="edtools" role="toolbar">${[['rooms',c.out?'Zonas':'Habitaciones'],['obj','Muebles'],['mask','Fuera del mapa'],['ppl','Personas']].map(([k,l])=>`<button class="tab${k===edTool?' on':''}" data-tool="${k}">${l}</button>`).join('')}</div>`}
+  <div class="board edboard${edHour?' h22':edTool==='rooms'||edTool==='mask'?' paint':''}" id="edBoard"></div><div id="edPanel" class="edpanel"></div>
+  ${edHour?'':`<details class="rules edset"${c.clues.length?'':' open'}><summary>Tablero: tamaño, tipo y alrededores</summary>
    <div class="edrow"><span>Tamaño</span><button class="btn sm" id="edNm" ${c.N<=ED_MIN?'disabled':''} aria-label="Más pequeño">−</button><b>${c.N}×${c.N}</b><button class="btn sm" id="edNp" ${c.N>=ED_MAX?'disabled':''} aria-label="Más grande">+</button></div>
    <div class="edrow"><span>Tipo</span><div class="edseg" id="edOut"><button class="tab${c.out?'':' on'}" data-o="0">Interior</button><button class="tab${c.out?' on':''}" data-o="1">Exterior</button></div></div>
    <div class="edrow"><span>Alrededores</span><select id="edBg" class="edin">${(c.out?ED_OUT:ED_INT).map(([k,l])=>`<option value="${k}"${k===c.bg?' selected':''}>${l}</option>`).join('')}</select></div>
-   <p class="note">Las casillas de fuera del mapa ${c.out?'se rellenan con el paisaje elegido.':'muestran los alrededores; con «Ninguno» quedan vacías.'} En interior, el borde del plano son paredes exteriores; en exterior, es el linde del mapa.</p></details>`;
+   <p class="note">Las casillas de fuera del mapa ${c.out?'se rellenan con el paisaje elegido.':'muestran los alrededores; con «Ninguno» quedan vacías.'} En interior, el borde del plano son paredes exteriores; en exterior, es el linde del mapa.</p></details>`}`;
   edDrawBoard();edBindBoard();edPanel();
+  if(hh)$('#edHr').onclick=e=>{const b=e.target.closest('[data-h]');if(!b||+b.dataset.h===edHour)return;edHour=+b.dataset.h;if(edHour){const f=range(c.N).slice(1).find(q=>c.pos[q]>=0&&edM(c).hora.at[q]<0)||range(c.N).slice(1).find(q=>c.pos[q]>=0);if(f&&!(edWho2>=1&&edWho2<c.N&&c.pos[edWho2]>=0))edWho2=f}say('');edPlano(p)};
+  if(edHour)return;
   p.querySelector('.edtools').onclick=e=>{const b=e.target.closest('[data-tool]');if(!b)return;edTool=b.dataset.tool;say('');edPlano(p)};
   const rs=d=>{const n=c.N+d;if(n<ED_MIN||n>ED_MAX)return;const go=()=>{edResize(n);edScreen()};if(c.clues.length>1)confirmBox('¿Cambiar el tamaño?','Se borrarán las declaraciones y habrá que volver a generarlas.','Cambiar','Cancelar',go);else go()};
   $('#edNm').onclick=()=>rs(-1);$('#edNp').onclick=()=>rs(1);
   $('#edOut').onclick=e=>{const b=e.target.closest('[data-o]');if(!b)return;const o=b.dataset.o==='1';if(o===c.out)return;c.out=o;c.bg=o?'bosqueBg':'';if(c.place&&/^(la casa|el bosque|la aldea|la manzana|el puerto|el cementerio|la feria)$/.test(c.place))c.place='';edRecheck(true);edScreen()};
   $('#edBg').onchange=e=>{c.bg=e.target.value;edSave();edDrawBoard()}}
-function edPanel(){const c=ED,p=$('#edPanel');if(!p)return;
+function edPanel(){const c=ED,p=$('#edPanel');if(!p)return;if(edHour&&edM(c).hora){edHoraPanel(p);return}
   if(edTool==='rooms'){p.innerHTML=`<p class="tipb">Elige ${c.out?'una zona':'una habitación'} y pinta las casillas arrastrando el dedo por el plano. Vuelve a tocarla para cambiarle el nombre o el suelo.</p>
     <div class="edchips">${c.rooms.map((rm,R)=>{const n=c.room.filter((x,i)=>c.mask[i]&&x===R).length;return`<button class="edchip${R===edSel?' on':''}" data-r="${R}">${rm.tile&&TILES[rm.tile]?`<i class="tl">${pzIcon({k:'s',id:rm.tile})}</i>`:`<i style="background:linear-gradient(135deg,${THEMES[rm.th].c[0]} 50%,${THEMES[rm.th].c[1]} 50%)"></i>`}<b>${esc(rm.n[2])}</b><small>${n}</small></button>`}).join('')}<button class="edchip add" id="edRadd">+ Nueva</button></div>
     <div class="tools"><button class="btn" id="edRed">Editar ${esc(c.rooms[edSel].n[2])}</button>${c.rooms.length>1?`<button class="btn" id="edRdel">Borrar</button>`:''}</div>`;
@@ -269,12 +288,14 @@ function edPanel(){const c=ED,p=$('#edPanel');if(!p)return;
     $('#edClrP').onclick=()=>{c.pos=c.pos.map(()=>-1);if(edM(c).weapon)c.mech.weapon.cell=-1;edWho=0;edDrawBoard();edPanel();edRecheck(true)}}}
 function edRandPos(){const c=ED,g=edGame(c),M0=edM(c);g.blk=c.obj.map((o,i)=>(!!o&&!canStand(o))||(M0.wit&&M0.wit.cell===i)||(M0.ev||[]).some(e=>e.cell===i));edSeedRnd();
   for(let t=0;t<400;t++){const s=placeSolution(g);if(!s)return false;const vr=c.room[s[0]];if(s.filter(i=>c.room[i]===vr).length!==2)continue;
+    if(t<300&&c.clues.some(x=>x.alibi&&c.room[s[x.p]]!==c.room[s[x.q]]))continue;
     const W=edM(c).weapon;if(W){const ws=edWCells(c,s);if(!ws.length)continue;W.cell=pick(ws)}if(M0.wit&&M0.wit.cell>=0&&c.room[M0.wit.cell]===vr)continue;c.pos=s;const gc=c.clues.find(x=>x.t==='given');if(gc)gc.cell=s[0];
-    (M0.ev||[]).forEach((e,k)=>{const cs=edEvCells(c,k);if(!cs.includes(e.cell))e.cell=cs.length?pick(cs):-1});return true}return false}
+    (M0.ev||[]).forEach((e,k)=>{const cs=edEvCells(c,k);if(!cs.includes(e.cell))e.cell=cs.length?pick(cs):-1});range(c.N).forEach(q=>{if(q)edHoraFix(c,q,true)});return true}return false}
 function edResize(N){const c=ED,N0=c.N,m=[],r=[],o=[];
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x;if(y<N0&&x<N0){const j=y*N0+x;m[i]=c.mask[j];r[i]=c.room[j];o[i]=c.obj[j]}else{const j=Math.min(y,N0-1)*N0+Math.min(x,N0-1);m[i]=1;r[i]=c.mask[j]?c.room[j]:0;o[i]=null}}
   const rp=i=>{if(i<0)return-1;const y=Math.floor(i/N0),x=i%N0;return y<N&&x<N?y*N+x:-1};c.pos=c.pos.slice(0,N).map(rp);while(c.pos.length<N)c.pos.push(-1);
-  {const M=edM(c);if(M.weapon)M.weapon.cell=rp(M.weapon.cell);if(M.liar!=null&&M.liar>=N)M.liar=1;if(M.wit)M.wit.cell=rp(M.wit.cell);if(M.ev){M.ev=M.ev.filter(e=>e.p<N);M.ev.forEach(e=>e.cell=rp(e.cell))}}
+  {const M=edM(c);if(M.weapon)M.weapon.cell=rp(M.weapon.cell);if(M.liar!=null&&M.liar>=N)M.liar=1;if(M.wit)M.wit.cell=rp(M.wit.cell);if(M.ev){M.ev=M.ev.filter(e=>e.p<N);M.ev.forEach(e=>e.cell=rp(e.cell))}
+    if(M.hora){const a=M.hora.at.slice(0,N).map(rp);while(a.length<N)a.push(-1);M.hora.at=a}if(M.reloj)M.reloj.kd=[]}
   if(N>N0){edSeedRnd();const used=new Set(c.ppl.map(x=>edIni(x.name)));const pool=shuffle(NAMES.filter(([n])=>!used.has(edIni(n))));for(let k=N0;k<N;k++){const x=pool.find(([n])=>!used.has(edIni(n)))||pick(NAMES);used.add(edIni(x[0]));c.ppl.push({name:x[0],g:x[1],job:'',av:edAv(x[1],x[0],c.dress)})}}
   else c.ppl=c.ppl.slice(0,N-1);
   Object.assign(c,{N,mask:m,room:r,obj:o,clues:[],reserve:[]});edWho=Math.min(edWho,N-1);edCleanRooms();edRecheck(true)}
@@ -342,20 +363,21 @@ function listNames2(c){const n=edPeople(c).slice(1).map(p=>p.low);return n.slice
 /* ---- pestaña Declaraciones ---- */
 /* (la pestaña Declaraciones está en declaraciones.js) */
 async function edAuto(keepAll){const c=ED;if(edBusy)return;const iss=edIssues(c).filter(x=>x[0]==='err');if(iss.length){say(iss[0][1],true);return}
-  const g0=edGame(c),lie=c.clues.find(x=>x.lie),fixed=c.clues.filter(x=>x.t!=='given'&&x.t!=='ev'&&!x.lie&&(keepAll===true||x.m)),bad=fixed.filter(x=>!holds(g0,x,g0.pos));
+  const g0=edGame(c),lie=c.clues.find(x=>x.lie),fixed=c.clues.filter(x=>x.t!=='given'&&x.t!=='ev'&&!x.lie&&(keepAll===true||x.m||x.t==='was'||x.alibi)),bad=fixed.filter(x=>!holds(g0,x,g0.pos));
   if(bad.length||(lie&&holds(g0,lie,g0.pos))){say(bad.length?'Antes, corrige o borra las declaraciones marcadas en rojo: no se cumplen en tu solución.':'Antes, corrige la mentira: es verdad en tu solución.',true);return}
   const W=edM(c).weapon,same=a=>a.every((v,k)=>v===g0.pos[k]);
   // con mentiroso, si las verdaderas ya bastan, solo hace falta cubrir la regla del mentiroso con la reserva
   if(keepAll===true&&lie){const s=solve(g0,c.clues.filter(x=>!x.lie).map(strip),2,90000);if(s.complete&&s.count===1&&same(s.sol)){const n=edLiarFix(c);edAltOn=false;edRecheck(true);
     say(edChk.state==='ok'?(n?`Listo: ${n} declaración${n>1?'es':''} más para que, sea cual sea la falsa, solo quepa tu solución.`:'Ya tenía una sola solución.'):'No he encontrado bastantes declaraciones en la reserva: pulsa «Volver a generar» o escribe alguna.',edChk.state!=='ok');return}}
   edBusy=true;edPane();const seed=edRand();
-  const opts={layout:{mask:c.mask.map(Boolean),room:c.room.slice(),rooms:c.rooms.map(r=>({th:r.th,n:r.n.slice(),...(r.tile?{tile:r.tile}:{})})),ov:{}},obj:c.obj.slice(),pos:c.pos.slice(),people:edPeople(c),victim:[c.vic.name.trim(),c.vic.g],target:c.target,N:c.N,pieces:pzForWorker(c),fixed:fixed.map(strip),...(W?{weapon:{name:W.name,icon:W.icon,cell:W.cell}}:{}),...(edM(c).wit?{wit:{...edM(c).wit}}:{}),...(edM(c).ev&&edM(c).ev.length?{ev:edM(c).ev.map(e=>({...e}))}:{})};
+  const opts={layout:{mask:c.mask.map(Boolean),room:c.room.slice(),rooms:c.rooms.map(r=>({th:r.th,n:r.n.slice(),...(r.tile?{tile:r.tile}:{})})),ov:{}},obj:c.obj.slice(),pos:c.pos.slice(),people:edPeople(c),victim:[c.vic.name.trim(),c.vic.g],target:c.target,N:c.N,pieces:pzForWorker(c),fixed:fixed.map(strip),...(W?{weapon:{name:W.name,icon:W.icon,cell:W.cell}}:{}),...(edM(c).wit?{wit:{...edM(c).wit}}:{}),...(edM(c).ev&&edM(c).ev.length?{ev:edM(c).ev.map(e=>({...e}))}:{}),...(edM(c).alibi&&!fixed.some(x=>x.alibi)&&edAlibiPairs(c).length?{alibi:true}:{})};
   let g=null;try{g=await genAsync(['creador',seed,undefined,opts])}catch(e){g=null}edBusy=false;
   if(!g||!g.clues){say('No he podido generar las declaraciones con este plano.',true);edPane();return}
-  c.clues=g.clues.map(strip);c.reserve=(g.reserve||[]).map(strip);c.seed=seed;edEvSync(c);if(lie){c.clues.push(lie);edLiarFix(c)}edAltOn=false;edRecheck(true);
+  c.clues=g.clues.map(strip);c.reserve=(g.reserve||[]).map(strip);c.seed=seed;edEvSync(c);edWasSync(c);if(lie){c.clues.push(lie);edLiarFix(c)}edAltOn=false;edRecheck(true);
+  if(edChk.state==='reloj'){edRelojAuto(c);edRecheck(true)}
   const nf=c.clues.length-1-fixed.length;say(edChk.state==='ok'?(fixed.length?`Listo: ${nf} declaraciones nuevas junto a las ${fixed.length} que ya había; dificultad ${ED_LV[edChk.est.level-1].toLowerCase()}.`:`Listo: ${c.clues.length-1} declaraciones, dificultad ${ED_LV[edChk.est.level-1].toLowerCase()}.`):'Generadas, pero el caso aún no tiene solución única: añade alguna declaración.',edChk.state!=='ok')}
 function edAddSheet(){const c=ED,g=edGame(c);G=g;sheetStack=[];
-  const NW=c.N+(g.weapon?1:0),have=new Set(c.clues.map(edKey)),cand=c.reserve.filter(x=>!x.lie&&x.t!=='ev'&&(x.t!=='wit'||g.witness)&&!have.has(edKey(x))&&(x.p==null||x.p<NW)&&(x.q==null||x.q<NW)&&(x.R==null||x.R<c.rooms.length)&&holds(g,x,g.pos));
+  const NW=c.N+(g.weapon?1:0),have=new Set(c.clues.map(edKey)),cand=c.reserve.filter(x=>!x.lie&&x.t!=='ev'&&x.t!=='was'&&(!x.alibi||(edM(c).alibi&&c.clues.filter(y=>y.alibi).length<ED_ALMAX))&&(x.t!=='wit'||g.witness)&&!have.has(edKey(x))&&(x.p==null||x.p<NW)&&(x.q==null||x.q<NW)&&(x.R==null||x.R<c.rooms.length)&&holds(g,x,g.pos));
   const alt=edChk&&edChk.alt,kills=x=>alt?!holds(g,x,alt):false;
   const sorted=cand.map((x,k)=>({x,k})).sort((a,b)=>kills(b.x)-kills(a.x));
   sheet('Añadir declaración',`<p>Declaraciones verdaderas en tu solución que el generador dejó en reserva.${alt?' Las marcadas con ★ descartan la otra solución.':''}</p>
@@ -364,19 +386,19 @@ function edAddSheet(){const c=ED,g=edGame(c);G=g;sheetStack=[];
 /* ---- pestaña Probar ---- */
 function edProbar(p){const c=ED,r=edChk||edCheck(),ok=r.state==='ok';
   const it=(b,t)=>`<li class="${b?'y':'n'}">${b?'✓':'✕'} ${t}</li>`;
-  p.innerHTML=`<div class="story edprobe"><ul class="edcheck">${it(r.state!=='err','Plano completo y solución válida')}${it(c.clues.length>1,'Declaraciones escritas')}${it(ok,'Una única solución, la tuya')}${it(!!c.title.trim(),'Título')}${it(true,c.story.trim()?'Historia propia':'Historia automática (puedes escribir la tuya)')}</ul>
+  p.innerHTML=`<div class="story edprobe"><ul class="edcheck">${it(r.state!=='err','Plano completo y solución válida')}${it(c.clues.length>1,'Declaraciones escritas')}${it(ok||r.state==='reloj','Una única solución, la tuya')}${edM(c).reloj?it(ok,'La contrarreloj se sostiene tras cada muerte'):''}${it(!!c.title.trim(),'Título')}${it(true,c.story.trim()?'Historia propia':'Historia automática (puedes escribir la tuya)')}</ul>
    ${ok?`<p>Dificultad estimada: <b>${ED_LV[r.est.level-1]}</b> · ${c.N-1} sospechosos · ${c.clues.length-1} declaraciones.</p>`:''}${edMechTxt(c)?`<p>Mecánicas: ${esc(edMechTxt(c))}.</p>`:''}</div>
   <div class="tools"><button class="btn pri big" id="edPlay" ${ok?'':'disabled'}>Probar el caso ▶</button></div>
-  <p class="note">${ok?'Juégalo como lo verá cualquiera: con reloj, pistas y acusación final. La prueba no cuenta en tus estadísticas ni en el cuaderno.':'Para probarlo, el caso tiene que tener una única solución. Revisa la pestaña «Declaraciones».'}</p>
+  <p class="note">${ok?'Juégalo como lo verá cualquiera: con reloj, pistas y acusación final. La prueba no cuenta en tus estadísticas ni en el cuaderno.':r.state==='reloj'?'Para probarlo, el caso tiene que seguir teniendo una sola solución tras cada muerte de la contrarreloj. Cambia el orden en «Mecánicas».':'Para probarlo, el caso tiene que tener una única solución. Revisa la pestaña «Declaraciones».'}</p>
   <div class="board edprev">${edBoardHTML(c,edSol(c))}</div><p class="democap">Tu solución.</p><div id="edPub">${comPubHTML(c)}</div>`;
   $('#edPlay').onclick=edPlay;comPubBind()}
 function edPlay(){const c=ED;edSave();c.test=true;const g=edGame(c);delete c.test;
-  g.test=true;g.opts=g.opts.liar?{liar:true}:{};g.theme=window.MTHEME;g.forceTheme=edStyleOk(c.est)?c.est:null;g.code='';g.reserve=g.reserve.filter(x=>holds(g,x,g.pos)&&!g.clues.some(y=>JSON.stringify(y)===JSON.stringify(x)));
+  g.test=true;g.opts={...g.opts};g.theme=window.MTHEME;g.forceTheme=edStyleOk(c.est)?c.est:null;g.code='';g.reserve=g.reserve.filter(x=>holds(g,x,g.pos)&&!g.clues.some(y=>JSON.stringify(y)===JSON.stringify(x)));
   G=g;const N=G.N;S={place:Array(N+(G.weapon?1:0)).fill(-1),marks:new Set(),notes:new Map(),struck:new Set(),hist:[],cell:-1,hints:0,dd:0,wrong:0,t0:Date.now(),done:false,flag:-1,dead:[],paused:true};
   S.place[0]=G.pos[0];layout();clearInterval(window.__mt);window.__mt=setInterval(tick,1000);scrollTo(0,0)}
 function edWin(p){const s=Math.floor((Date.now()-S.t0)/1000),h=S.hints+S.dd;if(ED){ED.tw=comSig(ED);edSave()}
   $('#mbox').innerHTML=`<h2>Caso resuelto</h2><div style="width:130px;margin:12px auto">${polaroid(G.people[p],1)}</div><p><b>${esc(G.people[p].name)}</b> estaba a solas con ${esc(G.victim)} en ${esc(roomTxt(G.room[G.pos[0]]))}.</p>
-  <p>Lo has resuelto en <b>${clock(s)}</b>${h?` con ${h} pista${h>1?'s':''}`:' sin pistas'}${S.wrong?` y ${S.wrong} acusación${S.wrong>1?'es':''} fallida${S.wrong>1?'s':''}`:''}.</p>${narrative()}
+  <p>Lo has resuelto en <b>${clock(s)}</b>${h?` con ${h} pista${h>1?'s':''}`:' sin pistas'}${S.wrong?` y ${S.wrong} acusación${S.wrong>1?'es':''} fallida${S.wrong>1?'s':''}`:''}.${G.opts.reloj?` Contrarreloj: <b>${relojPts()} puntos</b> de 100${S.dead.length?`, con ${S.dead.length} muert${S.dead.length>1?'es':'e'} más`:', sin más muertes'}.`:''}</p>${narrative()}
   <div class="tools"><button class="btn pri" id="eBack">Volver al editor</button><button class="btn" id="eAgain">Jugarlo otra vez</button></div>`;
   $('#modal').classList.add('open');$('#mbox').scrollTop=0;
   $('#eBack').onclick=()=>{$('#modal').classList.remove('open');clearInterval(window.__mt);edBack()};

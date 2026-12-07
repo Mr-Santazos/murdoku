@@ -1,4 +1,4 @@
-// Recorrido del creador de casos con puppeteer-core (al final, entrega 4: arma y mentiroso; entrega 5: testigo y pistas físicas): genera un caso del bosque, borra declaraciones hasta que haya varias soluciones,
+// Recorrido del creador de casos con puppeteer-core (al final, entrega 4: arma y mentiroso; entrega 5: testigo y pistas físicas; entrega 6: coartadas, una hora antes y contrarreloj): genera un caso del bosque, borra declaraciones hasta que haya varias soluciones,
 // añade una, rompe la solución, regenera, lo prueba y lo gana, y abre el editor en estilo pixel. Capturas en /tmp/shots.
 // Usa /tmp/dbg.html: copia de dev/murdoku.html con window.__dbg={g:()=>G,s:()=>S,win:()=>{S.place=G.pos.slice();check()},ed:()=>ED,chk:()=>edChk} antes de function draw(){
 const p=require('/tmp/pp/node_modules/puppeteer-core');const W=ms=>new Promise(r=>setTimeout(r,ms));
@@ -104,5 +104,60 @@ await pg.evaluate(()=>__dbg.win());await W(500);{const m=await pg.evaluate(()=>_
 await click('#eBack');
 // romper un indicio cambiando el retrato de su dueño
 console.log('retrato cambiado:',await pg.evaluate(()=>__dbg.ev("(()=>{const c=ED,e=c.mech.ev[0],x=c.ppl[e.p-1];for(let k=0;k<200;k++){x.av=edAv(x.g,x.name,c.dress);if(!edTraits(c).some(o=>o.t[0]===e.trait&&o.p===e.p))break}edRecheck(true);return edChk.iss.filter(x=>x[0]==='err').map(x=>x[1]).join(' | ')})()")));
+}
+// ---- entrega 6: coartadas, una hora antes y contrarreloj ----
+{const st=()=>pg.evaluate(()=>__dbg.chk().state),busy=async()=>{for(let k=0;k<40&&await pg.evaluate(()=>__dbg.ev('edBusy'));k++)await W(300);await W(600)},
+  msg=()=>pg.evaluate(()=>document.querySelector('#status').textContent),errs1=()=>pg.evaluate(()=>__dbg.chk().iss.filter(x=>x[0]==='err').map(x=>x[1]).join(' | ')),
+  tapB=async j=>{await pg.evaluate(j=>{const t=document.querySelector(`#edBoard [data-c="${j}"]`);t.scrollIntoView({block:'center'});const q=t.getBoundingClientRect();t.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,clientX:q.x+q.width/2,clientY:q.y+q.height/2}))},j);await W(400)};
+await pg.evaluate(()=>{localStorage.setItem('murdoku-theme',JSON.stringify('clasico'))});await pg.reload();await W(800);
+// desde el código de un caso con contrarreloj, coartadas y una hora antes: se conservan, y el orden de muertes es el de la partida
+await click('[data-go="creador"]');await click('#edGen');await pg.evaluate(()=>{document.querySelector('#egC').value='RCH-ME-1947-04242'});await click('#egCgo');await W(3500);
+console.log('desde código RCH: mech',await pg.evaluate(()=>JSON.stringify(__dbg.ed().mech)),'estado',await st(),'22:00',await pg.evaluate(()=>__dbg.ed().clues.filter(x=>x.t==='was').length),'coartadas',await pg.evaluate(()=>__dbg.ed().clues.filter(x=>x.alibi).length),'aviso:',await msg());
+console.log('mismo orden que la partida:',await pg.evaluate(async()=>{const k=JSON.stringify(__dbg.ed().mech.reloj.kill);const r=__dbg.ev("parseCode('RCH-ME-1947-04242')");const g=await __dbg.ev('genAsync')([r.diff,r.seed,undefined,{alibi:true,hora:true}]);__dbg.ev('(g=>{const k=G;G=g;setupReloj();G=k})')(g);return JSON.stringify(g.kill)===k}));
+await click('[data-et="mec"]');await full('70-mec-desde-codigo');
+await click('[data-et="decl"]');await full('71-decl-desde-codigo');
+await click('[data-et="plano"]');await pg.evaluate(()=>document.querySelector('#edHr [data-h="1"]').click());await W(400);await full('72-plano-22h-codigo');
+// un caso sin mecánicas: activar las tres a mano
+await pg.evaluate(()=>creadorHome());await W(400);await click('#edGen');await click('[data-k="medio"]');await pg.evaluate(()=>{document.querySelector('#egS').value='02222'});await click('#egGo');await W(1800);
+await click('[data-et="mec"]');await click('[data-mk="reloj"]');await W(500);console.log('contrarreloj',await st(),JSON.stringify(await pg.evaluate(()=>__dbg.ed().mech.reloj)),JSON.stringify(await pg.evaluate(()=>__dbg.chk().steps)));
+// orden: buscar uno que no se sostenga, y luego ordenarlo solo
+const bad=await pg.evaluate(()=>__dbg.ev("(()=>{const c=ED,R=c.mech.reloj,k0=R.kill.slice();const perm=a=>a.length<2?[a]:a.flatMap((x,i)=>perm(a.slice(0,i).concat(a.slice(i+1))).map(r=>[x].concat(r)));for(const o of perm(k0)){R.kill=o;R.kd=[];if(edRelojSteps(c).some(x=>x===false)){edRecheck(true);return o}}R.kill=k0;edRecheck(true);return null})()"));
+console.log('orden que no se sostiene',JSON.stringify(bad),'estado',await st());await pg.evaluate(()=>edMec(document.querySelector('#edPane')));await W(300);
+await full('75-mec-reloj-roto');
+await click('[data-et="decl"]');await shot('76-decl-reloj-roto');
+await click('[data-et="mec"]');await click('#emKa');await W(1500);console.log('ordenado:',await msg(),'estado',await st(),JSON.stringify(await pg.evaluate(()=>__dbg.ed().mech.reloj)));
+await click('[data-mk="alibi"]');console.log('coartadas',await st(),await msg(),await errs1(),JSON.stringify(await pg.evaluate(()=>__dbg.ed().clues.filter(x=>x.alibi))));
+await click('[data-mk="hora"]');console.log('una hora antes',await st(),await msg(),JSON.stringify(await pg.evaluate(()=>__dbg.ed().mech.hora)));
+await full('73-mec-tres');
+if(await pg.$('#emAa')){await click('#emAa');await shot('74-hoja-coartada');await pg.evaluate(()=>{const b=document.querySelector('#mbox [data-al]');if(b)b.click();else closeSheet()});await W(400);console.log('coartada añadida:',await msg(),await st())}
+// subir/bajar y «deja escritas sus declaraciones»
+await pg.evaluate(()=>document.querySelector('[data-kn="0"]').click());await W(500);console.log('tras bajar al primero',JSON.stringify(await pg.evaluate(()=>__dbg.ed().mech.reloj.kill)),await st());
+await pg.evaluate(()=>document.querySelector('[data-ku="1"]').click());await W(500);
+await pg.evaluate(()=>document.querySelector('[data-kd]').click());await W(500);console.log('kd',JSON.stringify(await pg.evaluate(()=>__dbg.ed().mech.reloj.kd)));await pg.evaluate(()=>document.querySelector('[data-kd]').click());await W(500);
+await pg.evaluate(()=>{const s=document.querySelector('#emKiv');s.value='120';s.dispatchEvent(new Event('change'))});await W(200);
+// el plano a las 22:00
+await click('#emHp');await W(400);await shot('77-plano-22h');
+const h=await pg.evaluate(()=>__dbg.ev("(()=>{const c=ED,p=edWho2,ok=edHoraCells(c,p),far=range(c.N*c.N).find(i=>c.mask[i]&&!ok.includes(i)&&!(c.obj[i]&&!canStand(c.obj[i]))&&!c.mech.hora.at.includes(i));return{p,ok,far}})()"));
+await tapB(h.far);console.log('22:00 fuera de su alcance:',await msg());
+await tapB(h.ok[0]);console.log('22:00 colocada:',JSON.stringify(await pg.evaluate(()=>__dbg.ed().mech.hora.at)),await st());await shot('78-plano-22h-puesta');
+// mover a alguien a las 23:00 lejos de su casilla de las 22:00
+await pg.evaluate(()=>document.querySelector('#edHr [data-h="0"]').click());await W(300);await click('[data-tool="ppl"]');
+const mv=await pg.evaluate(()=>__dbg.ev("(()=>{const c=ED,N=c.N,rad=edRadj(c),at=c.mech.hora.at,m=edMurd(c),vr=c.room[c.pos[0]];for(let p=1;p<N;p++){if(p===m||!(at[p]>=0))continue;const R1=c.room[at[p]];for(let q=1;q<N;q++){if(q===p||q===m)continue;const a=c.pos[p],b=c.pos[q],ta=Math.floor(a/N)*N+b%N;if(c.mask[ta]&&!(c.obj[ta]&&!canStand(c.obj[ta]))&&c.room[ta]!==vr&&c.room[ta]!==R1&&!rad[R1].includes(c.room[ta]))return[p,ta]}}return null})()"));
+if(mv){await pg.evaluate(p=>document.querySelector(`[data-w="${p}"]`).click(),mv[0]);await W(200);await tapB(mv[1]);console.log('al mover a las 23:00:',await msg(),await errs1())}
+// generar con todo y comprobar
+await pg.evaluate(()=>__dbg.ev("(()=>{if(edRandPos()){edDrawBoard();edRecheck(true)}})()"));await W(300);
+await click('[data-et="decl"]');await click('#edAuto');await busy();console.log('regenerado',await st(),await msg(),'22:00',await pg.evaluate(()=>__dbg.ed().clues.filter(x=>x.t==='was').length),'coartadas',await pg.evaluate(()=>__dbg.ed().clues.filter(x=>x.alibi).length));
+await full('79-decl-e6');
+console.log('Probar:',await pg.evaluate(()=>{const c=__dbg.ed();return __dbg.ev('edMechTxt')(c)}));
+await click('[data-et="probar"]');await full('80-probar');
+if(await st()==='ok'){await click('#edPlay');await full('81-intro-e6');await click('#bPlay');await W(400);await full('82-partida-e6');
+  // pasa el tiempo: una muerte
+  await pg.evaluate(()=>{const S=__dbg.s(),G=__dbg.g();S.t0-=G.kiv*1000+500;__dbg.ev('tick()')});await W(700);await full('83-partida-muerte');console.log('muertos',JSON.stringify(await pg.evaluate(()=>__dbg.s().dead)),await msg());
+  await pg.evaluate(()=>__dbg.win());await W(500);{const m=await pg.evaluate(()=>__dbg.g().murderer);await pg.click(`#mbox .acc [data-p="${m}"]`)};await W(600);await shot('84-ganado-e6');
+  await click('#eAgain');await click('#bPlay');await W(300);
+  // que maten a todos: el asesino escapa y se vuelve al editor
+  await pg.evaluate(()=>{const S=__dbg.s(),G=__dbg.g();S.t0-=G.kiv*1000*(G.kill.length+1);__dbg.ev('tick()')});await W(700);await shot('85-perdido-e6');
+  console.log('estadísticas sin tocar:',JSON.stringify(await pg.evaluate(()=>__dbg.st().lost||{})));
+  await pg.evaluate(()=>document.querySelector('#mMenu').click());await W(500);console.log('de vuelta en',await pg.evaluate(()=>document.querySelector('.edtabs .tab.on')&&document.querySelector('.edtabs .tab.on').textContent))}
 }
 console.log('ERR',errs);await b.close()})();

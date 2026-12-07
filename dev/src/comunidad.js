@@ -39,7 +39,7 @@ function comAv(a,d=0){if(a==null)return null;if(typeof a==='number')return Numbe
   if(typeof a==='object'){const o={};Object.keys(a).slice(0,30).forEach(k=>{if(/^\w{1,16}$/.test(k))o[k]=comAv(a[k],d+1)});return o}return null}
 const COM_CT=new Set(['given','room','row','col','on','adj','edge','rhas','corner','half','rowobj','colobj','same','north','west','diag','count']);
 const comOk=k=>typeof k==='string'&&(/^u_p[0-9a-z]{4,16}$/.test(k)||(!!OB[k]&&k!=='testigo'&&k!=='sangre'&&!k.startsWith('u_')));
-function comClue(x,N,nR,w,liar,wit){if(x&&typeof x==='object'&&x.t==='wit'){ // declaración del testigo: p = a quién vio
+function comClue(x,N,nR,w,liar,wit,alibi){if(x&&typeof x==='object'&&x.t==='wit'){ // declaración del testigo: p = a quién vio
     const p=comInt(x.p,1,N-1);if(!wit||p===null||!ED_WITK.some(k=>k[0]===x.k)||x.lie)return null;const o={t:'wit',p,k:x.k,neg:!!x.neg};if(o.neg&&'nswe'.includes(o.k))return null;
     if(x.m)o.m=1;if(x.tx){const t=comTxt(x.tx,220).trim();if(t)o.tx=t}return o}
   if(!x||typeof x!=='object'||!COM_CT.has(x.t))return null;const o={t:x.t};
@@ -48,6 +48,7 @@ function comClue(x,N,nR,w,liar,wit){if(x&&typeof x==='object'&&x.t==='wit'){ // 
   if(x.o!=null){if(!comOk(x.o))return null;o.o=x.o}if(x.d!=null){if(!['n','s','e','w'].includes(x.d))return null;o.d=x.d}
   if('neg' in x)o.neg=!!x.neg;if(x.m)o.m=1;if(x.tx){const t=comTxt(x.tx,220).trim();if(t)o.tx=t}
   if(o.p===N&&!['on','adj','edge','north','west'].includes(o.t))return null;if(o.q===N&&!['north','west'].includes(o.t))return null;
+  if(x.alibi){if(!alibi||o.t!=='same'||o.neg||!(o.p>=1)||!(o.q>=1)||x.lie)return null;o.alibi=1}
   if(x.lie){if(!liar)return null;o.lie=1}return o}
 // devuelve el caso listo para edGame, o null si no es válido o no tiene una única solución (la del autor)
 let comWhy=0; // motivo del último rechazo (para depurar)
@@ -72,15 +73,22 @@ function comCase(r){const no=k=>{comWhy=k;return null};comWhy=0;try{if(!r||typeo
   if(rm.ev!=null){if(!Array.isArray(rm.ev)||!rm.ev.length||rm.ev.length>ED_EVMAX)return no(16);
     mech.ev=rm.ev.map(e=>{const p=comInt(e&&e.p,1,N-1),cell=comInt(e&&e.cell,0,NN-1),t=e&&typeof e.trait==='string'&&edTrait(e.trait),k=e&&['adj','room'].includes(e.k)?e.k:null;return p===null||cell===null||!t||!k?null:{p,trait:t[0],cell,k}});
     if(mech.ev.some(x=>!x))return no(16)}
-  if(mech.weapon||mech.liar!=null||mech.wit||mech.ev)c.mech=mech;
-  const cl=x=>comClue(x,N,rooms.length,!!mech.weapon,mech.liar!=null,!!mech.wit),noEv=a=>(Array.isArray(a)?a:[]).filter(x=>!(x&&x.t==='ev'));
+  // entrega 6: coartadas, «una hora antes» (casillas de las 22:00; sus frases se rehacen aquí con edWasSync) y contrarreloj (orden de muertes)
+  if(rm.alibi)mech.alibi=1;
+  if(rm.hora!=null){const at=rm.hora&&Array.isArray(rm.hora.at)&&rm.hora.at.length===N?rm.hora.at.map((v,p)=>p?comInt(v,-1,NN-1):-1):null;if(!at||at.some(v=>v===null))return no(17);mech.hora={at}}
+  if(rm.reloj!=null){const R=rm.reloj&&typeof rm.reloj==='object'?rm.reloj:{},ok=a=>Array.isArray(a)&&a.length<N&&a.every(v=>comInt(v,1,N-1)!==null)&&new Set(a).size===a.length;
+    if(!ok(R.kill)||!ok(R.kd||[])||(R.kd||[]).some(v=>!R.kill.includes(v)))return no(18);mech.reloj={kill:R.kill.map(Number),kd:(R.kd||[]).map(Number),kiv:comInt(R.kiv,30,900)||edKivDef(N)}}
+  if(mech.weapon||mech.liar!=null||mech.wit||mech.ev||mech.alibi||mech.hora||mech.reloj)c.mech=mech;
+  const cl=x=>comClue(x,N,rooms.length,!!mech.weapon,mech.liar!=null,!!mech.wit,!!mech.alibi),noEv=a=>(Array.isArray(a)?a:[]).filter(x=>!(x&&(x.t==='ev'||x.t==='was')));
   c.clues=noEv(r.clues).slice(0,90).map(cl);if(c.clues.some(x=>!x))return no(9);
-  c.reserve=noEv(r.reserve).slice(0,90).map(cl).filter(Boolean);edEvSync(c);
+  c.reserve=noEv(r.reserve).slice(0,90).map(cl).filter(Boolean);edEvSync(c);edWasSync(c);
   c.amb=(Array.isArray(r.amb)?r.amb:[]).slice(0,30).map(a=>({p:comInt(a&&a.p,0,N-1),tx:comTxt(a&&a.tx,220).trim()})).filter(a=>a.p!==null&&a.tx);
   if(edIssues(c).some(x=>x[0]==='err'))return no(10);
   c.reserve=c.reserve.filter(x=>!x.lie);if(mech.liar!=null&&c.clues.filter(x=>x.lie).length!==1)return no(14);
   const g=edGame(c);if(!c.clues.every(x=>holds(g,x,g.pos)===!x.lie))return no(11);c.reserve=c.reserve.filter(x=>holds(g,x,g.pos));
   const s=edSolveM(g,c.clues.map(strip),2,90000);if(!s.complete||s.count!==1||!s.sols[0].every((v,k)=>v===g.pos[k]))return no(12);
+  // contrarreloj: el orden tiene que ser de todos los inocentes y sostenerse tras cada muerte
+  if(mech.reloj){const k0=JSON.stringify(mech.reloj.kill);edRelojTidy(c);if(JSON.stringify(c.mech.reloj.kill)!==k0||edRelojSteps(c,g).some(x=>x===false))return no(19)}
   return c}catch(e){comWhy='excepción: '+e.message;return null}}
 // registra las piezas que trae el caso publicado (las retiradas se ven como una caja con interrogación)
 function comPieces(pz){const ret=comRetired(),bad=[];Object.values(pz&&typeof pz==='object'?pz:{}).slice(0,60).forEach(r=>{const d=pzValid(r);if(!d||pzHash(d)!==d.id)return;
@@ -88,7 +96,7 @@ function comPieces(pz){const ret=comRetired(),bad=[];Object.values(pz&&typeof pz
   if(!pzGet(d.id))pzReg(d,true)});return bad}
 // miniplano del caso para la lista: salas por colores, sin personas
 // letras de las mecánicas, como en los códigos de expediente (A arma, M mentiroso…); viajan en el miniplano (m.mc), que el Apps Script ya devuelve tal cual
-const comMec=c=>{const M=c.mech||{};return(M.weapon?'A':'')+(M.liar!=null?'M':'')+(M.wit?'T':'')+(M.ev&&M.ev.length?'P':'')};
+const comMec=c=>{const M=c.mech||{};return(M.weapon?'A':'')+(M.liar!=null?'M':'')+(M.reloj?'R':'')+(M.wit?'T':'')+(M.ev&&M.ev.length?'P':'')+(M.alibi?'C':'')+(M.hora?'H':'')};
 const COM_MECN={A:'Arma',M:'Mentiroso',R:'Contrarreloj',T:'Testigo',P:'Pistas físicas',C:'Coartadas',H:'Una hora antes'};
 const comMecTags=mc=>String(mc||'').split('').filter(k=>COM_MECN[k]).map(k=>`<span class="mecb">${COM_MECN[k]}</span>`).join('');
 const comMini=c=>({N:c.N,r:c.room.map((x,i)=>c.mask[i]?x.toString(36):'.').join(''),th:c.rooms.map(r=>r.th)});
@@ -287,7 +295,7 @@ async function comOpen0(code){S=null;G=null;clearInterval(window.__mt);closeShee
   if(!c||comBad(c.title)){fail('Este caso está dañado o no tiene una única solución, así que no se puede jugar.');return}
   comSet(s=>{s.cases[code]={...e,_at:Date.now()}});comPlay(e,c)}
 function comPlay(e,c){const M=mods(),au=comTxt(e.au,24).trim()||'Anónimo';const g=edGame(c);
-  g.com=e.code;g.code=e.code;g.ctitle=c.title.trim()||'Caso sin título';g.cau=au;g.comc={c,pz:e.pz||{}};g.comMec=comMec(c);g.opts={relax:!!M.relax,...(g.opts.liar?{liar:true}:{})};if(edStyleOk(c.est)){if(window.MTHEME!==c.est)applyTheme(c.est,false);g.forceTheme=c.est}else g.forceTheme=null;g.theme=window.MTHEME;
+  g.com=e.code;g.code=e.code;g.ctitle=c.title.trim()||'Caso sin título';g.cau=au;g.comc={c,pz:e.pz||{}};g.comMec=comMec(c);g.opts={...g.opts,relax:!!M.relax&&!g.opts.reloj};if(edStyleOk(c.est)){if(window.MTHEME!==c.est)applyTheme(c.est,false);g.forceTheme=c.est}else g.forceTheme=null;g.theme=window.MTHEME;
   g.reserve=g.reserve.filter(x=>!g.clues.some(y=>JSON.stringify(y)===JSON.stringify(x)));SCEN.creador.author='Caso de la comunidad · por '+au;
   G=g;bookOpen();{const st=loadStats();st.started.comunidad=(st.started.comunidad||0)+1;saveStats(st)}
   S={place:Array(G.N+(G.weapon?1:0)).fill(-1),marks:new Set(),notes:new Map(),struck:new Set(),hist:[],cell:-1,hints:0,dd:0,wrong:0,t0:Date.now(),done:false,flag:-1,dead:[],paused:true};
@@ -301,7 +309,7 @@ function comWin(p){const s=Math.floor((Date.now()-S.t0)/1000),hh=S.hints+S.dd,co
   if(first)comPlayed(code,s,hh).catch(()=>{});
   const mine=COM&&COM.list.find(x=>x.code===code&&x.mio),vote=comSt().votes[code]||0;
   $('#mbox').innerHTML=`<h2>Caso cerrado</h2><p class="wcode"><button class="ccode" id="mCode" title="Copiar el código">${code}</button><span id="mCodeOk"></span></p><div style="width:130px;margin:12px auto">${polaroid(G.people[p],1)}</div>
-  <p><b>${esc(G.people[p].name)}</b> estaba a solas con ${esc(G.victim)} en ${esc(roomTxt(G.room[G.pos[0]]))}. ${G.opts.relax?'Resuelto sin prisas':'Resuelto en '+fmt(s)}${hh?` con ${hh} pista${hh>1?'s':''}`:' sin pistas'}.</p>${narrative()}
+  <p><b>${esc(G.people[p].name)}</b> estaba a solas con ${esc(G.victim)} en ${esc(roomTxt(G.room[G.pos[0]]))}. ${G.opts.relax?'Resuelto sin prisas':'Resuelto en '+fmt(s)}${hh?` con ${hh} pista${hh>1?'s':''}`:' sin pistas'}.${G.opts.reloj?` Contrarreloj: <b>${relojPts()} puntos</b> de 100.`:''}</p>${narrative()}
   ${mine?'':`<div class="comwin"><b>¿Qué te ha parecido «${esc(G.ctitle)}», de ${esc(G.cau)}?</b>${comStars(vote,'cwR')}<p class="note" id="cwRm">${vote?'Ya lo habías valorado; puedes cambiarlo.':'Valóralo de 1 a 5 estrellas.'}</p></div>`}
   <div class="tools"><button class="btn pri" id="mAgain">Más casos de la comunidad</button><button class="btn" id="mFav">${comFav(code)?'★ En favoritos':'☆ Añadir a favoritos'}</button><button class="btn" id="mMenu">Volver al inicio</button></div>`;
   $('#modal').classList.add('open');$('#mbox').scrollTop=0;comBindStars('cwR',code,'#cwRm');

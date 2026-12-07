@@ -420,7 +420,7 @@ function customScore(G){const[known,fx]=deduce(G,G.clues),m=G.murderer;
 // opts: layout, obj, pos (solución del autor), people, victim, target ('facil'|'medio'|'dificil'), N
 function generateCustom(seed,opts){if(opts.pieces)for(const k in opts.pieces)regPiece(k,opts.pieces[k]);const want={facil:1,medio:2,dificil:3}[opts.target]||2,base=CFG[opts.target]||CFG.medio;
   const cfg={...base,N:opts.N,given:true,label:'Creado'};let best=null,bs=-1e9;
-  for(let k=0;k<10;k++){const G=generate0('creador',seed+k*7919,undefined,{layout:opts.layout,obj:opts.obj,pos:opts.pos,people:opts.people,victim:opts.victim,cfg,fixed:opts.fixed,...(opts.weapon?{weapon:opts.weapon}:{}),...(opts.wit?{wit:opts.wit}:{}),...(opts.ev?{ev:opts.ev}:{})});if(!G)return null;
+  for(let k=0;k<10;k++){const G=generate0('creador',seed+k*7919,undefined,{layout:opts.layout,obj:opts.obj,pos:opts.pos,people:opts.people,victim:opts.victim,cfg,fixed:opts.fixed,...(opts.weapon?{weapon:opts.weapon}:{}),...(opts.wit?{wit:opts.wit}:{}),...(opts.ev?{ev:opts.ev}:{}),...(opts.alibi?{alibi:true}:{})});if(!G)return null;
     G.doors=[];const u=unique(G,G.clues,80000),e=estimateDiff(G,G.clues),ms=customScore(G);G.est=e;
     const sc=(u?100:0)+(ms<0?-30:ms*2)-Math.abs(Math.min(e.level,4)-want)*8;
     if(sc>bs){best=G;bs=sc}if(u&&ms>=Math.ceil((G.N-2)*.6)&&e.level===want)break}

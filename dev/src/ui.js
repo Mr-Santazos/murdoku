@@ -571,15 +571,16 @@ function relojTick(s){if(!G.opts.reloj||S.done)return;
   if(G.night){const bz=$('.bz'),nt=(G.kiv-(s%G.kiv))<=G.night;if(bz){bz.classList.toggle('night',nt&&!S.done);if(S.dead.length>before){bz.classList.remove('dawn');void bz.offsetWidth;bz.classList.add('dawn')}}const c=$('#crono');if(c)c.classList.toggle('nt',nt)}
   const c=$('#crono');if(c&&!S.done)c.innerHTML=cronoHTML(s)}
 function lostReloj(){
-  S.done=true;clearSave();bookMark('lost');clearInterval(window.__mt);
-  const st=loadStats(),k=lvKey(G);st.lost=st.lost||{};st.lost[k]=(st.lost[k]||0)+1;saveStats(st);
-  try{onSolved({nivel:k,codigo:G.code||'',dificultad:G.diff,escenario:G.scen||'',semilla:G.seed,t:Math.floor((Date.now()-S.t0)/1000),resultado:'perdido',muertes:S.dead.length,mecanicas:Object.keys(G.opts||{}).filter(x=>G.opts[x]).join(',')})}catch(e){}
+  S.done=true;clearSave();clearInterval(window.__mt);
+  // la prueba del creador no cuenta en el cuaderno ni en las estadísticas
+  if(!G.test){bookMark('lost');const st=loadStats(),k=lvKey(G);st.lost=st.lost||{};st.lost[k]=(st.lost[k]||0)+1;saveStats(st);
+  try{onSolved({nivel:k,codigo:G.code||'',dificultad:G.diff,escenario:G.scen||'',semilla:G.seed,t:Math.floor((Date.now()-S.t0)/1000),resultado:'perdido',muertes:S.dead.length,mecanicas:Object.keys(G.opts||{}).filter(x=>G.opts[x]).join(',')})}catch(e){}}
   const m=G.murderer;
   $('#mbox').innerHTML=`<h2>El asesino ha escapado</h2><div style="width:130px;margin:12px auto">${polaroid(G.people[m],1)}</div><p>No quedó nadie más a quien interrogar. Al amanecer, cuando por fin llegó ayuda, <b>${esc(G.people[m].name)}</b> ya había desaparecido. Era quien estaba a solas con ${esc(G.victim)} en ${esc(roomTxt(G.room[G.pos[0]]))}.</p>
-  <div class="tools"><button class="btn pri" id="mAgain">Intentarlo con otro caso</button><button class="btn" id="mMenu">Volver al inicio</button></div>`;
+  <div class="tools"><button class="btn pri" id="mAgain">${G.test||G.com?'Jugarlo otra vez':'Intentarlo con otro caso'}</button><button class="btn" id="mMenu">${G.test?'Volver al editor':G.com?'Casos de la comunidad':'Volver al inicio'}</button></div>`;
   $('#modal').classList.add('open');
-  $('#mAgain').onclick=()=>{$('#modal').classList.remove('open');newGame(G.diff,G.scen,G.opts)};
-  $('#mMenu').onclick=()=>{$('#modal').classList.remove('open');start()}}
+  $('#mAgain').onclick=()=>{$('#modal').classList.remove('open');if(G.test)edPlay();else if(G.com)comOpen0(G.com);else newGame(G.diff,G.scen,G.opts)};
+  $('#mMenu').onclick=()=>{$('#modal').classList.remove('open');if(G.test)edBack();else if(G.com)comHome();else start()}}
 function startPlay(){if(!S||!S.paused)return;S.paused=false;S.t0=Date.now();const pb=$('#playbox');if(pb)pb.remove();say('');draw();tick();clearInterval(window.__mt);window.__mt=setInterval(tick,1000)}
 function tick(){if(!S||S.done||S.paused)return;const s=Math.floor((Date.now()-S.t0)/1000),e=$('#time');if(e&&!G.opts.relax)e.textContent=clock(s);relojTick(s);if(!S.done&&s%5===0)saveGame()}
 const isFixed=p=>(p===0&&CFG[G.diff].given)||!!(S&&S.dead&&S.dead.includes(p));
