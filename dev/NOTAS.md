@@ -176,6 +176,35 @@ Todo en `comunidad.js` (prefijo `com`), con ganchos pequeños en `ui.js`, `cread
 - **Filtro de palabras** (`COM_BAD` en el juego y `MALAS` en el script, misma lista): minúsculas, sin tildes, ñ = ny, números típicos por letras (0→o, 4→a…) y letras repetidas juntadas; palabras enteras o raíces con `*`. Se aplica al publicar (títulos, nombres, oficios, salas, historia, declaraciones con texto propio, ambiente, nombres de piezas) y la lista oculta los títulos o autores que no pasen.
 - Script v3 (`dev/gh/Codigo.gs`): reglas `casos`, `piezas`, `valoraciones` (1–5, solo con el id propio, no los casos propios: error `propio`) y `jugadas`, acción `comunidad`, `retirados_`, vistas legibles y `malas_`. Probado en node con un simulador de Apps Script (`dev/herramientas/pruebas/gas.js`).
 
+## Mecánicas especiales en el creador (plan acordado el 7-12-2026; entregas 4, 5 y 6)
+
+Objetivo: que el creador permita montar casos con las mecánicas del juego, que se respeten al probar, al publicar en la comunidad y al jugar, y que «Partir del código de un caso» conserve las mecánicas del original (hoy se descartan: `edFromGame` filtra `lie`, `wit`, `ev` y `was`, y se avisa con un `say`).
+
+Principios comunes a las tres entregas:
+- El motor ya resuelve casos con todas las mecánicas (`solve`, `holds`, `deduce` en engine.js; `G.weapon`, `G.witness`, `G.evidence`, `clue.lie`, `clue.alibi`, `t:'wit'`, `t:'ev'`, `t:'was'`; contrarreloj en `setupReloj` de ui.js). El trabajo es de editor, comprobación (`edCheck`/`edIssues`), conversión (`edGame`, `edFromGame`), publicación (`comEntry`, saneado en `comCase` de comunidad.js) y partida (`comOpen0`).
+- Los datos nuevos del caso van en un campo `c.mech` (por ejemplo `{weapon:{...},liar:p,...}`) para que los casos actuales, que no lo tienen, sigan igual. `comCase` debe sanear todo lo nuevo; lo que no se reconozca se descarta.
+- La comprobación de solución única tiene que contar con la mecánica igual que en una partida (por ejemplo, con mentiroso hay que resolver como lo hace el juego).
+- En el creador, cada mecánica se activa desde un sitio claro (propuesta: una pestaña o sección «Mecánicas» con interruptores), con una línea de explicación como la de las reglas.
+- No toca el generador: el caso del día y los códigos no cambian. Aun así, pasar `herramientas/pruebas/version1_igual.js` contra la versión publicada antes de entregar.
+- Pruebas: ampliar `creador_flujo.js` (y `com_claude.js` para publicar y jugar). Probar en emulación de móvil.
+- Los casos con mecánicas deben mostrarse en la comunidad con sus etiquetas (como las de los casos generados) y el cuaderno debe filtrarlos por mecánica.
+- Forma de trabajar de siempre: enseñar capturas, esperar «Publica y sube» antes de publicar el artifact y hacer push.
+
+Entrega 4 · Mentiroso y arma
+- Mentiroso: elegir qué sospechoso miente; sus declaraciones se marcan como falsas (`lie`) y el editor le ayuda a escribirlas (que de verdad no se cumplan). Comprobar solución única con la regla del mentiroso.
+- Arma: colocar el arma en una casilla del plano (`G.weapon`) y permitir declaraciones sobre ella, con las mismas frases que usa el generador.
+- Abrir desde código un caso con A o M conserva la mecánica.
+
+Entrega 5 · Testigo y pistas físicas
+- Testigo: colocar al testigo (objeto `testigo`) y sus declaraciones `wit`.
+- Pistas físicas: colocar pistas (`G.evidence`) y sus declaraciones `ev`.
+- Abrir desde código un caso con T o P conserva la mecánica.
+
+Entrega 6 · Coartadas, una hora antes y contrarreloj
+- Coartadas (`alibi`) y una hora antes (`was`): las personas necesitan una segunda posición; el plano tendrá un modo «una hora antes» para colocarlas, y las declaraciones podrán referirse a ella.
+- Contrarreloj: ordenar las muertes y comprobar, como `setupReloj`, que el caso sigue teniendo una sola solución a medida que los muertos se llevan sus declaraciones.
+- Abrir desde código un caso con C, H o R conserva la mecánica.
+
 ## Pruebas
 
 `dev/herramientas/pruebas/` tiene ejemplos con puppeteer-core y Chrome (rutas absolutas del entorno original: ajustar `executablePath`, la ruta de `node_modules` y los ficheros de fuentes de @fontsource). Para el caso diario, en una copia de depuración: `await __dbg.ng('diario',{seed:4242},'bosque')` con el estilo puesto antes con `applyTheme('grabado',false)`. Para depurar se inyecta en una copia del HTML un objeto `window.__dbg` sustituyendo `function draw(){` por `window.__dbg={g:()=>G,s:()=>S,draw:()=>draw(),ng:(d,o,sc)=>newGame(d,sc||"",o)};function draw(){`.
