@@ -39,6 +39,9 @@ Genera `dev/murdoku.html` (claude.ai) y `index.html` (GitHub). No editar esos do
 - Todo en español. El usuario prueba sobre todo desde el móvil (Android, Brave).
 - Cada cambio se entrega primero y **solo se publica y se sube cuando el usuario lo dice** («Publica y sube»). Entonces: publicar el artefacto y hacer commit + push a `main`.
 - Commits firmados como `Claude <noreply@anthropic.com>`.
+- Cada entrega se prueba en emulación de móvil (puppeteer-core con Chrome, `isMobile`), se enseñan capturas y se termina preguntando «¿Lo publico y lo subo?». Antes de publicar, pedir la versión con get_artifact.
+- Las tareas grandes se dividen en entregas, cada una en su propio chat con un prompt preparado. Después, un chat revisa que todo esté bien: reconstruye y comprueba que coincide, pasa las pruebas, compara la generación y prueba de principio a fin.
+- Al usuario le gustan las respuestas claras y concretas. Propone ideas y pide opinión («¿cómo ves…?»): se le da una valoración sincera, con el coste, los riesgos y una recomendación.
 
 ## Cosas importantes del motor
 
@@ -73,7 +76,7 @@ Formato `MECÁNICAS-NIVEL-AÑO-SEMILLA`, por ejemplo `TH-ME-1947-04242`.
 
 ## Estilos
 
-`clasico`, `noir`, `cozy`, `cyber`, `retro`, `pixel` (lista `THEMES_UI` en ui.js, los que el jugador puede elegir) y los exclusivos del diario `acuarela`, `plano`, `grabado`, `gotico`, `western` (`DAILY_STYLES`, en estilos.js; no salen en el selector, solo se aplican con `applyTheme(t,false)` al jugar el diario o abrir su código). Cada estilo tiene:
+`clasico`, `noir`, `cozy` (se muestra como «Pastel»), `cyber`, `retro`, `pixel` y, desde el 8-12-2026, `acuarela` (lista `THEMES_UI` en ui.js, los que el jugador puede elegir; acuarela tiene CSS propio para portada y menús, bloque «acuarela como estilo general»). Los exclusivos del diario son `plano`, `grabado`, `gotico`, `western` (`DAILY_STYLES`, en estilos.js, que también incluye `acuarela`; no salen en el selector, solo se aplican con `applyTheme(t,false)` al jugar el diario, abrir su código o jugar un caso de la comunidad que lo use). Cada estilo tiene:
 - una entrada en `BT` (render.js) para el tablero;
 - un bloque CSS `body.t-<estilo>` en la cabecera;
 - opcionalmente, reestilizado de sospechosos (`cyberize`, `retroize`, `pixelize`), detectives propios (`detCyber`, `detRetro`, `detPixel`) y etiquetas en `DET_SETS`.
@@ -144,7 +147,7 @@ Entrada: botón «Creador de casos» en la portada y en «Nuevo caso» (`go('cre
 ## Creador de casos: lo que hay (entrega 2)
 
 **Pintor de piezas** (`piezas.js`). Entrada: «Pintor de piezas» en la portada del creador (`pzHome`), «🎨 Pintar uno» en la herramienta Muebles y en el catálogo, y «🎨 Pintar una baldosa» en la hoja de cada sala. `pzPaint(base,back)` abre el lienzo; `back(pieza)` vuelve al sitio de origen con la pieza ya elegida.
-- Muebles de 20×20 (lo no pintado es transparente) y baldosas de 12×12 (sin transparencia, sin goma). Paleta `PXPAL`. Herramientas: lápiz (une los puntos de un trazo rápido), goma, relleno, cuentagotas, espejo (simetría horizontal al pintar y al rellenar), voltear, deshacer/rehacer (60 pasos), «Partir de…» (copia un mueble pixel de `PXS`, un suelo del juego rasterizado desde `patPx` con `pzFromFloor`, o una pieza de la galería) y «Empezar de cero». Vista previa sobre cuatro suelos, o el suelo de 3×3 casillas.
+- Muebles de 20×20 (lo no pintado es transparente) y baldosas de 12×12 (sin transparencia; su goma devuelve el píxel al color que tenía al abrir el editor, `PZ.g0`). Paleta `PXPAL`. Herramientas: lápiz (une los puntos de un trazo rápido), goma, relleno, cuentagotas, espejo (simetría horizontal al pintar y al rellenar), voltear, deshacer/rehacer (60 pasos), «Partir de…» (copia un mueble pixel de `PXS`, un suelo del juego rasterizado desde `patPx` con `pzFromFloor`, o una pieza de la galería) y «Empezar de cero». Vista previa sobre cuatro suelos, o el suelo de 3×3 casillas.
 - **Formato de pieza:** `{id,k:'m'|'s',n,a:'un'|'una'|'unos'|'unas',s1 (singular, solo si es plural),st:0|1,px,au,d}`. `px` es la misma cadena comprimida de `px.js` (`pzEnc`/`pxDecode`). `id` = `pzHash` (FNV de k, n, a, s1, st y px): la misma pieza da siempre el mismo id y se guarda una sola vez. `pzValid` revisa todo lo que llega de fuera (tamaño exacto, caracteres, nombres sin `<>`) y la galería descarta lo que no cuadra con su huella.
 - **Registro:** `pzReg` mete los muebles en `OB` con la clave `u_<id>` usando `regPiece` (engine.js: nombre, «una tetera», «ninguna tetera», pisable; los plurales van a `NOCOUNT`), y su dibujo en `PXS['OB.u_…']` y `ORIG.OB`, así que se ven en pixel en todos los estilos y cada estilo les aplica su conversión de color como al resto. Las baldosas van a `TILES` (render.js); una sala las usa con `rooms[R].tile=id` (el tipo `th` sigue decidiendo colores, muros y si está cubierta) y `boardSVG` crea su patrón con `tilePat` (con la conversión de color del estilo).
 - **Copia local:** clave `murdoku-piezas` = `{all:{id:pieza},mine:[ids],pend:[ids sin subir]}`. Al cargar se registran todas (`pzRegAll`). Si un caso usa una pieza que no está (`pzEnsure`), se dibuja una caja con interrogación y se busca en la galería.
@@ -251,6 +254,37 @@ Coartadas, «una hora antes» y contrarreloj, en `mecanicas.js` (última parte, 
 - CSS nuevo al final de la cabecera: `.edhour`, `.edboard.h22`, `.edalh`, `.edhrp`, `.edkills`, `.edkill`, `.edkt`, `.edkd`, `.edkb`.
 - Motor: solo `generateCustom` cambia (pasa `alibi`); `version1_igual.js`: 63 casos de v1 y los mismos con `v:2`, 0 distintos.
 - Pruebas: final de `creador_flujo.js` (abrir `RCH-ME-1947-04242` y comprobar que el orden es el de la partida, activar las tres en un caso de semilla 02222, orden que no se sostiene y reordenar, ↑/↓ y `kd`, plano a las 22:00 con casilla no válida, mover a alguien a las 23:00, generar, probar, una muerte, ganar y perder) y de `com_claude.js` (publicar `RCH`, etiquetas, jugar con el mismo orden de muertes, filtros R, C y H del cuaderno, 12 manipulaciones).
+
+## Añadidos del 5 al 8 de diciembre de 2026 (chat original)
+
+- **Ventanas en móvil:** el observador que ancla los modales largos (ui.js) deja `margin-top` en `#mbox`; `unAnch()` lo limpia al cerrar. Era el fallo de «el creador no se abre o sale fuera de la pantalla».
+- **Fuera del mapa en el creador** (herramienta «Fuera del mapa»):
+  - `c.outT` (N×N): suelo de cada casilla exterior. Admite una clave de `OUT_CAT` (render.js: césped, prado, bosque, arboleda, musgo, páramo, arena, agua, mar, nieve, adoquín, asfalto, tejados, cielo) o `'t:'+id` de una baldosa propia.
+  - `c.outO` (N×N): objeto de cada casilla exterior. Admite cualquier objeto no pisable, propios incluidos. `null` es decoración automática, `''` es vacía. Lista de sugeridos en `ED_OUTOB` (creador.js).
+  - Una casilla con suelo u objeto propio pierde la decoración automática.
+  - Se pasa a `G.outT`/`G.outO` en `edGame` y `comCase` lo sanea.
+- **23 objetos de exterior no pisables** (diario.js, después del primer bloque de `OB`):
+  - Vehículos: `cocheX`, `furgoneta`, `moto`, `bicicleta`, `tractor`, `carruaje`.
+  - Árboles y plantas: `abeto`, `olivo`, `sauce`, `cactus`, `rosal`, `girasoles`, `setas`, `helechos`, `calabazas`.
+  - Mobiliario de exterior: `poste`, `hidrante`, `cabina`, `columpio`, `colmenas`, `abrevadero`, `carretilla`, `buzon`.
+  - Su versión pixel se generó desde el dibujo vectorial (al final de px.js).
+  - **Regla del usuario:** ningún objeto puede llamarse como una zona; por ejemplo, «banco de parque» chocaba con la zona «parque» y ahora es «banco de madera». También: «mesa de billar» y «mesa de muestras».
+- **Estilo de cada caso del creador** (`c.est`):
+  - Se elige en la pestaña Historia, entre todos los estilos o «El de cada jugador».
+  - El editor y «Probar» se ven con ese estilo (`edStyle`).
+  - El caso publicado se juega siempre con él (`forceTheme` en `comOpen0`).
+  - Al salir se vuelve al estilo propio.
+- **Partir del código de un caso** (hoja «Partir de un caso generado»): abre en el creador cualquier código, también el del día, con su versión, sus mecánicas y su estilo.
+- **Miniaturas:**
+  - «Tus casos» se dibuja con el estilo del caso (`withStyle` en creador.js).
+  - La comunidad muestra el plano real sin peones, cadáver ni arma (`comThumbs`, `comThSVG`, `comCase(raw,true)` sanea sin resolver).
+  - En GitHub la lista no trae el caso completo, así que cada miniatura se pide al verse, de dos en dos (`comFetch`).
+
+## Ideas y decisiones pendientes
+
+- **Semana de prueba:** desde el 8-12-2026 el usuario prueba el juego una semana para ver si le falta algo. Hasta entonces, solo arreglos y mejoras que pida.
+- **Idiomas:** inglés, portugués e italiano, al final del proyecto y después de la semana de prueba. Es una tarea grande: textos de la interfaz, plantillas de declaraciones con género y artículos, nombres, historias y frases del generador. Se hará en varios chats con un plan previo. Las frases del generador forman parte del caso, así que habrá que decidir cómo se traducen sin cambiar los códigos.
+- **Nombre:** «Murdoku» existe como marca (hay libros y una solicitud de marca en EE. UU. de marzo de 2026). Al usuario le gusta **Kuadricidio**, pero no ha decidido nada y no hay que renombrar sin que lo pida. Si se renombra: título del artefacto, `<title>`, logo, manifest, textos y avisos de la portada. Las claves de `localStorage` se quedan como están para no perder datos.
 
 ## Pruebas
 
