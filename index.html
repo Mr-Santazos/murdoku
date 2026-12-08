@@ -631,6 +631,24 @@ body.t-pixel .reccode{border-radius:0;font-family:'Press Start 2P',monospace;fon
 /* --- acuarela --- */
 body.t-acuarela{--bg:#f6f0e6;--panel:#fffaf2;--ink:#3f3346;--mute:#7d6f78;--red:#c0504d;--line:#8d7b86;color-scheme:light;background:#f4ede2 radial-gradient(circle at 15% 10%,rgba(160,200,220,.35),transparent 35%),radial-gradient(circle at 85% 30%,rgba(232,170,170,.28),transparent 35%),radial-gradient(circle at 40% 90%,rgba(180,210,160,.3),transparent 40%);background-attachment:fixed;font-family:"Cormorant Garamond","EB Garamond",Georgia,serif;font-size:18.5px}
 body.t-acuarela h1,body.t-acuarela h2,body.t-acuarela .loading{font-family:Caveat,cursive;font-weight:700}
+/* acuarela como estilo general: portada, detective y pantallas de menú */
+body.t-acuarela .lv b,body.t-acuarela .kpi b,body.t-acuarela .lvst h3,body.t-acuarela .ph b,body.t-acuarela .auth h3{font-family:Caveat,cursive;font-weight:700;font-size:1.15em}
+body.t-acuarela .logo{font:700 clamp(48px,9vw,66px)/1 Caveat,cursive;color:var(--ink);text-shadow:2px 3px 0 rgba(192,80,77,.25)}
+body.t-acuarela .tag{font:italic 18px "Cormorant Garamond","EB Garamond",Georgia,serif;color:var(--mute)}
+body.t-acuarela .hh{border-bottom:2px solid rgba(141,123,134,.5);box-shadow:none}
+body.t-acuarela .brand svg circle:first-child{stroke:var(--ink)}
+body.t-acuarela .det{background:var(--panel);border:2px solid var(--line);box-shadow:0 3px 10px rgba(63,51,70,.12)}
+body.t-acuarela .dav{border:3px solid var(--line);box-shadow:none;background:var(--bg)}
+body.t-acuarela .det small{font:italic 14px "Cormorant Garamond",Georgia,serif;color:var(--mute)}
+body.t-acuarela .dname{color:var(--ink);font:700 24px Caveat,cursive;text-decoration-color:var(--mute)}
+body.t-acuarela .dedit input{font:17px "Cormorant Garamond",Georgia,serif;border:2px solid var(--line);background:#fff;color:var(--ink)}
+body.t-acuarela .intro{font-size:18px}
+body.t-acuarela .orn{color:var(--line)}
+body.t-acuarela .orn::before{background:linear-gradient(90deg,transparent,var(--line))}
+body.t-acuarela .orn::after{background:linear-gradient(90deg,var(--line),transparent)}
+body.t-acuarela .avpick svg,body.t-acuarela .ra{border-color:var(--line)}
+body.t-acuarela .zr{border:2px solid var(--line);background:var(--panel);font:700 15px "Cormorant Garamond",Georgia,serif}
+body.t-acuarela .styles h2{text-align:center}
 body.t-acuarela .top h1{font-size:clamp(40px,8vw,58px);color:#4a3b52}
 body.t-acuarela .case{font:600 16px "Cormorant Garamond",serif;color:var(--mute)}
 body.t-acuarela .btn{border:0;border-radius:40% 55% 45% 60%/60% 45% 55% 40%;background:rgba(160,190,215,.55);box-shadow:none;font:700 20px Caveat,cursive;color:#3f3346}
@@ -3230,7 +3248,7 @@ function notebookScreen(){
     if(t.closest('#bRec'))recoveryBox()};
   $('#bBack').onclick=start;scrollTo(0,0)}
 /* ---------- estilos visuales ---------- */
-const THEME_K='murdoku-theme',THEMES_UI=[['clasico','Clásico','Biblioteca victoriana: pergamino, oro y retratos en sepia',['#17241d','#e8c766','#f3e8cf']],['noir','Cine negro','Gabardinas, pósits, polaroids e hilo rojo',['#121418','#c0392b','#f2e27d']],['cozy','Pastel','Colores pastel, dibujos amables y letra redonda',['#f3e9ee','#e8813a','#5b8fd6']],['cyber','Cyberpunk','Neón, implantes y lluvia ácida en la ciudad',['#070a12','#00e5ff','#ff2a6d']],['retro','Retro 80','Recreativas, cartuchos, cintas VHS y sintetizadores',['#120626','#ff4fd8','#ffd23f']],['pixel','Pixel 16 bits','Aventura gráfica de los 90: sprites, paleta limitada y verbos',['#262b44','#feae34','#63c74d']]];
+const THEME_K='murdoku-theme',THEMES_UI=[['clasico','Clásico','Biblioteca victoriana: pergamino, oro y retratos en sepia',['#17241d','#e8c766','#f3e8cf']],['noir','Cine negro','Gabardinas, pósits, polaroids e hilo rojo',['#121418','#c0392b','#f2e27d']],['cozy','Pastel','Colores pastel, dibujos amables y letra redonda',['#f3e9ee','#e8813a','#5b8fd6']],['cyber','Cyberpunk','Neón, implantes y lluvia ácida en la ciudad',['#070a12','#00e5ff','#ff2a6d']],['retro','Retro 80','Recreativas, cartuchos, cintas VHS y sintetizadores',['#120626','#ff4fd8','#ffd23f']],['pixel','Pixel 16 bits','Aventura gráfica de los 90: sprites, paleta limitada y verbos',['#262b44','#feae34','#63c74d']],['acuarela','Acuarela','Papel de algodón, manchas de color suave y trazo a pincel',['#f6f0e6','#c0504d','#8fb8cf']]];
 function applyTheme(t,keep=true){t=THEMES_UI.some(x=>x[0]===t)||(!keep&&DAILY_STYLES.includes(t))?t:'clasico';window.MTHEME=t;document.body.className='t-'+t;setBoardTheme(t);if(keep)store.set(THEME_K,t)}
 applyTheme(store.get(THEME_K,'clasico'));
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S&&S.cell>=0)closePop()});
