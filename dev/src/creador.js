@@ -186,7 +186,9 @@ function creadorHome(){S=null;G=null;clearInterval(window.__mt);ED=null;closeShe
     else if(b.dataset.ec){const y=JSON.parse(JSON.stringify(x));y.id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);y.title=(y.title.trim()||'Caso sin título')+' (copia)';s.list.unshift(y);store.set(ED_K,s);creadorHome()}
     else confirmBox('¿Borrar el caso?',`«${esc(x.title.trim()||'Caso sin título')}» se borrará de este navegador y no se puede deshacer.${x.pub?` Seguirá publicado como ${x.pub.code}; puedes retirarlo desde «Casos de la comunidad», filtro «Míos».`:''}`,'Borrar','Cancelar',()=>{const s2=edLoad();s2.list=s2.list.filter(y=>y.id!==id);store.set(ED_K,s2);creadorHome()})});
   scrollTo(0,0)}
-function edThumb(c){try{const g=edGame(c);return boardSVG(g,c.pos,{})}catch(e){return''}}
+function edThumb(c){try{const g=edGame(c);return withStyle(edStyleOk(c.est)?c.est:null,()=>boardSVG(g,c.pos,{}))}catch(e){return''}}
+/* dibuja con otro estilo sin cambiar el de la pantalla */
+function withStyle(t,fn){const cur=window.MTHEME;if(!t||t===cur)return fn();window.MTHEME=t;setBoardTheme(t);try{return fn()}finally{window.MTHEME=cur;setBoardTheme(cur)}}
 function edNewSheet(){sheetStack=[];let N=7,out=false;
   const body=()=>`<p>Después podrás cambiarlo todo.</p><h3 class="sec">Tamaño del tablero</h3><div class="edseg" id="esN">${range(ED_MAX-ED_MIN+1).map(k=>k+ED_MIN).map(n=>`<button class="tab${n===N?' on':''}" data-n="${n}">${n}×${n}</button>`).join('')}</div>
     <p class="note">${N} filas y ${N} columnas: la víctima y ${N-1} sospechosos, uno por fila y columna.</p>

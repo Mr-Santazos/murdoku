@@ -788,7 +788,7 @@ body.t-pixel .vclean{border-radius:0;font:8px 'Press Start 2P',monospace;backgro
 body.t-pixel .edchip,body.t-pixel .edo,body.t-pixel .edfl button,body.t-pixel .edin,body.t-pixel .edp,body.t-pixel .edcard,body.t-pixel .edst,body.t-pixel .edcase{border-radius:0}
 /* casos de la comunidad */
 .cmcode{margin-top:10px}.cmcode .codein{font-size:17px;padding:8px}.cmf{display:grid;gap:8px;margin:6px 0 14px}.cmf .edrow{margin:0}.cmf select.edin{flex:1}
-.cmlist{display:grid;gap:12px}.cmc{color:var(--ink);display:grid;grid-template-columns:92px minmax(0,1fr);gap:12px;align-items:start;background:var(--panel);border:2.5px solid var(--line);border-radius:14px;padding:10px;cursor:pointer}
+.cmlist{display:grid;gap:12px}.cmc{color:var(--ink);display:grid;grid-template-columns:110px minmax(0,1fr);gap:12px;align-items:start;background:var(--panel);border:2.5px solid var(--line);border-radius:14px;padding:10px;cursor:pointer}
 .cmc h3{margin:0;font-size:19px;line-height:1.15}.cmc small{color:var(--mute)}.cmap svg,.cmbig svg{width:100%;height:auto;display:block}.cmbig{max-width:220px;margin:10px auto}
 .cmeta{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:6px;font-size:13.5px;align-items:center}.cmeta small{color:var(--mute)}.cmeta .ok{color:light-dark(#21653a,#8fe0a8);font-weight:700}
 .lvb{font-size:11.5px;font-weight:800;letter-spacing:.03em;text-transform:uppercase;border-radius:999px;padding:1px 8px;color:#fff;background:#6b6b6b}.lvb.fa{background:#2f7a45}.lvb.me{background:#b8860b}.lvb.di{background:#b3122a}.lvb.md{background:#4a2a6a}
@@ -3396,7 +3396,9 @@ function creadorHome(){S=null;G=null;clearInterval(window.__mt);ED=null;closeShe
     else if(b.dataset.ec){const y=JSON.parse(JSON.stringify(x));y.id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);y.title=(y.title.trim()||'Caso sin título')+' (copia)';s.list.unshift(y);store.set(ED_K,s);creadorHome()}
     else confirmBox('¿Borrar el caso?',`«${esc(x.title.trim()||'Caso sin título')}» se borrará de este navegador y no se puede deshacer.${x.pub?` Seguirá publicado como ${x.pub.code}; puedes retirarlo desde «Casos de la comunidad», filtro «Míos».`:''}`,'Borrar','Cancelar',()=>{const s2=edLoad();s2.list=s2.list.filter(y=>y.id!==id);store.set(ED_K,s2);creadorHome()})});
   scrollTo(0,0)}
-function edThumb(c){try{const g=edGame(c);return boardSVG(g,c.pos,{})}catch(e){return''}}
+function edThumb(c){try{const g=edGame(c);return withStyle(edStyleOk(c.est)?c.est:null,()=>boardSVG(g,c.pos,{}))}catch(e){return''}}
+/* dibuja con otro estilo sin cambiar el de la pantalla */
+function withStyle(t,fn){const cur=window.MTHEME;if(!t||t===cur)return fn();window.MTHEME=t;setBoardTheme(t);try{return fn()}finally{window.MTHEME=cur;setBoardTheme(cur)}}
 function edNewSheet(){sheetStack=[];let N=7,out=false;
   const body=()=>`<p>Después podrás cambiarlo todo.</p><h3 class="sec">Tamaño del tablero</h3><div class="edseg" id="esN">${range(ED_MAX-ED_MIN+1).map(k=>k+ED_MIN).map(n=>`<button class="tab${n===N?' on':''}" data-n="${n}">${n}×${n}</button>`).join('')}</div>
     <p class="note">${N} filas y ${N} columnas: la víctima y ${N-1} sospechosos, uno por fila y columna.</p>
@@ -4372,7 +4374,7 @@ function comClue(x,N,nR,w,liar,wit,alibi){if(x&&typeof x==='object'&&x.t==='wit'
   if(x.lie){if(!liar)return null;o.lie=1}return o}
 // devuelve el caso listo para edGame, o null si no es válido o no tiene una única solución (la del autor)
 let comWhy=0; // motivo del último rechazo (para depurar)
-function comCase(r){const no=k=>{comWhy=k;return null};comWhy=0;try{if(!r||typeof r!=='object')return no(1);const N=comInt(r.N,ED_MIN,ED_MAX);if(N===null)return no(2);const NN=N*N,arr=(a,n)=>Array.isArray(a)&&a.length===n;
+function comCase(r,light){const no=k=>{comWhy=k;return null};comWhy=0;try{if(!r||typeof r!=='object')return no(1);const N=comInt(r.N,ED_MIN,ED_MAX);if(N===null)return no(2);const NN=N*N,arr=(a,n)=>Array.isArray(a)&&a.length===n;
   if(!arr(r.mask,NN)||!arr(r.room,NN)||!arr(r.obj,NN)||!arr(r.pos,N)||!arr(r.ppl,N-1)||!Array.isArray(r.rooms)||r.rooms.length<2||r.rooms.length>30)return no(3);
   const out=!!r.out,rooms=r.rooms.map(x=>{if(!x||!THEMES[x.th]||!Array.isArray(x.n))return no(4);const o={th:x.th,n:[['el','la','los','las'].includes(x.n[0])?x.n[0]:'la',comTxt(x.n[1],28).trim()||THEMES[x.th].n[1],comTxt(x.n[2],18).trim()||THEMES[x.th].n[2]]};if(x.tile&&/^p[0-9a-z]{4,16}$/.test(x.tile))o.tile=x.tile;return o});
   if(rooms.some(x=>!x))return no(5);
@@ -4405,6 +4407,7 @@ function comCase(r){const no=k=>{comWhy=k;return null};comWhy=0;try{if(!r||typeo
   c.amb=(Array.isArray(r.amb)?r.amb:[]).slice(0,30).map(a=>({p:comInt(a&&a.p,0,N-1),tx:comTxt(a&&a.tx,220).trim()})).filter(a=>a.p!==null&&a.tx);
   if(edIssues(c).some(x=>x[0]==='err'))return no(10);
   c.reserve=c.reserve.filter(x=>!x.lie);if(mech.liar!=null&&c.clues.filter(x=>x.lie).length!==1)return no(14);
+  if(light)return c;// miniaturas: solo saneado, sin resolver
   const g=edGame(c);if(!c.clues.every(x=>holds(g,x,g.pos)===!x.lie))return no(11);c.reserve=c.reserve.filter(x=>holds(g,x,g.pos));
   const s=edSolveM(g,c.clues.map(strip),2,90000);if(!s.complete||s.count!==1||!s.sols[0].every((v,k)=>v===g.pos[k]))return no(12);
   // contrarreloj: el orden tiene que ser de todos los inocentes y sostenerse tras cada muerte
@@ -4566,9 +4569,26 @@ function comList(){const l=$('#cmL');if(!l||!COM)return;const fold=s=>String(s).
   const sub=$('#cmSub');if(sub)sub.textContent=`${COM.list.length} caso${COM.list.length===1?'':'s'} publicado${COM.list.length===1?'':'s'}`;
   if(!L.length){l.innerHTML=`<div class="story"><p>${COM.list.length?'Ningún caso cumple esos filtros.':'Todavía no hay casos publicados. ¡Crea el primero!'}</p></div>`;return}
   l.innerHTML=`<div class="cmlist">${L.slice(0,150).map(x=>{const solved=comSolved(x.code),fav=comFav(x.code);
-    return`<article class="cmc" data-cc="${x.code}"><div class="cmap">${comMapSVG(x.m)}</div><div class="cmt"><h3>${esc(x.t)}</h3><small>por ${esc(x.au)}${x.mio?' (tú)':''} · ${new Date(x.d).toLocaleDateString('es-ES',{day:'numeric',month:'short'})}</small>
+    return`<article class="cmc" data-cc="${x.code}"><div class="cmap" data-th="${x.code}">${comMapSVG(x.m)}</div><div class="cmt"><h3>${esc(x.t)}</h3><small>por ${esc(x.au)}${x.mio?' (tú)':''} · ${new Date(x.d).toLocaleDateString('es-ES',{day:'numeric',month:'short'})}</small>
     <div class="cmeta"><span class="lvb ${COM_LVC[x.lv]}">${ED_LV[x.lv-1]}</span><span>${x.N}×${x.N} · ${x.out?'exterior':'interior'}</span>${comMecTags(x.mc)}<span>${comStarsTxt(x)}</span><span>▶ ${x.partidas} partida${x.partidas===1?'':'s'}</span>${solved?'<span class="ok">✓ resuelto</span>':''}</div>
-    <div class="nbtools"><button class="btn pri" data-cplay="${x.code}">${solved?'Jugar de nuevo':'Jugar'}</button><button class="ccode" data-cpy="${x.code}" title="Copiar el código">${x.code}</button><button class="star${fav?' on':''}" data-cfav="${x.code}" aria-label="Favorito" title="Favorito">${fav?'★':'☆'}</button></div></div></article>`}).join('')}</div>`}
+    <div class="nbtools"><button class="btn pri" data-cplay="${x.code}">${solved?'Jugar de nuevo':'Jugar'}</button><button class="ccode" data-cpy="${x.code}" title="Copiar el código">${x.code}</button><button class="star${fav?' on':''}" data-cfav="${x.code}" aria-label="Favorito" title="Favorito">${fav?'★':'☆'}</button></div></div></article>`}).join('')}</div>`;comThumbs(l)}
+/* miniatura de verdad (plano, suelos y muebles, sin peones) con el estilo del caso; si no tenemos el caso completo, se pide al verla */
+const COM_THC={},COM_THQ=new Set();let comThObs=null,comThRun=0;
+function comThEntry(code){return(COM&&COM.full&&COM.full[code])||comSt().cases[code]||COM_THC[code]||null}
+function comThSVG(e){try{if(!e||!e.c)return'';comPieces(e.pz);const raw=e.c,used={obj:(Array.isArray(raw.obj)?raw.obj:[]).filter(k=>typeof k==='string'&&/^u_p[0-9a-z]{4,16}$/.test(k)),rooms:(Array.isArray(raw.rooms)?raw.rooms:[]).filter(r=>r&&typeof r.tile==='string'&&/^p[0-9a-z]{4,16}$/.test(r.tile)).map(r=>({tile:r.tile})),outO:(Array.isArray(raw.outO)?raw.outO:[]).filter(k=>typeof k==='string'&&/^u_p[0-9a-z]{4,16}$/.test(k)),outT:(Array.isArray(raw.outT)?raw.outT:[]).filter(k=>typeof k==='string'&&/^t:p[0-9a-z]{4,16}$/.test(k))};
+  try{pzEnsure(used)}catch(x){}const c=comCase(raw,true);if(!c)return'';const g=edGame(c);g.seed='th'+String(e.code).replace(/[^A-Z0-9]/gi,'');return withStyle(edStyleOk(c.est)?c.est:null,()=>boardSVG(g,[],{}))}catch(x){return''}}
+function comThumbs(root){if(!root)return;const els=[...root.querySelectorAll('[data-th]')];
+  const have=els.filter(el=>comThEntry(el.dataset.th)),miss=els.filter(el=>!comThEntry(el.dataset.th));
+  const st=el=>{const e=comThEntry(el.dataset.th);return(e&&e.c&&e.c.est)||''};
+  // agrupadas por estilo para cambiar de estilo pocas veces
+  have.sort((a,b)=>st(a)<st(b)?-1:st(a)>st(b)?1:0).forEach(el=>{const v=comThSVG(comThEntry(el.dataset.th));if(v)el.innerHTML=v;el.removeAttribute('data-th')});
+  if(!miss.length)return;if(comThObs)comThObs.disconnect();
+  if(!('IntersectionObserver'in window)){miss.slice(0,12).forEach(comThQueue);return}
+  comThObs=new IntersectionObserver(es=>es.forEach(x=>{if(x.isIntersecting){comThObs.unobserve(x.target);comThQueue(x.target)}}),{rootMargin:'200px'});miss.forEach(el=>comThObs.observe(el))}
+function comThQueue(el){if(!el.dataset.th)return;COM_THQ.add(el);comThPump()}
+async function comThPump(){if(comThRun>=2)return;const el=[...COM_THQ][0];if(!el)return;COM_THQ.delete(el);comThRun++;
+  try{const code=el.dataset.th;let e=comThEntry(code);if(!e){e=await comFetch(code);if(e&&!e.ret)COM_THC[code]=e}if(e&&!e.ret&&el.isConnected){const v=comThSVG(e);if(v)el.innerHTML=v;el.removeAttribute('data-th')}}catch(x){}
+  finally{comThRun--;comThPump()}}
 function comStars(n,id){return`<div class="cstars" id="${id}" role="group" aria-label="Valoración">${[1,2,3,4,5].map(k=>`<button data-star="${k}" class="${k<=n?'on':''}" aria-label="${k} estrella${k>1?'s':''}">${k<=n?'★':'☆'}</button>`).join('')}</div>`}
 function comBindStars(id,code,msg){const w=$('#'+id);if(!w)return;w.onclick=async e=>{const b=e.target.closest('[data-star]');if(!b)return;const n=+b.dataset.star,m=$(msg);
   w.querySelectorAll('[data-star]').forEach(x=>{const on=+x.dataset.star<=n;x.classList.toggle('on',on);x.textContent=on?'★':'☆'});
@@ -4577,7 +4597,7 @@ function comBindStars(id,code,msg){const w=$('#'+id);if(!w)return;w.onclick=asyn
 function comInfo(code){const x=COM&&COM.list.find(y=>y.code===code);if(!x){comOpen(code);return}sheetStack=[];
   const solved=comSolved(code),inBook=comBook(code).length>0,vote=comSt().votes[code]||0;
   const draw=()=>{sheet(esc(x.t),`<p class="note">por <b>${esc(x.au)}</b>${x.mio?' (tú)':''} · publicado el ${new Date(x.d).toLocaleDateString('es-ES',{day:'numeric',month:'long',year:'numeric'})}</p>
-    <div class="cmbig">${comMapSVG(x.m)}</div>
+    <div class="cmbig" data-th="${x.code}">${comMapSVG(x.m)}</div>
     <div class="cmeta"><span class="lvb ${COM_LVC[x.lv]}">${ED_LV[x.lv-1]}</span><span>${x.N}×${x.N} · ${x.out?'exterior':'interior'} · ${x.N-1} sospechosos · ${x.n} declaraciones</span>${comMecTags(x.mc)}<span>${comStarsTxt(x)}</span><span>▶ ${x.partidas} partida${x.partidas===1?'':'s'}</span>${solved?'<span class="ok">✓ resuelto</span>':''}</div>
     <div class="tools"><button class="btn pri big" id="ciPlay">${solved?'Jugar de nuevo ▶':'Jugar ▶'}</button></div>
     <div class="tools"><button class="btn" id="ciFav">${comFav(code)?'★ Quitar de favoritos':'☆ Añadir a favoritos'}</button><button class="btn" id="ciBook" ${comBook(code).length?'disabled':''}>${comBook(code).length?'En tu cuaderno':'Guardar en el cuaderno'}</button><button class="ccode" data-cpy="${code}">${code}</button><button class="btn" id="ciSh">Compartir</button></div>
@@ -4585,6 +4605,7 @@ function comInfo(code){const x=COM&&COM.list.find(y=>y.code===code);if(!x){comOp
       :`<h3 class="sec">Tu valoración</h3>${solved||vote?comStars(vote,'ciR')+`<p class="note" id="ciRm">${vote?'Puedes cambiarla cuando quieras.':'Toca las estrellas para valorarlo.'}</p>`:'<p class="note">Resuélvelo para poder valorarlo.</p>'}`}
     <p class="note" id="ciMsg"></p>`);
     $('#ciPlay').onclick=()=>{closeSheet();comOpen(code)};
+    comThumbs($('#mbox'));
     $('#ciFav').onclick=()=>{comKeep(code,x.t,!comFav(code));draw();comList()};const bk=$('#ciBook');if(bk)bk.onclick=()=>{comKeep(code,x.t);draw()};
     $('#mbox [data-cpy]').onclick=()=>comCopy(code,'#ciMsg');$('#ciSh').onclick=()=>comShare(code,x.t,'#ciMsg');comBindStars('ciR',code,'#ciRm');
     const dl=$('#ciDel');if(dl)dl.onclick=()=>confirmBox('¿Retirar el caso?',`Nadie más podrá abrir ${code}.`,'Retirar','Cancelar',async()=>{try{await comDel(code);COM.list=COM.list.filter(y=>y.code!==code);
