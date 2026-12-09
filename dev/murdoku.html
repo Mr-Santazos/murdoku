@@ -4833,15 +4833,17 @@ start();
 
 /* coloca los cuadros de diálogo donde está mirando el jugador (en escritorio el marco puede ser más alto que la pantalla) */
 {let lastY=null;document.addEventListener('pointerdown',e=>{lastY=e.pageY},true);document.addEventListener('keydown',()=>{lastY=null},true);
- const m=document.getElementById('modal');let wasOpen=false;const unAnch=()=>{m.classList.remove('anch');m.style.height='';const bx=m.querySelector('.mbox');if(bx)bx.style.marginTop=''};
+ const tallF=vh=>vh>Math.max(screen.availHeight||0,900)+40;const m=document.getElementById('modal');let wasOpen=false;const unAnch=()=>{m.classList.remove('anch');m.style.height='';const bx=m.querySelector('.mbox');if(bx)bx.style.marginTop=''};
  new MutationObserver(()=>{const op=m.classList.contains('open');if(op===wasOpen)return;wasOpen=op;if(!op){unAnch();return}
    const vh=innerHeight,docH=Math.max(document.documentElement.scrollHeight,document.body.scrollHeight);
    if(docH<=vh*1.05&&vh<=Math.max(screen.availHeight||0,900)+40){unAnch();return}
    const box=m.querySelector('.mbox');if(!m.classList.contains('anch'))m.classList.add('anch');m.style.height=docH+'px';
-   const bh=box.offsetHeight,anchor=lastY!=null?lastY:scrollY+vh/2;
+   // marco más alto que la pantalla (escritorio): junto al toque; si no (móvil), centrado en lo que se ve
+   const bh=box.offsetHeight,anchor=tallF(vh)&&lastY!=null?lastY:scrollY+vh/2;
    const top=Math.max(12,Math.min(docH-bh-12,anchor-bh/2));box.style.marginTop=top+'px';
    requestAnimationFrame(()=>box.scrollIntoView({block:'nearest'}))}).observe(m,{attributes:true,attributeFilter:['class']});
- new MutationObserver(()=>{if(m.classList.contains('anch')){const box=m.querySelector('.mbox');const docH=parseFloat(m.style.height)||0,bh=box.offsetHeight,t=parseFloat(box.style.marginTop)||0;if(t+bh>docH-12)box.style.marginTop=Math.max(12,docH-bh-12)+'px'}}).observe(document.getElementById('mbox'),{childList:true});
+ new MutationObserver(()=>{if(m.classList.contains('anch')){const box=m.querySelector('.mbox');const docH=parseFloat(m.style.height)||0,bh=box.offsetHeight,vh=innerHeight;let t=parseFloat(box.style.marginTop)||0;
+   if(!tallF(vh))t=Math.max(12,Math.min(docH-bh-12,scrollY+vh/2-bh/2));else if(t+bh>docH-12)t=Math.max(12,docH-bh-12);box.style.marginTop=t+'px'}}).observe(document.getElementById('mbox'),{childList:true});
 }
 
 </script>
