@@ -1236,6 +1236,29 @@ const TRAITS=[['pipe','ceniza de pipa','f',a=>a.o&&a.o.acc.includes('pipe')],['m
   ['beard','pelos de barba','mp',a=>a.st==='beard'],['curly','un cabello rizado','m',a=>a.st==='curly'&&!(a.o&&a.o.hat)],['long','un cabello largo','m',a=>a.st==='long'&&!(a.o&&a.o.hat&&a.o.hat!=='feather'&&a.o.hat!=='tiara')],['bun','una horquilla del pelo','f',a=>a.st==='bun'&&!(a.o&&a.o.hat)]];
 const WIT_NAMES={tren:[['el revisor','m'],['la camarera del coche cama','f']],barco:[['el camarero de cubierta','m'],['la doncella de a bordo','f']],avion:[['la azafata','f'],['el auxiliar de vuelo','m']],
   rosa:[['el novicio Adso','m']],abadia:[['el novicio Adso','m']],monk:[['el novicio Adso','m']],opera:[['la acomodadora','f'],['el tramoyista','m']],def:[['la doncella','f'],['el mayordomo','m'],['la cocinera','f'],['el jardinero','m'],['el chófer','m']]};
+/* Personajes secretos (versión 3): Daniel (barba, bigote y entradas; nunca gafas) y Lucía (pelo largo y gafas). Sus retratos son fijos,
+   así que una pista física de un rasgo que se ve en su retrato solo puede ser suya (y nadie más puede tenerlo), y nunca suya si su retrato no lo tiene */
+const EE_PJ=[{rx:/(^|\s)daniel(\s|$)/i,name:'Daniel',g:'m',ini:'D',f:'dani',has:['beard','mustache']},{rx:/(^|\s)luc[ií]a(\s|$)/i,name:'Lucía',g:'f',ini:'L',f:'lucia',has:['glasses','long']}];
+const EE_VIS=['beard','mustache','glasses','long','curly','bun'];
+const eeOf=x=>EE_PJ.find(S=>S.rx.test(x.name||''));
+function eeShows(x,t){const S=eeOf(x);if(S)return S.has.includes(t)||(t==='beard'||t==='mustache')&&S.has.includes('beard');const a=x.av||{},o=a.o||{acc:[]};
+  if(t==='beard'||t==='mustache')return a.st==='beard'||(o.acc||[]).includes('mustache')||!!o.facial;if(t==='glasses')return(o.acc||[]).some(v=>/glasses|pasta|sunglasses/.test(v));
+  const T=TRAITS.find(y=>y[0]===t);return!!(T&&T[3](a))}
+function eeOk(G,t,p){if(!EE_VIS.includes(t))return true;const P=G.people;
+  for(let d=1;d<P.length;d++){const S=eeOf(P[d]);if(!S)continue;
+    if(S.has.includes(t)){if(p!==d)return false;if(P.some((x,q)=>q&&q!==d&&eeShows(x,t)))return false}
+    else if(p===d)return false}
+  return true}
+/* convierte a un sospechoso en Daniel o en Lucía (códigos con D o L y casos del día de sus fechas); no gasta sorteos, así que el resto del caso es el mismo */
+function eeCast(g,S){const P=g.people,ini=n=>n.normalize('NFD')[0].toUpperCase(),tit=/^(El|La|Fray|Don|Doña|Mr|Mrs|Miss|Lady|Herr) /;if(P.some((x,i)=>i&&S.rx.test(x.name)))return;
+  const free=i=>i&&!tit.test(P[i].name)&&!eeOf(P[i]),J=g.scen&&SCEN[g.scen]&&SCEN[g.scen].jobs;
+  const ms=range(P.length).filter(i=>free(i)&&P[i].g===S.g);
+  if(!ms.length){const fs=range(P.length).filter(free);if(!fs.length)return;const f=fs[g.seed%fs.length];
+    if(P[f].job){const j=J&&J.find(x=>x[S.g==='m'?1:0]===P[f].job);if(!j)return;P[f].job=j[S.g==='m'?0:1]}P[f].g=S.g;ms.push(f)}
+  let k=ms.find(i=>P[i].ini===S.ini);
+  if(k==null){k=ms[g.seed%ms.length];const f=range(P.length).find(i=>i&&i!==k&&P[i].ini===S.ini);
+    if(f!=null){if(eeOf(P[f]))return;const used=new Set(P.filter((x,i)=>i&&i!==f&&i!==k).map(x=>x.ini).concat(S.ini)),alt=NAMES.find(([n,gg])=>gg===P[f].g&&!used.has(ini(n))&&!EE_PJ.some(T=>T.rx.test(n)));if(!alt)return;Object.assign(P[f],{name:alt[0],low:alt[0],tag:alt[0],ini:ini(alt[0])})}}
+  Object.assign(P[k],{name:S.name,low:S.name,tag:S.name,ini:S.ini})}
 // simulación de deducción "humana": devuelve [ronda en que se sabe quién es el asesino, rondas en que se fija cada sospechoso]
 function deduce(G,clues){
   const N=G.N,R=G.room,free=G.cells.filter(i=>canStand(G.obj[i])),cl=clues.filter(c=>!c.lie&&!isCount(c)&&c.p<N&&(c.q==null||c.q<N));
@@ -1292,6 +1315,7 @@ function generate0(diff,seed,scen,opts={}){
   const lowN=n=>n.replace(/^(El|La|Fray) /,m=>m.toLowerCase());
   const castAll=(SC&&SC.jobs?(()=>{const jb=shuffle(SC.jobs.filter(j=>!vic[0].includes(j[0].slice(3))&&!vic[0].includes(j[1].slice(3))));return NAME_POOL(N-1).map(([n,g],k)=>({name:n,low:n,tag:n,g,job:jb[k%jb.length][g==='f'?1:0]}))})():SC?shuffle(CASTS[SC.cast].slice()).map(([n,s,g])=>({name:n,low:lowN(n),tag:s,g})):NAME_POOL(N-1).map(([n,g])=>({name:n,low:n,tag:n,g}))),cast=castAll.slice(0,N-1);
   G.people=[{name:'La víctima',low:'la víctima',tag:vic[1],g:vic[2],color:'#ece6df',bg:'#bdb4ae',av:avatar(vic[2],vic[0])}].concat(cast.map((x,k)=>({...x,ini:x.tag[0],color:COLORS[k],bg:COLORS[k],av:avatar(x.g,x.name)})));
+  for(const S of EE_PJ)if(opts[S.f])eeCast(G,S);
   G.victim=vic[0];G.vg=vic[2];G.doors=scen?[]:range(3).map(()=>[ri(4),ri(N)]);
   if(opts.extras)G.extras=castAll.slice(N-1,N-1+opts.extras).map(x=>({...x,ini:x.tag[0],av:avatar(x.g,x.name)}));
   if(opts.people&&opts.people.length===N){G.people=opts.people.map(x=>({...x}));G.victim=opts.victim[0];G.vg=opts.victim[1]}
@@ -1308,8 +1332,9 @@ function generate0(diff,seed,scen,opts={}){
     if(cand.length){const w=pick(cand),wn=pick(WIT_NAMES[scen]||WIT_NAMES[SC&&SC.dress]||WIT_NAMES.def);G.obj[w]='testigo';G.witness={cell:w,name:wn[0],g:wn[1],av:avatar(wn[1],wn[0])}}}
   const evFix=Array.isArray(opts.ev); // creador: indicios colocados por el autor ({p,trait,cell,k})
   if(evFix){G.evidence=opts.ev.map((x,k)=>{const t=TRAITS.find(t=>t[0]===x.trait);return{cell:x.cell,trait:t[0],label:t[1],gen:t[2],kind:x.k,p:x.p,n:k+1}});if(!G.evidence.length)delete G.evidence}
-  if(opts.ev&&!evFix){const uq=()=>TRAITS.some(t=>range(N).filter(p=>p>0&&t[3](G.people[p].av)).length===1);for(let k=0;k<40&&!uq();k++){const p=1+ri(N-1),x=G.people[p];const a=avatar(x.g,x.name);if(x.av.cy)a.cy=x.av.cy;x.av=a}}
-  if(opts.ev&&!evFix){const occ=new Set(pos),tr=TRAITS.map(t=>[t,range(N).filter(p=>p>0&&t[3](G.people[p].av))]).filter(x=>x[1].length===1);
+  const eok=(t,p)=>!(opts.v>=3)||eeOk(G,t,p);
+  if(opts.ev&&!evFix){const uq=()=>TRAITS.some(t=>{const o=range(N).filter(p=>p>0&&t[3](G.people[p].av));return o.length===1&&eok(t[0],o[0])});for(let k=0;k<40&&!uq();k++){const p=1+ri(N-1),x=G.people[p];const a=avatar(x.g,x.name);if(x.av.cy)a.cy=x.av.cy;x.av=a}}
+  if(opts.ev&&!evFix){const occ=new Set(pos),tr=TRAITS.map(t=>[t,range(N).filter(p=>p>0&&t[3](G.people[p].av))]).filter(x=>x[1].length===1&&eok(x[0][0],x[1][0]));
     G.evidence=[];const usedP=new Set();
     for(const [t,[p]] of shuffle(tr)){if(usedP.has(p)||G.evidence.length>=2)continue;
       const kind=rnd()<.5?'adj':'room';const near=kind==='adj'?nbs(N,pos[p]).concat(nbs(N,pos[p]).flatMap(j=>nbs(N,j))).filter((j,k,a)=>a.indexOf(j)===k&&Math.max(Math.abs(Math.floor(j/N)-Math.floor(pos[p]/N)),Math.abs(j%N-pos[p]%N))<=1):G.cells.filter(j=>room[j]===room[pos[p]]);
@@ -1746,7 +1771,7 @@ callejon:{b:{hidrante:1,moto:1}},parque:{b:{columpio:1,rosal:1,sauce:1}},quiosco
 muelle:{b:{carretilla:1}},faroZ:{b:{poste:1}},cipreses:{b:{rosal:1}},caravanas:{b:{carruaje:1}},
 garaje:{b:{cocheX:1,moto:1,bicicleta:1}},invernadero:{b:{cactus:1,rosal:1,helechos:1}},terraza:{b:{cactus:1}},establo:{b:{carretilla:1,abrevadero:1}}};
 const TH_V2C={};
-function thv(k,v){const T=THEMES[k];if(v!==2||!TH_V2[k])return T;return TH_V2C[k]||(TH_V2C[k]={...T,b:{...T.b,...TH_V2[k].b},s:{...T.s,...(TH_V2[k].s||{})}})}
+function thv(k,v){const T=THEMES[k];if(!(v>=2)||!TH_V2[k])return T;return TH_V2C[k]||(TH_V2C[k]={...T,b:{...T.b,...TH_V2[k].b},s:{...T.s,...(TH_V2[k].s||{})}})}
 /* ---------- entornos ---------- */
 const OUT_EDGE=w=>[`estaba en el linde ${w}`,`no estaba en el linde ${w}`];
 const OUT_RULE=w=>`El linde es cualquier casilla en el borde ${w}: junto a una casilla de fuera del mapa.`;
@@ -1831,12 +1856,12 @@ function outZones(N,cells,K){const set=new Set(cells),comp=[],seen=new Set();
     while(left){const fr=cells.filter(i=>zone[i]<0&&nbs(N,i).some(j=>zone[j]>=0&&set.has(j)));if(!fr.length)break;const i=pick(fr);zone[i]=zone[pick(nbs(N,i).filter(j=>zone[j]>=0&&set.has(j)))];left--}
     if(left)continue;const sz=range(K).map(k=>zone.filter(x=>x===k).length);if(Math.min(...sz)>=4&&Math.max(...sz)<=14)return zone}
   return null}
-function layoutOut(sc,v){const S=SCEN[sc],N=7,Z=v===2&&S.zones2?S.zones2:S.zones;
+function layoutOut(sc,v){const S=SCEN[sc],N=7,Z=v>=2&&S.zones2?S.zones2:S.zones;
   for(let t=0;t<300;t++){const m=outMask(N,pick(OUT_SHAPES));if(!outOk(N,m))continue;
     let water=null;if(S.wet){water=outWater(N,m,S.wet[1]);if(!water||water.size<3)continue}
     const land=range(N*N).filter(i=>m[i]&&!(water&&water.has(i))),K=S.zones.length;
     const zone=outZones(N,land,K);if(!zone)continue;
-    const kinds=v===2&&S.zones2?shuffle(Z.slice()).slice(0,K):shuffle(S.zones.slice()),room=Array(N*N).fill(-1);land.forEach(i=>room[i]=zone[i]);const rooms=kinds.map(k=>named(k));
+    const kinds=v>=2&&S.zones2?shuffle(Z.slice()).slice(0,K):shuffle(S.zones.slice()),room=Array(N*N).fill(-1);land.forEach(i=>room[i]=zone[i]);const rooms=kinds.map(k=>named(k));
     if(water){water.forEach(i=>room[i]=K);rooms.push(named(S.wet[0]))}
     return{mask:m,room,rooms,ov:{}}}
   throw new Error('sin mapa')}
@@ -2003,7 +2028,7 @@ function boardSVG(G,place,opt={}){const b=bt();
       else if(sc.bg==='forest')d=h<.65?'arbol':null;
       else if(sc.bg==='roofs')d=h<.3?'chimeneaT':null;
       else d=h<.45?'seto':h<.65?'flores':null;
-      if(!court&&sc.out&&G.opts&&G.opts.v===2&&V2DECO[sc.bg]){const h2=hash(G.seed,i+977),L=V2DECO[sc.bg],city=sc.bg==='ciudadBg';if(h2<.3&&(!city||near8(i)))d=L[Math.floor(h2/.3*L.length)%L.length]}
+      if(!court&&sc.out&&G.opts&&G.opts.v>=2&&V2DECO[sc.bg]){const h2=hash(G.seed,i+977),L=V2DECO[sc.bg],city=sc.bg==='ciudadBg';if(h2<.3&&(!city||near8(i)))d=L[Math.floor(h2/.3*L.length)%L.length]}
       if(d)s+=`<g transform="translate(${x} ${y})" filter="url(#${uid}sh)"${sc.out?' opacity=".82"':''}>${sc.out&&(d==='pino'||d==='arbol')?OB[d][4]:d==='fuente'?OB.fuente[4]:d==='palmera'?OB.palmera[4]:d==='sombrilla'?OB.sombrilla[4]:DECO[d]||(OB[d]&&OB[d][4])||''}</g>`}}
   if(G.outO)G.outO.forEach((o,i)=>{if(o&&!M[i]&&OB[o]&&!OB[o][3]){const[x,y]=xy(i);s+=`<g transform="translate(${x} ${y})" filter="url(#${uid}sh)">${OB[o][4]}</g>`}});
   for(let i=0;i<N*N;i++){const o=G.obj[i];if(!o)continue;const[x,y]=xy(i);s+=`<g transform="translate(${x} ${y})"${FLATOB.has(o)?'':` filter="url(#${uid}sh)"`}>${OB[o][4]}</g>`}
@@ -2079,18 +2104,40 @@ function cyberize(av,name){let x=0;for(const ch of String(name))x=(x*31+ch.charC
   const hair=R(5)===0&&!['#d8d4d0','#f5f2ec'].includes(av.hair)?NEON[R(NEON.length)]:av.hair;
   const col=DARK[R(DARK.length)];
   return{...av,cy:1,hair,shirt:col,o:{...o,body,col,hat,hatCol:'#14161f',hcAll:true,tie:'tie',tieCol:NEON[R(NEON.length)],acc,facial:o.facial}}}
-function avatarSVG(pp){if(pp.av&&!pp.av.cy&&(window.MTHEME==='cyber'||window.MTHEME==='retro'||window.MTHEME==='pixel'))pp={...pp,av:(window.MTHEME==='retro'?retroize:window.MTHEME==='pixel'?pixelize:cyberize)(pp.av,pp.name||pp.tag||'')};const uid=++AVSEQ,a=pp.av,h=a.hair,o=`stroke="${INK}" stroke-width="2"`,O2=`stroke="${INK}" stroke-width="1.6"`,E=a.o;
+/* personajes secretos (Daniel y Lucía): retrato fijo y ropa propia en cada estilo; en pixel y cyberpunk la viste la función del estilo */
+const EE_GAFAS=/glasses|pasta|aviador|gafasprot|visor|parche/;
+const EE_PJR=[{rx:/(^|\s)daniel(\s|$)/i,av:{st:'entradas',face:'ancha',skin:'#eab896',hair:'#3b3430',shirt:'#cfcecb'},facial:'barbalarga',acc:[],cy:['ojocyber'],has:['beard','mustache'],
+    ropa:{clasico:['tweed','#6b5a44','#7a3b45'],noir:['overcoat','#4a423c','#8a2a35'],cozy:['shirt','#a8c8e8','#e7a3ae'],retro:['cuadros','#c8202a','#2b2028'],acuarela:['vaquera','#f3efe6','#5b8fd6'],plano:['shirt','#dfe8ee','#2f4f9f'],grabado:['tweed','#9a9086','#2b2028','bow'],gotico:['inverness','#3a3346','#5a2a35'],western:['chaleco','#6b3e26','#b3122a']},def:['suit','#3f4f6a','#b3122a']},
+  {rx:/(^|\s)luc[ií]a(\s|$)/i,av:{st:'lucia',face:'redonda',skin:'#f3d6c2',hair:'#3a2620',shirt:'#fbf8f2'},facial:'',acc:['gafasL'],cy:['gafasL','earrings'],has:['glasses','long'],
+    ropa:{clasico:['blusaL','#6e2a35','#3f4f6a'],noir:['trenchL','#8a7356','#2b2028'],cozy:['peterL','#e7a3ae','#e07a8a'],retro:['ochentaL','#7b3fbf','#ff4fd8'],pixel:['magaL','#68386c','#feae34'],cyber:['cyberL','#1f2233','#ff2a6d'],acuarela:['floresL','#a8c8e8','#e07a8a'],plano:['arquiL','#dfe8ee','#2f4f9f'],grabado:['victoriaL','#b8b0a6','#2b2028'],gotico:['goticaL','#3a2a46','#5a2a35'],western:['oesteL','#a8865a','#2f4f9f']},def:['vestidoL','#5a6a8a','#c9a14a']}];
+/* respeta lo que usan las pistas físicas: los accesorios y sombreros de rasgo que no se ven en el retrato fijo */
+function eeAv(S,av,name){const t=window.MTHEME,r=S.ropa[t]||S.def,o0=av.o||{acc:[]},keep=new Set(['pipe','monocle','pearls','stethoscope','sash']);
+  const acc=(o0.acc||[]).filter(a=>keep.has(a)).concat(S.acc),hat=o0.hat==='feather'||o0.hat==='tiara'?o0.hat:null;
+  const b={...av,...S.av,ee:0,o:{body:r[0],col:r[1],tie:r[3]||'tie',tieCol:r[2],hat,acc,facial:S.facial}};
+  const fix=o=>o.body==='dress'?'vestidoL':o.body;
+  if(S.ropa[t]&&(t==='cyber'||t==='pixel'))return{...b,cy:1,o:{...b.o,acc:t==='cyber'?acc.filter(x=>!S.acc.includes(x)).concat(S.cy):acc}};
+  if(t==='cyber'){const c=cyberize(b,name);return{...c,hair:S.av.hair,o:{...c.o,body:fix(c.o),hat,acc:acc.filter(a=>!S.acc.includes(a)).concat(S.cy)}}}
+  if(t==='pixel'){const c=pixelize(b,name);return{...c,o:{...c.o,body:fix(c.o),acc:c.o.acc.filter(a=>!EE_GAFAS.test(a)).concat(S.acc)}}}
+  return S.ropa[t]?{...b,cy:1}:b}
+/* casos antiguos (versiones 1 y 2): si una pista física choca con el retrato fijo, sale con su retrato normal */
+function eeClash(S){const L=window.eeTraits?window.eeTraits():[];return L.some(x=>{if(!EE_VIS.includes(x.t))return false;const me=S.rx.test(x.n||''),has=S.has.includes(x.t)||(x.t==='mustache'&&S.has.includes('beard'));return has?!me:me})}
+/* peones de los personajes secretos (si no son la víctima): Lucía morado y Daniel verde; quien tuviera ese color se queda con el suyo */
+const EE_PEON=[[/(^|\s)luc[ií]a(\s|$)/i,'#9a4fb0'],[/(^|\s)daniel(\s|$)/i,'#3f9a5c']];
+function eeTint(P){if(!P)return P;for(const[rx,col]of EE_PEON){const k=P.findIndex((x,i)=>i&&x&&rx.test(x.name||''));if(k<1||P[k].color===col)continue;const j=P.findIndex((x,i)=>i&&i!==k&&x&&x.color===col);if(j>0){P[j].color=P[k].color;P[j].bg=P[k].bg}P[k].color=col;P[k].bg=col}return P}
+const eeFind=pp=>pp&&pp.av?EE_PJR.find(S=>S.rx.test(pp.name||'')||S.rx.test(pp.tag||'')):null;
+function avatarSVG(pp){{const S=eeFind(pp);if(S&&!eeClash(S))pp={...pp,av:eeAv(S,pp.av,pp.name||pp.tag||'')}}if(pp.av&&!pp.av.cy&&(window.MTHEME==='cyber'||window.MTHEME==='retro'||window.MTHEME==='pixel'))pp={...pp,av:(window.MTHEME==='retro'?retroize:window.MTHEME==='pixel'?pixelize:cyberize)(pp.av,pp.name||pp.tag||'')};const uid=++AVSEQ,a=pp.av,h=a.hair,o=`stroke="${INK}" stroke-width="2"`,O2=`stroke="${INK}" stroke-width="1.6"`,E=a.o;
   const BACKS={long:`<path d="M30 50C28 24 38 15 50 15S72 24 70 50L75 84H25Z" fill="${h}" ${o}/>`,bob:`<path d="M30 60C26 30 36 19 50 19S74 30 70 60H61V38H39V60Z" fill="${h}" ${o}/>`,beard:`<path d="M32 48C30 24 40 17 50 17S70 24 68 48L70 64H30Z" fill="${h}" ${o}/>`};
   const cap=`<path d="M33 42C32 26 41 21 50 21S68 26 67 42C64 32 57 29 50 29S36 32 33 42Z" fill="${h}" ${o}/>`;
   Object.assign(BACKS,{larga:`<path d="M29 54C26 26 37 15 50 15S74 26 71 54L76 92H24Z" fill="${h}" ${o}/>`,afro:`<circle cx="50" cy="38" r="27" fill="${h}" ${o}/>`,
     trenzas:`<path d="M30 46C28 24 38 16 50 16S72 24 70 46Z" fill="${h}" ${o}/>${[30,64].map(x=>[0,1,2,3].map(j=>`<ellipse cx="${x+3}" cy="${56+j*9}" rx="5" ry="5.5" fill="${h}" ${O2}/>`).join('')).join('')}`,
     coleta:`<path d="M64 30c13-2 17 15 8 24" fill="none" stroke="${h}" stroke-width="8" stroke-linecap="round"/>`});
+  BACKS.lucia=`<path d="M30 52C27 27 37 16 50 16S73 27 70 52L74 94H26Z" fill="${h}" ${o}/>`;
   BACKS.mullet=`<path d="M32 50C30 30 38 22 50 22S70 30 68 50L70 74H30Z" fill="${h}" ${o}/>`;
   const back=E&&E.hat==='hood'&&E.hcAll?'':BACKS[a.st]||'';
   const hatOn=E&&E.hat&&E.hat!=='hood';
   const front={mullet:`<path d="M33 40C32 24 41 19 50 19S68 24 67 40C64 30 58 27 50 27S36 30 33 40Z" fill="${h}" ${o}/>`,flequillo:`<path d="M32 44C31 24 40 18 50 18S69 24 68 44L64 40H36Z" fill="${h}" ${o}/><path d="M36 40h28" stroke="rgba(0,0,0,.18)" stroke-width="1.5"/>`,cresta:`<path d="M34 38C33 28 40 24 50 24S67 28 66 38C62 33 57 31 50 31S38 33 34 38Z" fill="${h}" opacity=".35"/><path d="M45.5 33C44 17 47 8 50 4C53 8 56 17 54.5 33Z" fill="${h}" ${o}/>`,
     asim:`<path d="M33 40C32 25 41 20 50 20S68 25 67 40L66 54C62 45 58 35 51 30C44 31 37 34 33 40Z" fill="${h}" ${o}/><path d="M33 40C33 33 36 29 40 27" fill="none" stroke="${h}" stroke-width="1" opacity=".5"/>`,long:cap,bob:cap,bun:cap+(hatOn?'':`<circle cx="50" cy="17" r="9" fill="${h}" ${o}/>`),short:`<path d="M34 38C33 26 41 21 50 21S67 26 66 38C63 31 57 29 50 29S37 31 34 38Z" fill="${h}" ${o}/>`,
-    beard:cap+`<path d="M34 46C36 62 44 67 50 67S64 62 66 46C62 54 56 57 50 57S38 54 34 46Z" fill="${h}" ${o}/>`,raya:`<path d="M33 40C32 25 41 20 50 20S68 25 67 40C62 30 55 28 46 30C41 31 36 34 33 40Z" fill="${h}" ${o}/>`,engominado:`<path d="M33 38C33 24 41 20 50 20S67 24 67 38C64 30 58 27 50 27S36 30 33 38Z" fill="${h}" ${o}/><path d="M40 24q8-3 16 0" stroke="#fff" stroke-opacity=".35" stroke-width="2" fill="none"/>`,tupe:`<path d="M34 37C33 24 40 15 53 14C63 13 69 20 66 37C62 28 56 26 50 27S38 30 34 37Z" fill="${h}" ${o}/>`,rapado:`<path d="M34 38C33 26 41 22 50 22S67 26 66 38C63 31 57 29 50 29S37 31 34 38Z" fill="${h}" opacity=".55"/>`,calvo:'',larga:cap,afro:`<path d="M33 38C32 24 41 20 50 20S68 24 67 38C63 30 57 28 50 28S37 30 33 38Z" fill="${h}" ${o}/>`,trenzas:cap,coleta:cap,tonsure:cap+`<ellipse cx="50" cy="27" rx="11" ry="6" fill="${a.skin}"/>`,curly:hatOn?cap:[[37,30],[45,24],[55,24],[63,30],[42,20],[58,20],[50,17]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="8" fill="${h}" ${o}/>`).join('')}[a.st];
+    beard:cap+`<path d="M34 46C36 62 44 67 50 67S64 62 66 46C62 54 56 57 50 57S38 54 34 46Z" fill="${h}" ${o}/>`,raya:`<path d="M33 40C32 25 41 20 50 20S68 25 67 40C62 30 55 28 46 30C41 31 36 34 33 40Z" fill="${h}" ${o}/>`,engominado:`<path d="M33 38C33 24 41 20 50 20S67 24 67 38C64 30 58 27 50 27S36 30 33 38Z" fill="${h}" ${o}/><path d="M40 24q8-3 16 0" stroke="#fff" stroke-opacity=".35" stroke-width="2" fill="none"/>`,tupe:`<path d="M34 37C33 24 40 15 53 14C63 13 69 20 66 37C62 28 56 26 50 27S38 30 34 37Z" fill="${h}" ${o}/>`,rapado:`<path d="M34 38C33 26 41 22 50 22S67 26 66 38C63 31 57 29 50 29S37 31 34 38Z" fill="${h}" opacity=".55"/>`,calvo:'',lucia:`<path d="M33.5 46C32.5 29 40 21.5 50 21.5S67.5 29 66.5 46C64.5 35 58.5 29 50 28.5S35.5 35 33.5 46Z" fill="${h}" ${o}/><path d="M49.5 22.5Q41 24 36 33C33 40 33 52 34.5 64L38.2 64C36.8 51 38 39 42.5 32Q46 27 50 26.5ZM50.5 22.5Q59 24 64 33C67 40 67 52 65.5 64L61.8 64C63.2 51 62 39 57.5 32Q54 27 50 26.5Z" fill="${h}" ${O2}/><path d="M50 22v5" stroke="rgba(0,0,0,.35)" stroke-width="1.2"/><path d="M40 30q-3 6-3 14M60 30q3 6 3 14" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="1.2"/>`,entradas:`<path d="M32.4 48C31.5 30 39 22 50 22S68.5 30 67.6 48L65.8 48C65.8 42 65.4 37.5 64 34.5C62.8 32.6 61 31.4 59 31.2C56.5 31.6 54.5 32.6 52.5 33.2Q50 33.9 47.5 33.2C45.5 32.6 43.5 31.6 41 31.2C39 31.4 37.2 32.6 36 34.5C34.6 37.5 34.2 42 34.2 48Z" fill="${h}" ${o}/><path d="M35.2 44v-5M64.8 44v-5M44 26.5q6-2 12 0" fill="none" stroke="#bdb8b2" stroke-width=".9" stroke-linecap="round" opacity=".75"/>`,larga:cap,afro:`<path d="M33 38C32 24 41 20 50 20S68 24 67 38C63 30 57 28 50 28S37 30 33 38Z" fill="${h}" ${o}/>`,trenzas:cap,coleta:cap,tonsure:cap+`<ellipse cx="50" cy="27" rx="11" ry="6" fill="${a.skin}"/>`,curly:hatOn?cap:[[37,30],[45,24],[55,24],[63,30],[42,20],[58,20],[50,17]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="8" fill="${h}" ${o}/>`).join('')}[a.st];
   const SH='M16 102C18 80 33 73 50 73S82 80 84 102Z',base=c=>`<path d="${SH}" fill="${c}" ${o}/>`;
   let body=base(a.shirt);
   if(E){const c=E.col,tie=E.tie==='bow'?`<path d="M42 74l8 4-8 4zM58 74l-8 4 8 4z" fill="${E.tieCol}" ${O2}/><circle cx="50" cy="78" r="2.2" fill="${E.tieCol}" ${O2}/>`:`<path d="M48.3 77h3.4l2.6 13-4.3 4.5-4.3-4.5z" fill="${E.tieCol}" ${O2}/>`;
@@ -2108,6 +2155,19 @@ function avatarSVG(pp){if(pp.av&&!pp.av.cy&&(window.MTHEME==='cyber'||window.MTH
       inverness:`<defs><pattern id="inv${uid}" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="${c}"/><path d="M0 4h8M4 0v8" stroke="rgba(0,0,0,.28)" stroke-width="1.6"/></pattern></defs><path d="${SH}" fill="url(#inv${uid})" ${o}/><path d="M18 94C22 78 34 72 50 72S78 78 82 94C72 100 28 100 18 94Z" fill="url(#inv${uid})" ${o}/><path d="M42 72l8 9 8-9" fill="#fbf8f2" ${O2}/>`,
       leather:base(c)+`<path d="M38 74l12 8 12-8 4 8-16 8-16-8z" fill="${c}" ${O2}/><path d="M38 74l12 8 12-8" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="2"/><path d="M50 82v22" stroke="rgba(255,255,255,.35)" stroke-width="2"/>`,
       turtleneck:base(c)+`<rect x="41" y="66" width="18" height="11" rx="5" fill="${c}" ${O2}/><path d="M42 70h16M42 73h16" stroke="rgba(0,0,0,.18)" stroke-width="1.2"/>`,
+      vestidoL:base(c)+`<path d="M40 73.5Q50 87 60 73.5Z" fill="${a.skin}" ${O2}/><path d="M40.5 74Q50 86 59.5 74" fill="none" stroke="${E.tieCol}" stroke-width="1.6"/>`,
+      blusaL:base(c)+`<path d="M41 73L50 99L59 73Z" fill="#fbf8f2" ${O2}/>${[80,86,92].map((y,k)=>`<path d="M${45.5+k*.8} ${y}q2.2 2.6 4.5 0q2.2 2.6 4.5 0" fill="none" stroke="#c9bfae" stroke-width="1.1"/>`).join('')}<path d="M43 71.5h14l-1 4.5q-6 2-12 0z" fill="#fbf8f2" ${O2}/>${[44.5,47.5,50.5,53.5].map(x=>`<circle cx="${x+1}" cy="76" r="1.3" fill="#fbf8f2" stroke="#c9bfae" stroke-width=".6"/>`).join('')}<ellipse cx="50" cy="78.8" rx="2.1" ry="2.6" fill="${E.tieCol}" ${O2}/><ellipse cx="50" cy="78.8" rx="1.1" ry="1.5" fill="#f3e3cf"/><path d="M41 73L36 84L44 88L50 99M59 73L64 84L56 88L50 99" fill="none" ${O2}/><path d="M36 84L44 88M64 84L56 88" stroke="rgba(255,255,255,.25)" stroke-width="2"/><path d="M22 92q4-10 12-14M78 92q-4-10-12-14" fill="none" stroke="rgba(0,0,0,.2)" stroke-width="1.5"/>${[93,98].map(y=>`<circle cx="45" cy="${y}" r="1.4" fill="#c9a14a" ${O2}/><circle cx="55" cy="${y}" r="1.4" fill="#c9a14a" ${O2}/>`).join('')}`,
+      trenchL:base(c)+`<path d="M42 72.5L50 90L58 72.5Z" fill="#fbf8f2" ${O2}/><path d="M42 72.5L33 80L38 85L44 82L50 92Z" fill="${c}" ${O2}/><path d="M58 72.5L67 80L62 85L56 82L50 92Z" fill="${c}" ${O2}/><path d="M38 85L44 82M62 85L56 82" stroke="rgba(0,0,0,.25)" stroke-width="1.2"/><path d="M43.5 72.5q6.5 5 13 0l1 3q-7.5 5.5-15 0z" fill="#b3122a" ${O2}/><path d="M49 77l-3 9 2.6 1 1.6-7.5zM51 77l3 9-2.6 1-1.6-7.5z" fill="#b3122a" ${O2}/><circle cx="50" cy="77.5" r="1.8" fill="#b3122a" ${O2}/><circle cx="47" cy="81" r=".8" fill="#fbf8f2"/><circle cx="53" cy="83" r=".8" fill="#fbf8f2"/>${[[43,88],[57,88],[43,100],[57,100]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="1.6" fill="#3a2f28" ${O2}/>`).join('')}<path d="M18 93.5h64v4.5H18z" fill="${c}" ${O2}/><rect x="46" y="92.5" width="8" height="6.5" rx="1" fill="none" stroke="#c9a14a" stroke-width="1.6"/><path d="M50 92.5v6.5" stroke="#c9a14a" stroke-width="1.2"/><path d="M23 83l8 1-1 5-8-1zM77 83l-8 1 1 5 8-1z" fill="${c}" ${O2}/>`,
+      floresL:`<defs><pattern id="fl${uid}" width="11" height="11" patternUnits="userSpaceOnUse"><rect width="11" height="11" fill="${c}"/><g fill="#f3b6c8">${[[3,3],[8.5,8.5]].map(([x,y])=>[0,72,144,216,288].map(r=>`<circle cx="${x+1.5*Math.cos(r*Math.PI/180)}" cy="${y+1.5*Math.sin(r*Math.PI/180)}" r="1.05"/>`).join('')).join('')}</g><circle cx="3" cy="3" r=".9" fill="#f6d98b"/><circle cx="8.5" cy="8.5" r=".9" fill="#f6d98b"/><path d="M6 1.5q1 1.5 2.5 1M1 7.5q1.5 0 2 1.5" stroke="#5a8a4a" stroke-width=".7" fill="none"/></pattern></defs><path d="${SH}" fill="url(#fl${uid})" ${o}/><path d="M38.5 74H61.5L59 84Q50 88 41 84Z" fill="${a.skin}" ${O2}/><path d="M38.5 74H61.5L59 84Q50 88 41 84Z" fill="none" stroke="#fbf8f2" stroke-width="2.2" stroke-dasharray="1.4 1"/><path d="M45 85.5l5 2.2 5-2.2-1.3 4-3.7-1-3.7 1z" fill="${E.tieCol}" ${O2}/><circle cx="50" cy="87.8" r="1.4" fill="${E.tieCol}" ${O2}/><path d="M22 90q6-8 14-11M78 90q-6-8-14-11" fill="none" stroke="rgba(0,0,0,.18)" stroke-width="1.5"/>`,
+      peterL:base(c)+`<path d="M41 73.5L50 92L59 73.5Z" fill="#fbf8f2" ${O2}/><path d="M50 92V102" ${O2}/><path d="M41 73.5q-4 5 1 8.5q5 1 8-4.5q3 5.5 8 4.5q5-3.5 1-8.5" fill="#fbf8f2" ${O2}/>${[95,100].map(y=>`<path d="M52.6 ${y-1}c.6-.8 1.8-.6 1.8.4 0 1-1.8 2-1.8 2s-1.8-1-1.8-2c0-1 1.2-1.2 1.8-.4z" fill="${E.tieCol}"/>`).join('')}<path d="M50 80v4" stroke="#c9a14a" stroke-width=".8"/><path d="M50 86.5c-1-1.6-3.2-1.2-3.2.6 0 1.8 3.2 3.6 3.2 3.6s3.2-1.8 3.2-3.6c0-1.8-2.2-2.2-3.2-.6z" fill="#e07a8a" ${O2}/>${[[28,90],[34,96],[70,90],[66,97],[25,98],[75,98]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="1.5" fill="#fbf8f2"/><circle cx="${x}" cy="${y}" r=".6" fill="${E.tieCol}"/>`).join('')}<path d="M22 90q5-8 13-11M78 90q-5-8-13-11" fill="none" stroke="rgba(0,0,0,.15)" stroke-width="1.5"/>`,
+      ochentaL:base(c)+`<path d="M41 73.5Q50 85 59 73.5Z" fill="${a.skin}" ${O2}/><path d="M16 102C17 88 22 79 32 75L36 88Z" fill="#35d0e0" ${O2}/><path d="M84 102C83 88 78 79 68 75L64 88Z" fill="#35d0e0" ${O2}/><path d="M22 96l6-6 5 6 6-6 5 6 6-6 5 6 6-6 5 6 6-6 5 6" fill="none" stroke="#ffd23f" stroke-width="2.4" stroke-linejoin="round"/><path d="M36 84l5-7 5 7z" fill="#ff4fd8" ${O2}/><path d="M57 86l4-6 4 6z" fill="#ffd23f" ${O2}/><circle cx="50" cy="88" r="2.4" fill="none" stroke="#35d0e0" stroke-width="1.6"/><path d="M24 80q3-2 6-1M76 80q-3-2-6-1" stroke="#fbf8f2" stroke-width="1.4" fill="none" opacity=".6"/>`,
+      cyberL:base(c)+`<path d="M40 64h20l3 12-13 6-13-6z" fill="${c}" ${O2}/><path d="M37 76l13 6 13-6" fill="none" stroke="${E.tieCol}" stroke-width="2"/><path d="M50 82v20" stroke="${E.tieCol}" stroke-width="1.6"/><path d="M24 90h8l3-4h6M76 90h-8l-3-4h-6M26 97h10l2 3M74 97H64l-2 3" fill="none" stroke="#00e5ff" stroke-width="1.3"/>${[[41,86],[59,86],[38,100],[62,100]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="1.4" fill="#00e5ff"/>`).join('')}<path d="M54 90h6v5h-6z" fill="none" stroke="#ff2a6d" stroke-width="1.2"/><path d="M42 68h16" stroke="#00e5ff" stroke-width="1" opacity=".7"/>`,
+      arquiL:base(c)+`<path d="M42 72.5l8 7 8-7" fill="#fbf8f2" ${O2}/><path d="M42 72.5L39 80l6 1.5L50 79.5L55 81.5l6-1.5-3-7.5" fill="#fbf8f2" ${O2}/><path d="M50 80v22" ${O2}/>${[86,92,98].map(y=>`<circle cx="52.5" cy="${y}" r="1.2" fill="${INK}"/>`).join('')}<rect x="57" y="86" width="9" height="8" rx="1" fill="none" ${O2}/><path d="M59 80v8" stroke="#e8c25a" stroke-width="2"/><path d="M62 81v7" stroke="#2f4f9f" stroke-width="1.6"/><path d="M43 74l-4 16M57 74l4 12" stroke="${E.tieCol}" stroke-width="1.2"/><rect x="35" y="89" width="9" height="11" rx="1" fill="#fbf8f2" ${O2}/><path d="M37 93h5M37 96h3" stroke="${E.tieCol}" stroke-width="1"/><path d="M20 96l7-2M80 96l-7-2" stroke="rgba(0,0,0,.18)" stroke-width="1.4"/>`,
+      victoriaL:base(c)+`<path d="M43 60h14v16H43z" fill="#fbf8f2" ${O2}/>${[63,67,71].map(y=>`<path d="M43 ${y}q1.75 1.6 3.5 0t3.5 0 3.5 0 3.5 0" fill="none" stroke="#8a8378" stroke-width=".8"/>`).join('')}<path d="M36 74Q50 86 64 74L62 90Q50 96 38 90Z" fill="#fbf8f2" ${O2}/>${[[40,80],[45,84],[50,86],[55,84],[60,80],[42,87],[50,91],[58,87]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="1.5" fill="none" stroke="#8a8378" stroke-width=".7"/>`).join('')}<path d="M36 74Q50 86 64 74" fill="none" stroke="#8a8378" stroke-width="1.4" stroke-dasharray="1.2 1.2"/><circle cx="50" cy="76.5" r="2.4" fill="${E.tieCol}" ${O2}/>${[93,97,101].map(y=>`<circle cx="50" cy="${y}" r="1.2" fill="${INK}"/>`).join('')}<path d="M16 102C17 88 22 79 32 75L37 86C29 89 25 95 24 102Z" fill="rgba(0,0,0,.14)"/><path d="M84 102C83 88 78 79 68 75L63 86C71 89 75 95 76 102Z" fill="rgba(0,0,0,.14)"/>`,
+      goticaL:base(c)+`<path d="M40 73.5Q50 88 60 73.5Z" fill="${a.skin}" ${O2}/><path d="M44 67.5h12v3H44z" fill="#1f1b24" ${O2}/><path d="M50 70.5l-2 3 2 3 2-3z" fill="#b3122a" ${O2}/><path d="M40 74Q50 89 60 74" fill="none" stroke="#e8e2d6" stroke-width="1.4" stroke-dasharray="1.4 1"/><path d="M42 88h16l-2 14H44z" fill="#1f1b24" ${O2}/>${[90,93.5,97,100.5].map(y=>`<path d="M45.5 ${y}l9 2.5M54.5 ${y}l-9 2.5" stroke="#b3122a" stroke-width=".9"/>`).join('')}<path d="M16 102C17 88 22 79 32 75L35 82C28 86 25 94 24 102Z" fill="#1f1b24" fill-opacity=".55"/><path d="M84 102C83 88 78 79 68 75L65 82C72 86 75 94 76 102Z" fill="#1f1b24" fill-opacity=".55"/>${[[24,88],[76,88],[21,96],[79,96]].map(([x,y])=>`<path d="M${x-2} ${y}q2 2 4 0" fill="none" stroke="#e8e2d6" stroke-width=".9"/>`).join('')}`,
+      oesteL:`<defs><pattern id="ow${uid}" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#c8202a"/><path d="M0 3h6M3 0v6" stroke="rgba(255,255,255,.35)" stroke-width="1.2"/></pattern></defs><path d="${SH}" fill="url(#ow${uid})" ${o}/><path d="M42 72.5l8 7 8-7" fill="url(#ow${uid})" ${O2}/><path d="M16 102C17 88 22 79 34 75L42 102Z" fill="${c}" ${O2}/><path d="M84 102C83 88 78 79 66 75L58 102Z" fill="${c}" ${O2}/>${[0,1,2,3,4,5].map(k=>`<path d="M${24+k*2.6} ${84+k*2}l-3 3M${76-k*2.6} ${84+k*2}l3 3" stroke="#8a6a44" stroke-width="1.2"/>`).join('')}<path d="M20 86q8 3 16-1M80 86q-8 3-16-1" fill="none" stroke="#8a6a44" stroke-width="1.2" stroke-dasharray="1.4 1.2"/><path d="M42 71q8 6 16 0l1 3.5-9 7-9-7z" fill="${E.tieCol}" ${O2}/><circle cx="50" cy="80" r="1.8" fill="#e8c25a" ${O2}/>`,
+      magaL:base(c)+`<path d="M38 73Q50 92 62 73L58 102H42Z" fill="#ead4aa" ${O2}/><path d="M33 75L50 98L67 75" fill="none" stroke="#feae34" stroke-width="3.4" stroke-linejoin="round"/><path d="M33 75L50 98L67 75" fill="none" stroke="${INK}" stroke-width="1"/><path d="M35 72q-4-6 2-9l7 6zM65 72q4-6-2-9l-7 6z" fill="${c}" ${O2}/><path d="M50 84l-4.5 5 4.5 5 4.5-5z" fill="#2ce8f5" ${O2}/><path d="M48.5 87.5l1.5-1.5" stroke="#fff" stroke-width="1.2"/><path d="M42 75Q50 84 58 75" fill="none" stroke="#feae34" stroke-width="1.6"/><path d="M20 92l6-3M80 92l-6-3M22 98l6-3M78 98l-6-3" stroke="#feae34" stroke-width="2.2"/>`,
+      cuadros:`<defs><pattern id="cq${uid}" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="10" height="10" fill="${c}"/><path d="M0 5h10M5 0v10" stroke="rgba(0,0,0,.38)" stroke-width="3.4"/><path d="M0 1.2h10M1.2 0v10" stroke="rgba(255,255,255,.35)" stroke-width=".9"/></pattern></defs><path d="${SH}" fill="url(#cq${uid})" ${o}/><path d="M41 72.5L50 80L45 84L39 76ZM59 72.5L50 80L55 84L61 76Z" fill="url(#cq${uid})" ${O2}/><path d="M50 80v22" ${O2}/>${[87,94].map(y=>`<circle cx="52.5" cy="${y}" r="1.4" fill="#fbf8f2" ${O2}/>`).join('')}`,
       labcoat:base('#f4f2ee')+`<path d="M42.5 73.5L50 92L57.5 73.5Z" fill="${c}" ${O2}/><path d="M42.5 74L46 96L38 104M57.5 74L54 96L62 104" fill="none" ${O2}/><rect x="60" y="88" width="9" height="7" rx="1" fill="none" ${O2}/><path d="M63 86v6" stroke="#3f6fa8" stroke-width="2"/>`,
       tux:base('#1f1b24')+shirt+`<path d="M42.5 74L47 89L39 101M57.5 74L53 89L61 101" fill="none" stroke="#55505c" stroke-width="2.5"/><path d="M42 74l8 4-8 4zM58 74l-8 4 8 4z" fill="#1f1b24" ${O2}/><circle cx="50" cy="78" r="2.2" fill="#1f1b24"/>`,
       gown:base(a.skin)+`<path d="M18 102C20 90 31 86 50 88S80 90 82 102Z" fill="${c}" ${o}/><path d="M36 88l-3-10M64 88l3-10" stroke="${c}" stroke-width="3"/>`,
@@ -2132,7 +2192,8 @@ function avatarSVG(pp){if(pp.av&&!pp.av.cy&&(window.MTHEME==='cyber'||window.MTH
       engominadoB:`<path d="M37 55c4-4 9-4 13-1 4-3 9-3 13 1-4 1-9 2-13 0-4 2-9 1-13 0z" fill="${fh}" ${O2}/><path d="M37 55c-5 0-7-5-3-7M63 55c5 0 7-5 3-7" fill="none" stroke="${fh}" stroke-width="2.2" stroke-linecap="round"/>`,
       perilla:`<path d="M45 59q5 3 10 0q-1 7-5 8q-4-1-5-8z" fill="${fh}" ${O2}/>`,corta:`<path d="M35 46C35 60 42 66 50 66S65 60 65 46C62 53 57 56 50 56S38 53 35 46Z" fill="${fh}" opacity=".9" ${O2}/>`,
       poblada:`<path d="M33 44C33 63 42 71 50 71S67 63 67 44C64 52 58 56 50 56S36 52 33 44Z" fill="${fh}" ${o}/><path d="M42 56q8-4 16 0q-8 3-16 0z" fill="${fh}" ${O2}/>`,
-      patillas:`<path d="M33 36v15q2 3 4 0V36zM67 36v15q-2 3-4 0V36z" fill="${fh}" ${O2}/>`})[E.facial]||'';
+      barbalarga:`<path d="M32.5 40C31.5 51 32.5 59 35 66C37.5 73 42 78.5 46 80Q50 81.5 54 80C58 78.5 62.5 73 65 66C67.5 59 68.5 51 67.5 40C66 50 61 56.5 55 56.5C53 55 51 54.5 50 55.5C49 54.5 47 55 45 56.5C39 56.5 34 50 32.5 40ZM44.5 57.2Q50 56.4 55.5 57.2Q55.2 62.8 50 64.4Q44.8 62.8 44.5 57.2Z" fill-rule="evenodd" fill="${fh}" ${o}/><path d="M40 57.5C43 54 47 53.5 50 55.5C53 53.5 57 54 60 57.5C57 59.5 53 59 50 58C47 59 43 59.5 40 57.5Z" fill="${fh}" ${O2}/><path d="M46.8 59.6q3.2 1.3 6.4 0" fill="none" stroke="rgba(0,0,0,.5)" stroke-width="1.3" stroke-linecap="round"/><path d="M47.5 61.6q2.5 1.4 5 0" fill="none" stroke="rgba(150,60,50,.35)" stroke-width="1.6" stroke-linecap="round"/><path d="M36 52l0.8 2.4M38 64l-0.8 2.4M43 72l0.8 2.4M56 73l-0.8 2.4M62 62l0.8 2.4M64 51l-0.8 2.4M50 70l0.8 2.4M41 60l-0.8 2.4" fill="none" stroke="#d6d1cb" stroke-width=".9" stroke-linecap="round" opacity=".6"/>`,patillas:`<path d="M33 36v15q2 3 4 0V36zM67 36v15q-2 3-4 0V36z" fill="${fh}" ${O2}/>`})[E.facial]||'';
+    if(A.includes('gafasL'))face+=`<rect x="35" y="39" width="12.5" height="8.5" rx="1.6" fill="rgba(255,255,255,.28)" stroke="#8e1b2c" stroke-width="2.6"/><rect x="52.5" y="39" width="12.5" height="8.5" rx="1.6" fill="rgba(255,255,255,.28)" stroke="#8e1b2c" stroke-width="2.6"/><path d="M47.5 42.5q2.5-1.6 5 0M35 41.5l-2.2-.6M65 41.5l2.2-.6" fill="none" stroke="#8e1b2c" stroke-width="2"/>`;
     if(A.includes('pasta'))face+=`<rect x="35.5" y="40" width="12" height="9" rx="3" fill="rgba(255,255,255,.3)" stroke="#c8202a" stroke-width="3"/><rect x="52.5" y="40" width="12" height="9" rx="3" fill="rgba(255,255,255,.3)" stroke="#c8202a" stroke-width="3"/><path d="M47.5 43h5" stroke="#c8202a" stroke-width="2.5"/>`;
     if(A.includes('cinta'))face+=`<path d="M33 33q17-8 34 0v5q-17-8-34 0z" fill="${E.tieCol}" ${O2}/><path d="M33.5 34.5q16.5-7 33 0" fill="none" stroke="#fbf8f2" stroke-width="1.2"/>`;
     if(A.includes('aviador'))face+=`<path d="M36 39h11c1 0 1 7-5 8-5 0-7-4-6-8zM53 39h11c1 4-1 8-6 8-6-1-6-8-5-8z" fill="rgba(180,120,60,.55)" stroke="#c9a14a" stroke-width="1.6"/><path d="M47 40h6" stroke="#c9a14a" stroke-width="1.6"/>`;
@@ -2177,7 +2238,7 @@ function avatarSVG(pp){if(pp.av&&!pp.av.cy&&(window.MTHEME==='cyber'||window.MTH
       bonnet:`<path d="M30 46C28 22 38 13 50 13S72 22 70 46C66 36 60 30 50 30S34 36 30 46Z" fill="${hc}" ${o}/><path d="M36 50q14 16 28 0" fill="none" stroke="${hc}" stroke-width="3"/><circle cx="64" cy="30" r="4" fill="#f3b6c8" ${O2}/>`,
       tiara:`<path d="M37 27l4-9 4 6 5-10 5 10 4-6 4 9z" fill="#e8c25a" ${O2}/><circle cx="50" cy="20" r="2" fill="#5b8fd6"/>`,
       hoodUp:`<path d="M27 64C23 30 35 13 50 13S77 30 73 64L66 66C67 40 61 27 50 27S33 40 34 66Z" fill="${hc}" ${o}/><path d="M34 62C33 40 40 31 50 31S67 40 66 62" fill="none" stroke="rgba(0,0,0,.25)" stroke-width="2.5"/>`,military:`<path d="M33 25C33 15 67 15 67 25L65 31H35Z" fill="#8a7f4f" ${o}/><path d="M35 27h30v4H35z" fill="#b3122a"/><path d="M35 31C41 37 59 37 65 31Z" fill="#2b2028" ${o}/><circle cx="50" cy="23" r="3" fill="#c9a14a" ${O2}/>`}[E.hat==='hood'&&E.hcAll?'hoodUp':E.hat]||''}
-  return`<svg viewBox="0 0 100 100" aria-hidden="true"${window.MTHEME==='pixel'?' class="pxa"':''}><rect width="100" height="100" fill="${pp.bg}"/>${E&&E.hat==='hood'?`<path d="M22 86C20 64 33 54 50 54S80 64 78 86Z" fill="${E.col}" ${o}/><path d="M30 80C32 66 40 60 50 60S68 66 70 80" fill="none" stroke="rgba(0,0,0,.3)" stroke-width="3"/>`:''}${back}<rect x="44" y="58" width="12" height="17" fill="${a.skin}" ${o}/>${body}${neck}${({redonda:`<ellipse cx="50" cy="46" rx="18" ry="18.5" fill="${a.skin}" ${o}/>`,alargada:`<ellipse cx="50" cy="45" rx="14" ry="22" fill="${a.skin}" ${o}/>`,cuadrada:`<path d="M34 36Q34 25 50 25Q66 25 66 36V52Q66 64 50 65Q34 64 34 52Z" fill="${a.skin}" ${o}/>`,corazon:`<path d="M33 38Q33 25 50 25Q67 25 67 38Q66 52 50 65Q34 52 33 38Z" fill="${a.skin}" ${o}/>`})[a.face]||`<ellipse cx="50" cy="45" rx="16" ry="20" fill="${a.skin}" ${o}/>`}${front}${face}${hat}${pp.ini?`<circle cx="84" cy="16" r="11" fill="#fff" ${o}/><text x="84" y="21" text-anchor="middle" font-family="Playfair Display,Georgia,serif" font-weight="800" font-size="14" fill="${INK}">${pp.ini}</text>`:''}</svg>`}
+  return`<svg viewBox="0 0 100 100" aria-hidden="true"${window.MTHEME==='pixel'?' class="pxa"':''}><rect width="100" height="100" fill="${pp.bg}"/>${E&&E.hat==='hood'?`<path d="M22 86C20 64 33 54 50 54S80 64 78 86Z" fill="${E.col}" ${o}/><path d="M30 80C32 66 40 60 50 60S68 66 70 80" fill="none" stroke="rgba(0,0,0,.3)" stroke-width="3"/>`:''}${back}<rect x="44" y="58" width="12" height="17" fill="${a.skin}" ${o}/>${body}${neck}${({redonda:`<ellipse cx="50" cy="46" rx="18" ry="18.5" fill="${a.skin}" ${o}/>`,alargada:`<ellipse cx="50" cy="45" rx="14" ry="22" fill="${a.skin}" ${o}/>`,ancha:`<ellipse cx="50" cy="45" rx="17.5" ry="20.5" fill="${a.skin}" ${o}/>`,cuadrada:`<path d="M34 36Q34 25 50 25Q66 25 66 36V52Q66 64 50 65Q34 64 34 52Z" fill="${a.skin}" ${o}/>`,corazon:`<path d="M33 38Q33 25 50 25Q67 25 67 38Q66 52 50 65Q34 52 33 38Z" fill="${a.skin}" ${o}/>`})[a.face]||`<ellipse cx="50" cy="45" rx="16" ry="20" fill="${a.skin}" ${o}/>`}${front}${face}${hat}${pp.ini?`<circle cx="84" cy="16" r="11" fill="#fff" ${o}/><text x="84" y="21" text-anchor="middle" font-family="Playfair Display,Georgia,serif" font-weight="800" font-size="14" fill="${INK}">${pp.ini}</text>`:''}</svg>`}
 // retrato de época: fotografía sepia en óvalo sobre cartulina, con un sello del color del peón
 const polaroid=(pp,k)=>{const seal=pp.ini||(pp.name==='La víctima'?'†':'');return`<div class="pol" style="--r:${k%2?1.5:-1.2}deg;--c:${pp.ini?pp.color:'#2b2028'}"><div class="ph">${avatarSVG({...pp,ini:null})}</div><span>${pp.tag}</span>${seal?`<i class="seal">${seal}</i>`:''}</div>`};
 /* muebles y adornos con colores de época: menos saturados y con un punto sepia */
@@ -2416,11 +2477,16 @@ function dailyPair(t){t=Math.abs(t);
     DAILY_SEQ.push(cand[Math.floor(r()*cand.length)][0])}
   return DAILY_SEQ[t]}
 /* versión del generador: desde el 6 de diciembre de 2026 los casos nuevos usan la 2 (zonas y objetos de exterior nuevos) */
-const GEN_V2=20261206,genV=(d=new Date())=>d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()>=GEN_V2?2:1;
+/* versión 3, desde el 10 de diciembre de 2026: Daniel, el sospechoso secreto (sin pistas físicas que choquen con su retrato; casos con él a la fuerza) */
+const GEN_V3=20261210,genV=(d=new Date())=>{const n=d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();return n>=GEN_V3?3:n>=GEN_V2?2:1};
+const GEN_V2=20261206;
+/* personajes secretos (Daniel y Lucía): salen en el caso del día de sus cumpleaños (Daniel 17-2, Lucía 1-1) y los dos en el del aniversario del juego (3-12, que además es un caso de amor entre ellos: AMOR), desde la versión 3; los códigos DANIEL y LUCÍA abren un caso fijo con cada uno; los códigos con D o L tras el nivel los incluyen (eeCast, en engine.js) */
+const EE_DAYS=[217,1203],EE_DAYS_L=[101,1203],AMOR_DAY=1203,EE_CODE='HOM-ME3D-1930-17022',EE_CODE_L='HOM-ME3L-1930-01011';
+window.eeTraits=()=>{const L=[];try{(G&&G.evidence||[]).forEach(e=>L.push({t:e.trait,n:(G.people[e.p]||{}).name}));(ED&&ED.mech&&ED.mech.ev||[]).forEach(e=>L.push({t:e.trait,n:(ED.ppl[e.p-1]||{}).name}))}catch(e){}return L};
 function dailyInfo(d=new Date()){
   const y=d.getFullYear(),m=d.getMonth()+1,day=d.getDate(),seed=y*10000+m*100+day,dow=d.getDay(),dseed=1+(Math.imul(seed,2246822519)>>>0)%99999;
-  const[scen,theme]=dailyPair(dayIndex(d)),mech=DAILY_MECH[dow],opts={...(mech?{[mech[0]]:true}:{}),...(genV(d)===2?{v:2}:{})};
-  const teaser=`${ENV_TXT[scen]}, ${STYLE_TXT[theme]}`,what=cap(teaser)+(mech?` · ${mech[1]}`:'');
+  const[scen,theme]=dailyPair(dayIndex(d)),mech=DAILY_MECH[dow],opts={...(mech?{[mech[0]]:true}:{}),...(genV(d)>=2?{v:genV(d)}:{}),...(genV(d)>=3&&EE_DAYS.includes(m*100+day)?{dani:true}:{}),...(genV(d)>=3&&EE_DAYS_L.includes(m*100+day)?{lucia:true}:{}),...(genV(d)>=3&&m*100+day===AMOR_DAY?{amor:true}:{})};
+  const teaser=`${opts.amor?ENV_TXT[scen].replace('un crimen','un crimen pasional'):ENV_TXT[scen]}, ${STYLE_TXT[theme]}`,what=cap(teaser)+(mech?` · ${mech[1]}`:'');
   return{seed:dseed,key:dkey(d),diff:'diario',scen,theme,opts,what,teaser,mech:mech?mech[1]:'',label:`${cap(DOW[dow])} ${day} de ${d.toLocaleDateString('es-ES',{month:'long'})}`}}
 
 /* ---------- mecánicas elegibles para los especiales ---------- */
@@ -2437,7 +2503,7 @@ function saveGame(){if(!G||!S||S.done||G.test)return;const g={...G,clues:G.clues
   store.set(SAVE_K,{v:1,G:g,at:Date.now(),S:{place:S.place,marks:[...S.marks],notes:[...S.notes],struck:G.clues.map((c,i)=>S.struck.has(c)?i:-1).filter(i=>i>=0),hints:S.hints,dd:S.dd,wrong:S.wrong,el:S.paused?0:Math.floor((Date.now()-S.t0)/1000),flag:S.flag,dead:S.dead||[],paused:!!S.paused}})}
 function clearSave(){try{localStorage.removeItem(SAVE_K)}catch(e){}}
 const getSave=()=>{const s=store.get(SAVE_K,null);return s&&s.G&&s.S?s:null};
-function resume(){const sv=getSave();if(!sv){start();return}G=sv.G;if(G.comc)comRestore(G);if(G.forceTheme&&window.MTHEME!==G.forceTheme)applyTheme(G.forceTheme,false);const s=sv.S;if(G.chapter&&!G.chapter.nights)delete G.chapter;
+function resume(){const sv=getSave();if(!sv){start();return}G=sv.G;eeTint(G.people);if(G.comc)comRestore(G);if(G.forceTheme&&window.MTHEME!==G.forceTheme)applyTheme(G.forceTheme,false);const s=sv.S;if(G.chapter&&!G.chapter.nights)delete G.chapter;
   S={place:s.place,marks:new Set(s.marks),notes:new Map(s.notes),struck:new Set(s.struck.map(i=>G.clues[i])),hist:[],cell:-1,hints:s.hints,dd:s.dd,wrong:s.wrong,t0:Date.now()-s.el*1000,done:false,flag:s.flag??-1,dead:s.dead||[],paused:!!s.paused};
   layout();tick();clearInterval(window.__mt);window.__mt=setInterval(tick,1000)}
 const saveTitle=g=>g.com?'Comunidad · '+(g.ctitle||g.code):g.chapter?`Caso por capítulos · noche ${g.chapter.k} de ${g.chapter.n}`:g.daily?'Caso del día · '+g.daily.label:g.scen?SCEN[g.scen].title:g.daily?'Caso del día · '+g.daily.label:'Caso '+CFG[g.diff].label.toLowerCase()+(g.code?' · '+g.code:'');
@@ -2841,24 +2907,24 @@ const LV_CODE={bosque:'BO',aldea:'AL',ciudad:'CI',puerto:'PU',cementerio:'CE',fe
 const CODE_YEARS={grabado:[1750,1799],gotico:[1800,1849],western:[1850,1886],acuarela:[2000,2039],plano:[2040,2076],clasico:[1887,1939],noir:[1940,1959],cozy:[1960,1979],retro:[1980,1989],pixel:[1990,1999],cyber:[2077,2099]};
 function caseCode(g,th){if(!g||g.chapter)return'';const lv=g.scen?LV_CODE[g.scen]:LV_CODE[g.diff];if(!lv)return'';
   const m=MECH_CODE.filter(([k])=>g.opts&&g.opts[k]).map(x=>x[1]).join('')||'HOM',[a,b]=CODE_YEARS[th]||CODE_YEARS.clasico;
-  return`${m}-${lv}${g.opts&&g.opts.v===2?'2':''}-${a+(g.seed*7)%(b-a+1)}-${String(g.seed).padStart(5,'0')}`}
-function parseCode(str){const p=String(str||'').toUpperCase().replace(/\s+/g,'').replace(/[–—_.\/]/g,'-').split('-').filter(Boolean);
+  return`${m}-${lv}${g.opts&&g.opts.v>=2?g.opts.v:''}${g.opts&&g.opts.dani?'D':''}${g.opts&&g.opts.lucia?'L':''}${g.opts&&g.opts.amor?'A':''}-${a+(g.seed*7)%(b-a+1)}-${String(g.seed).padStart(5,'0')}`}
+function parseCode(str){if(/^\s*daniel\s*$/i.test(String(str||'')))str=EE_CODE;else if(/^\s*luc[ií]a\s*$/i.test(String(str||'')))str=EE_CODE_L;const p=String(str||'').toUpperCase().replace(/\s+/g,'').replace(/[–—_.\/]/g,'-').split('-').filter(Boolean);
   if(p.length!==4)return{err:'El código tiene cuatro partes separadas por guiones, como HOM-ME-1947-00014.'};
-  const[m,lv0,ys,ss]=p,v2=/^[A-Z]{2}2$/.test(lv0),lv=v2?lv0.slice(0,2):lv0,key=Object.keys(LV_CODE).find(k=>LV_CODE[k]===lv);if(!key)return{err:`No conozco el nivel «${lv}».`};
+  const[m,lv0,ys,ss]=p,vm=lv0.match(/^([A-Z]{2})([23]?)(D?)(L?)(A?)$/),vv=vm&&vm[2]?+vm[2]:1,dani=!!(vm&&vm[3]),lucia=!!(vm&&vm[4]),amor=!!(vm&&vm[5]),lv=vm?vm[1]:lv0,key=Object.keys(LV_CODE).find(k=>LV_CODE[k]===lv);if(!key)return{err:`No conozco el nivel «${lv}».`};
   const opts={};if(m!=='HOM'){for(const ch of m){const x=MECH_CODE.find(y=>y[1]===ch);if(!x||opts[x[0]])return{err:`Las mecánicas «${m}» no son válidas.`};opts[x[0]]=true}}
   const normal=!!CFG[key];if(normal){const bad=Object.keys(opts).find(k=>!LV_MECH[key].includes(k));if(bad)return{err:`Ese nivel no admite la mecánica «${MECH_CODE.find(y=>y[0]===bad)[1]}».`}}
   else if(SCEN[key].reloj)opts.reloj=true;
   const out=!normal&&SCEN[key].out;
   const y=+ys,th=Object.keys(CODE_YEARS).find(t=>y>=CODE_YEARS[t][0]&&y<=CODE_YEARS[t][1]);if(!/^\d{4}$/.test(ys)||!th)return{err:`El año ${ys} no corresponde a ningún estilo.`};
   const seed=+ss;if(!/^\d{1,5}$/.test(ss)||seed<1)return{err:'La semilla son cinco cifras, de 00001 a 99999.'};
-  return{diff:normal?key:out?'diario':'agatha',sc:normal?undefined:key,opts:{...opts,...(v2?{v:2}:{})},seed,theme:th,code:`${m}-${lv0}-${ys}-${String(seed).padStart(5,'0')}`}}
+  return{diff:normal?key:out?'diario':'agatha',sc:normal?undefined:key,opts:{...opts,...(vv>=2?{v:vv}:{}),...(dani?{dani:true}:{}),...(lucia?{lucia:true}:{}),...(amor?{amor:true}:{})},seed,theme:th,code:`${m}-${lv0}-${ys}-${String(seed).padStart(5,'0')}`}}
 async function newGame(diff,sc,opts={},daily=null){
   if(sc==='azar'){const ks=Object.keys(SCEN).filter(k=>!SCEN[k].out);sc=ks[Math.floor(Math.random()*ks.length)]}
   
   $('#app').innerHTML=`<p class="loading">Abriendo el expediente${sc?' de «'+SCEN[sc].title+'»':''}…</p>`;
   const seed=daily?daily.seed:opts.seed||1+Math.floor(Math.random()*99999);if(!daily&&!opts.seed&&!opts.layout&&!opts.chap&&!opts.chapter)opts={...opts,v:genV()};
-  G=await genAsync([diff,seed,sc||undefined,{weapon:!!opts.weapon,liar:!!opts.liar,wit:!!opts.wit,ev:!!opts.ev,alibi:!!opts.alibi,hora:!!opts.hora,...(opts.v===2?{v:2}:{}),...(opts.layout?{layout:opts.layout,people:opts.people,victim:opts.victim,doors:opts.doors,obj:opts.obj}:{}),...(opts.chap?{extras:4}:{})}]);G.daily=daily;
-  {const rel=!!(opts.reloj||(sc&&SCEN[sc]&&SCEN[sc].reloj));G.opts={...G.opts,reloj:rel,relax:!rel&&!daily&&!!opts.relax};delete G.opts.layout;delete G.opts.people;if(rel)setupReloj()}
+  G=await genAsync([diff,seed,sc||undefined,{weapon:!!opts.weapon,liar:!!opts.liar,wit:!!opts.wit,ev:!!opts.ev,alibi:!!opts.alibi,hora:!!opts.hora,...(opts.v>=2?{v:opts.v}:{}),...(opts.dani?{dani:true}:{}),...(opts.lucia?{lucia:true}:{}),...(opts.layout?{layout:opts.layout,people:opts.people,victim:opts.victim,doors:opts.doors,obj:opts.obj}:{}),...(opts.chap?{extras:4}:{})}]);G.daily=daily;eeTint(G.people);
+  {const rel=!!(opts.reloj||(sc&&SCEN[sc]&&SCEN[sc].reloj));G.opts={...G.opts,reloj:rel,relax:!rel&&!daily&&!!opts.relax,...(opts.amor?{amor:true}:{})};delete G.opts.layout;delete G.opts.people;if(rel)setupReloj()}
   if(opts.chap||opts.chapter){G.chapter={...(opts.chapter||{k:1,n:3,ts:[],hs:[],nights:[],culprits:[],reserve:G.extras||[],newcomers:[]}),layout:{mask:G.mask,room:G.room,rooms:G.rooms,ov:G.ov},doors:G.doors};
     delete G.opts.obj;delete G.opts.extras;delete G.extras;const ex=[2,1,0][G.chapter.k-1]||0;if(ex&&G.reserve)G.clues.push(...G.reserve.splice(0,ex))}
   {const own=store.get(THEME_K,'clasico');G.theme=window.MTHEME;G.forceTheme=window.MTHEME!==own?window.MTHEME:null;G.code=opts.code||caseCode(G,G.theme)}
@@ -2918,7 +2984,8 @@ function tick(){if(!S||S.done||S.paused)return;const s=Math.floor((Date.now()-S.
 const isFixed=p=>(p===0&&CFG[G.diff].given)||!!(S&&S.dead&&S.dead.includes(p));
 function outStory(dead){const sc=SCEN[G.scen],h=k=>(Math.imul(G.seed+k*7919,2654435761)>>>0)%1e6,ppl=G.people.slice(1).map(p=>p.job?`${p.low}, ${p.job}`:p.low);
   const list=ppl.slice(0,-1).join('; ')+' '+yE(ppl[ppl.length-1])+' '+ppl[ppl.length-1];
-  return`${sc.intro[h(1)%sc.intro.length]} encontraron ${dead}. ${sc.close[h(2)%sc.close.length]}. ${cap(sc.en)} estaban ${list}. Sitúa a cada cual en el mapa y descubre quién ${G.vg==='f'?'la':'lo'} mató.`}
+  const I=amorOn(G)?AMOR.intro:sc.intro,C=amorOn(G)?AMOR.close:sc.close;
+  return`${I[h(1)%I.length]} encontraron ${dead}. ${C[h(2)%C.length]}. ${cap(sc.en)} estaban ${list}. Sitúa a cada cual en el mapa y descubre quién ${G.vg==='f'?'la':'lo'} mató.`}
 function listNames(){const n=G.people.slice(1).map(p=>p.low);return n.slice(0,-1).join(', ')+' '+yE(n[n.length-1])+' '+n[n.length-1]}
 function layout(){
   
@@ -3119,6 +3186,14 @@ const LINKS=['Un detalle lo confirmaba:','Su propia declaración lo situaba all�
 const ENDS2=['Ninguno perdía de vista al otro.','Apenas cruzaron palabra.','Más tarde jurarían no haberse visto.','Se les oía discutir en voz baja.'];
 const VICT=['repasaba unas cuentas que no cuadraban','esperaba a alguien','leía una carta que nunca debió recibir','guardaba un secreto que ya no podía callar'];
 const CLOSE=['nadie se atrevió a respirar','se oyó caer una copa al suelo','el reloj dio la hora, como si lo supiera','la máscara cayó por fin'];
+/* caso de amor (aniversario del juego, 3-12): introducción, cierre, víctima y móvil */
+const AMOR={intro:['En plena fiesta de compromiso de Lucía y Daniel, entre brindis por los novios,','La víspera de la boda de Lucía y Daniel, con todo el mundo hablando de ella,','Cuando aún sonaba la serenata que Daniel le cantaba a Lucía bajo su ventana,','Después de que una carta de amor de Daniel a Lucía corriera de mano en mano,'],
+  close:['Junto al cuerpo había una rosa roja, como las del ramo de Lucía','Todos sabían que la víctima no veía con buenos ojos el amor de Lucía y Daniel','La boda de Lucía y Daniel estaba a punto de suspenderse'],
+  vict:['guardaba una carta que podía separar a Lucía y Daniel','iba a ser testigo en la boda de Lucía y Daniel','escondía en el bolsillo los anillos de Lucía y Daniel','ensayaba el brindis para la boda de Lucía y Daniel'],
+  mot:['quería impedir la boda de Lucía y Daniel a cualquier precio','no supo contener los celos que le daba la felicidad de Lucía y Daniel','temía que la boda de Lucía y Daniel sacara a la luz un viejo secreto'],
+  motD:['no iba a permitir que nadie se interpusiera entre él y Lucía','descubrió que la víctima quería separarle de Lucía'],motL:['no iba a permitir que nadie se interpusiera entre ella y Daniel','descubrió que la víctima quería separarla de Daniel']};
+const amorOn=g=>!!(g&&g.opts&&g.opts.amor&&g.people&&['Daniel','Lucía'].every(n=>g.people.some((x,i)=>i&&x.name===n)));
+const amorMot=g=>{const n=g.people[g.murderer]&&g.people[g.murderer].name;return n==='Daniel'?AMOR.motD:n==='Lucía'?AMOR.motL:AMOR.mot};
 const MOTIVES=['no podía permitirse perder una herencia','llevaba años pagando un chantaje','tenía una deuda de juego imposible de saldar','no supo contener unos celos antiguos','arrastraba una vieja venganza','temía que saliera a la luz un secreto'];
 function narrative(){
   const N=G.N,sc=SCEN[G.scen],mur=G.murderer,lie=G.clues.find(c=>c.lie),rnd2=k=>Math.abs(Math.imul(G.seed+k*7919,2654435761))%1e6;
@@ -3134,10 +3209,10 @@ function narrative(){
     let t=ps.length===1?`En ${roomTxt(R)}, ${nm(ps[0])} ${act(ps[0])}.`:`En ${roomTxt(R)}, ${nm(ps[0])} ${act(ps[0])}, mientras ${ps.slice(1).map(p=>`${nm(p)} ${act(p)}`).join(' y ')}. ${pk(ENDS2,k)}`;
     const c=clueFor(ps);if(c&&rnd2(k+11)%3!==0)t+=` ${pk(LINKS,k+5)} «${txt(c)}»`;return'<p>'+esc(t.replace(/\b(de|a) el /g,(m,w)=>w==='de'?'del ':'al '))+'</p>'});
   const vo=G.vg==='f'?'ella':'él';
-  let end=`<p>${esc(`Y en ${roomTxt(vr)}, ${G.victim} ${pk(VICT,1)}. No estaba sol${G.vg==='f'?'a':'o'}: ${nm(mur)} estaba con ${vo}, y con nadie más.`)}</p>`;
+  let end=`<p>${esc(`Y en ${roomTxt(vr)}, ${G.victim} ${pk(amorOn(G)?AMOR.vict:VICT,1)}. No estaba sol${G.vg==='f'?'a':'o'}: ${nm(mur)} estaba con ${vo}, y con nadie más.`)}</p>`;
   if(lie)end+=`<p>${esc(`Alguien había mentido. «${txt(lie)}», se dijo. La verdad era otra: ${nm(lie.p)} estaba en ${roomTxt(G.room[G.pos[lie.p]])}.`)}</p>`;
   if(G.weapon)end+=`<p>${esc(`${cap(G.weapon.name)} apareció a un paso, en ${cellTxt(G.pos[N])}, justo al alcance de ${nm(mur)}.`)}</p>`;
-  end+=`<p>${esc(`${cap(nm(mur))} ${pk(MOTIVES,2)}. Cuando el detective pronunció su nombre, ${pk(CLOSE,3)}.`)}</p>`;
+  end+=`<p>${esc(`${cap(nm(mur))} ${pk(amorOn(G)?amorMot(G):MOTIVES,2)}. Cuando el detective pronunció su nombre, ${pk(CLOSE,3)}.`)}</p>`;
   return`<div class="narr"><p><i>${esc(`El detective reunió a todos en ${sc.short}. «Cada uno de ustedes estaba en algún lugar», comenzó, «y cada lugar cuenta una historia».`)}</i></p>${paras.join('')}${end}</div>`}
 function accuse(){
   $('#mbox').innerHTML=`<h2>¿Quién es el asesino?</h2><p>Es la única persona que estaba en la misma habitación que la víctima.</p><div class="acc">${G.people.slice(1).map((pp,k)=>S.dead&&S.dead.includes(k+1)?'':`<button data-p="${k+1}" aria-label="Acusar a ${esc(pp.name)}">${polaroid(pp,k)}</button>`).join('')}</div><button class="btn" id="mClose">Volver al plano</button>`;
@@ -3253,7 +3328,7 @@ function chapterFinal(){
   $('#mbox .acc').onclick=e=>{const b=e.target.closest('[data-t]');if(b)epilogue(b.dataset.t===MM.M)}}
 /* ---------- cuaderno del detective (en este navegador) ---------- */
 const BOOK_K='murdoku-cuaderno';
-const motiveOf=g=>MOTIVES[(Math.abs(Math.imul(g.seed+2*7919,2654435761))%1e6)%MOTIVES.length];
+const motiveOf=g=>{const L=amorOn(g)?amorMot(g):MOTIVES;return L[(Math.abs(Math.imul(g.seed+2*7919,2654435761))%1e6)%L.length]};
 function addNotebook(t,pts){const b=store.get(BOOK_K,[]),m=G.murderer,pm=G.people[m],ix=G.bookId?b.findIndex(x=>x.id===G.bookId):-1,prev=ix>=0?b.splice(ix,1)[0]:{};
   b.push({...prev,id:G.bookId||prev.id||Date.now().toString(36),st:'closed',code:G.code||'',d:Date.now(),sc:G.com?'':G.scen||'',lv:lvKey(G),title:bookTitle(G),...(G.com?{com:1,mec:G.comMec||''}:{}),
     diff:G.com?'Comunidad':CFG[G.diff].label,who:{name:pm.name,tag:pm.tag,ini:pm.ini,color:pm.color,bg:pm.bg,g:pm.g,av:pm.av},victim:G.victim,place:roomTxt(G.room[G.pos[0]]),
@@ -3362,8 +3437,8 @@ function edScen(c){const out=!!c.out,place=edPlace(c);
     edge:out?OUT_EDGE('del mapa'):DEF_EDGE,edgeRule:out?OUT_RULE('del mapa'):'Una pared exterior es cualquier casilla en el borde del plano o junto a una casilla de fuera.',
     story:(dead,names)=>c.story.trim()||edStory(c,dead,names)};return SCEN.creador}
 function edStory(c,dead,names){return`Han encontrado ${dead}. ${cap(c.out?'en '+edPlace(c):'en '+edPlace(c))} estaban ${names}. Sitúa a cada uno en el plano a partir de las declaraciones y descubre quién ${c.vic.g==='f'?'la':'lo'} mató.`}
-function edPeople(c){return[{name:'La víctima',low:'la víctima',tag:cap(edVTag(c.vic.name)),g:c.vic.g,color:'#ece6df',bg:'#bdb4ae',av:c.vic.av}]
-  .concat(c.ppl.map((x,k)=>({name:cap(x.name.trim()||'Sin nombre'),low:edLow(x.name)||'sin nombre',tag:cap(edTag(x.name)||'?'),g:x.g,ini:edIni(x.name),job:x.job.trim()||undefined,color:COLORS[k],bg:COLORS[k],av:x.av})))}
+function edPeople(c){return eeTint([{name:'La víctima',low:'la víctima',tag:cap(edVTag(c.vic.name)),g:c.vic.g,color:'#ece6df',bg:'#bdb4ae',av:c.vic.av}]
+  .concat(c.ppl.map((x,k)=>({name:cap(x.name.trim()||'Sin nombre'),low:edLow(x.name)||'sin nombre',tag:cap(edTag(x.name)||'?'),g:x.g,ini:edIni(x.name),job:x.job.trim()||undefined,color:COLORS[k],bg:COLORS[k],av:x.av}))))}
 function edGame(c){const N=c.N,g={N,mask:c.mask.map(Boolean),room:c.room.slice(),rooms:c.rooms.map(r=>({th:r.th,n:r.n.slice(),...(r.tile?{tile:r.tile}:{})})),ov:{},hulls:[],doors:[],outT:c.outT?c.outT.slice():null,outO:c.outO?c.outO.slice():null,obj:c.obj.slice(),diff:'creador',scen:'creador',seed:c.seed||1,opts:{},custom:true};
   g.cells=range(N*N).filter(i=>g.mask[i]);g.people=edPeople(c);g.victim=c.vic.name.trim()||'la víctima';g.vg=c.vic.g;g.pos=c.pos.slice();
   g.radj=g.rooms.map(()=>[]);for(const i of g.cells)for(const j of nbs(N,i))if(g.mask[j]&&g.room[j]!==g.room[i]&&g.radj[g.room[i]]&&!g.radj[g.room[i]].includes(g.room[j]))g.radj[g.room[i]].push(g.room[j]);
@@ -3538,7 +3613,7 @@ function edGenSheet(){sheetStack=[];let kind='medio',seed=edRand();
     $('#egCgo').onclick=async()=>{const v=$('#egC').value.trim(),E=$('#egCE');if(/^COM-/i.test(v)){E.textContent='Ese es el código de un caso de la comunidad: ábrelo desde «Casos de la comunidad».';return}
       const r=parseCode(v);if(r.err){E.textContent=r.err;return}const kind=r.diff==='diario'||r.diff==='agatha'?r.sc:r.diff;if(!kind||!(CFG[kind]||SCEN[kind])){E.textContent='Ese caso no se puede abrir en el creador.';return}
       const b=$('#egCgo');b.disabled=true;b.textContent='Generando…';const o=r.opts||{};
-      const g=await genAsync([r.diff,r.seed,r.sc||undefined,{weapon:!!o.weapon,liar:!!o.liar,wit:!!o.wit,ev:!!o.ev,alibi:!!o.alibi,hora:!!o.hora,...(o.v===2?{v:2}:{})}]);closeSheet();
+      const g=await genAsync([r.diff,r.seed,r.sc||undefined,{weapon:!!o.weapon,liar:!!o.liar,wit:!!o.wit,ev:!!o.ev,alibi:!!o.alibi,hora:!!o.hora,...(o.v>=2?{v:o.v}:{}),...(o.dani?{dani:true}:{}),...(o.lucia?{lucia:true}:{})}]);closeSheet();
       const c=edFromGame(g,kind);c.title=c.title+' · '+r.code;c.est=r.theme;c.fromCode=r.code;
       // contrarreloj: el mismo orden de muertes que en la partida (setupReloj sobre el caso generado)
       if(o.reloj){const keep=G;G=g;try{setupReloj();c.mech=c.mech||{};c.mech.reloj={kill:g.kill.slice(),kd:(g.kd||[]).slice(),kiv:g.kiv}}catch(x){}G=keep}
@@ -4196,7 +4271,7 @@ const ED_WITK=[['room',H=>`Lo vio (o no) en su misma ${H}`],['near',()=>'Lo vio 
 const edTrait=k=>TRAITS.find(t=>t[0]===k);
 const edHasT=(t,a)=>{try{return!!(a&&t[3](a))}catch(e){return false}};
 // rasgos que solo tiene un sospechoso: los que puede delatar un indicio
-function edTraits(c){const P=edPeople(c);return TRAITS.map(t=>[t,range(c.N).filter(p=>p>0&&edHasT(t,P[p].av))]).filter(x=>x[1].length===1).map(([t,[p]])=>({t,p}))}
+function edTraits(c){const P=edPeople(c);return TRAITS.map(t=>[t,range(c.N).filter(p=>p>0&&edHasT(t,P[p].av))]).filter(x=>x[1].length===1&&eeOk({people:P},x[0][0],x[1][0])).map(([t,[p]])=>({t,p}))}
 const edWitP=W=>({name:cap(W.name||'el testigo'),tag:'Testigo',g:W.g,color:'#6c7a89',bg:'#c9ccd5',av:W.av});
 function edWitNames(c){const k=c.out?(c.bg||'').replace(/Bg$/,''):'',seen=new Set();return(WIT_NAMES[k]||[]).concat(WIT_NAMES[c.dress]||[],WIT_NAMES.def).filter(([n])=>!seen.has(n)&&seen.add(n))}
 const edCheb=(N,a,b)=>Math.max(Math.abs(Math.floor(a/N)-Math.floor(b/N)),Math.abs(a%N-b%N));

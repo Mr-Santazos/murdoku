@@ -115,7 +115,7 @@ const ED_WITK=[['room',H=>`Lo vio (o no) en su misma ${H}`],['near',()=>'Lo vio 
 const edTrait=k=>TRAITS.find(t=>t[0]===k);
 const edHasT=(t,a)=>{try{return!!(a&&t[3](a))}catch(e){return false}};
 // rasgos que solo tiene un sospechoso: los que puede delatar un indicio
-function edTraits(c){const P=edPeople(c);return TRAITS.map(t=>[t,range(c.N).filter(p=>p>0&&edHasT(t,P[p].av))]).filter(x=>x[1].length===1).map(([t,[p]])=>({t,p}))}
+function edTraits(c){const P=edPeople(c);return TRAITS.map(t=>[t,range(c.N).filter(p=>p>0&&edHasT(t,P[p].av))]).filter(x=>x[1].length===1&&eeOk({people:P},x[0][0],x[1][0])).map(([t,[p]])=>({t,p}))}
 const edWitP=W=>({name:cap(W.name||'el testigo'),tag:'Testigo',g:W.g,color:'#6c7a89',bg:'#c9ccd5',av:W.av});
 function edWitNames(c){const k=c.out?(c.bg||'').replace(/Bg$/,''):'',seen=new Set();return(WIT_NAMES[k]||[]).concat(WIT_NAMES[c.dress]||[],WIT_NAMES.def).filter(([n])=>!seen.has(n)&&seen.add(n))}
 const edCheb=(N,a,b)=>Math.max(Math.abs(Math.floor(a/N)-Math.floor(b/N)),Math.abs(a%N-b%N));

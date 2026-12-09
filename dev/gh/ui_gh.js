@@ -111,11 +111,16 @@ function dailyPair(t){t=Math.abs(t);
     DAILY_SEQ.push(cand[Math.floor(r()*cand.length)][0])}
   return DAILY_SEQ[t]}
 /* versión del generador: desde el 6 de diciembre de 2026 los casos nuevos usan la 2 (zonas y objetos de exterior nuevos) */
-const GEN_V2=20261206,genV=(d=new Date())=>d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()>=GEN_V2?2:1;
+/* versión 3, desde el 10 de diciembre de 2026: Daniel, el sospechoso secreto (sin pistas físicas que choquen con su retrato; casos con él a la fuerza) */
+const GEN_V3=20261210,genV=(d=new Date())=>{const n=d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate();return n>=GEN_V3?3:n>=GEN_V2?2:1};
+const GEN_V2=20261206;
+/* personajes secretos (Daniel y Lucía): salen en el caso del día de sus cumpleaños (Daniel 17-2, Lucía 1-1) y los dos en el del aniversario del juego (3-12, que además es un caso de amor entre ellos: AMOR), desde la versión 3; los códigos DANIEL y LUCÍA abren un caso fijo con cada uno; los códigos con D o L tras el nivel los incluyen (eeCast, en engine.js) */
+const EE_DAYS=[217,1203],EE_DAYS_L=[101,1203],AMOR_DAY=1203,EE_CODE='HOM-ME3D-1930-17022',EE_CODE_L='HOM-ME3L-1930-01011';
+window.eeTraits=()=>{const L=[];try{(G&&G.evidence||[]).forEach(e=>L.push({t:e.trait,n:(G.people[e.p]||{}).name}));(ED&&ED.mech&&ED.mech.ev||[]).forEach(e=>L.push({t:e.trait,n:(ED.ppl[e.p-1]||{}).name}))}catch(e){}return L};
 function dailyInfo(d=new Date()){
   const y=d.getFullYear(),m=d.getMonth()+1,day=d.getDate(),seed=y*10000+m*100+day,dow=d.getDay(),dseed=1+(Math.imul(seed,2246822519)>>>0)%99999;
-  const[scen,theme]=dailyPair(dayIndex(d)),mech=DAILY_MECH[dow],opts={...(mech?{[mech[0]]:true}:{}),...(genV(d)===2?{v:2}:{})};
-  const teaser=`${ENV_TXT[scen]}, ${STYLE_TXT[theme]}`,what=cap(teaser)+(mech?` · ${mech[1]}`:'');
+  const[scen,theme]=dailyPair(dayIndex(d)),mech=DAILY_MECH[dow],opts={...(mech?{[mech[0]]:true}:{}),...(genV(d)>=2?{v:genV(d)}:{}),...(genV(d)>=3&&EE_DAYS.includes(m*100+day)?{dani:true}:{}),...(genV(d)>=3&&EE_DAYS_L.includes(m*100+day)?{lucia:true}:{}),...(genV(d)>=3&&m*100+day===AMOR_DAY?{amor:true}:{})};
+  const teaser=`${opts.amor?ENV_TXT[scen].replace('un crimen','un crimen pasional'):ENV_TXT[scen]}, ${STYLE_TXT[theme]}`,what=cap(teaser)+(mech?` · ${mech[1]}`:'');
   return{seed:dseed,key:dkey(d),diff:'diario',scen,theme,opts,what,teaser,mech:mech?mech[1]:'',label:`${cap(DOW[dow])} ${day} de ${d.toLocaleDateString('es-ES',{month:'long'})}`}}
 
 /* ---------- mecánicas elegibles para los especiales ---------- */
@@ -132,7 +137,7 @@ function saveGame(){if(!G||!S||S.done||G.test)return;const g={...G,clues:G.clues
   store.set(SAVE_K,{v:1,G:g,at:Date.now(),S:{place:S.place,marks:[...S.marks],notes:[...S.notes],struck:G.clues.map((c,i)=>S.struck.has(c)?i:-1).filter(i=>i>=0),hints:S.hints,dd:S.dd,wrong:S.wrong,el:S.paused?0:Math.floor((Date.now()-S.t0)/1000),flag:S.flag,dead:S.dead||[],paused:!!S.paused}})}
 function clearSave(){try{localStorage.removeItem(SAVE_K)}catch(e){}}
 const getSave=()=>{const s=store.get(SAVE_K,null);return s&&s.G&&s.S?s:null};
-function resume(){const sv=getSave();if(!sv){start();return}G=sv.G;if(G.comc)comRestore(G);if(G.forceTheme&&window.MTHEME!==G.forceTheme)applyTheme(G.forceTheme,false);const s=sv.S;if(G.chapter&&!G.chapter.nights)delete G.chapter;
+function resume(){const sv=getSave();if(!sv){start();return}G=sv.G;eeTint(G.people);if(G.comc)comRestore(G);if(G.forceTheme&&window.MTHEME!==G.forceTheme)applyTheme(G.forceTheme,false);const s=sv.S;if(G.chapter&&!G.chapter.nights)delete G.chapter;
   S={place:s.place,marks:new Set(s.marks),notes:new Map(s.notes),struck:new Set(s.struck.map(i=>G.clues[i])),hist:[],cell:-1,hints:s.hints,dd:s.dd,wrong:s.wrong,t0:Date.now()-s.el*1000,done:false,flag:s.flag??-1,dead:s.dead||[],paused:!!s.paused};
   layout();tick();clearInterval(window.__mt);window.__mt=setInterval(tick,1000)}
 const saveTitle=g=>g.com?'Comunidad · '+(g.ctitle||g.code):g.chapter?`Caso por capítulos · noche ${g.chapter.k} de ${g.chapter.n}`:g.daily?'Caso del día · '+g.daily.label:g.scen?SCEN[g.scen].title:g.daily?'Caso del día · '+g.daily.label:'Caso '+CFG[g.diff].label.toLowerCase()+(g.code?' · '+g.code:'');
@@ -536,24 +541,24 @@ const LV_CODE={bosque:'BO',aldea:'AL',ciudad:'CI',puerto:'PU',cementerio:'CE',fe
 const CODE_YEARS={grabado:[1750,1799],gotico:[1800,1849],western:[1850,1886],acuarela:[2000,2039],plano:[2040,2076],clasico:[1887,1939],noir:[1940,1959],cozy:[1960,1979],retro:[1980,1989],pixel:[1990,1999],cyber:[2077,2099]};
 function caseCode(g,th){if(!g||g.chapter)return'';const lv=g.scen?LV_CODE[g.scen]:LV_CODE[g.diff];if(!lv)return'';
   const m=MECH_CODE.filter(([k])=>g.opts&&g.opts[k]).map(x=>x[1]).join('')||'HOM',[a,b]=CODE_YEARS[th]||CODE_YEARS.clasico;
-  return`${m}-${lv}${g.opts&&g.opts.v===2?'2':''}-${a+(g.seed*7)%(b-a+1)}-${String(g.seed).padStart(5,'0')}`}
-function parseCode(str){const p=String(str||'').toUpperCase().replace(/\s+/g,'').replace(/[–—_.\/]/g,'-').split('-').filter(Boolean);
+  return`${m}-${lv}${g.opts&&g.opts.v>=2?g.opts.v:''}${g.opts&&g.opts.dani?'D':''}${g.opts&&g.opts.lucia?'L':''}${g.opts&&g.opts.amor?'A':''}-${a+(g.seed*7)%(b-a+1)}-${String(g.seed).padStart(5,'0')}`}
+function parseCode(str){if(/^\s*daniel\s*$/i.test(String(str||'')))str=EE_CODE;else if(/^\s*luc[ií]a\s*$/i.test(String(str||'')))str=EE_CODE_L;const p=String(str||'').toUpperCase().replace(/\s+/g,'').replace(/[–—_.\/]/g,'-').split('-').filter(Boolean);
   if(p.length!==4)return{err:'El código tiene cuatro partes separadas por guiones, como HOM-ME-1947-00014.'};
-  const[m,lv0,ys,ss]=p,v2=/^[A-Z]{2}2$/.test(lv0),lv=v2?lv0.slice(0,2):lv0,key=Object.keys(LV_CODE).find(k=>LV_CODE[k]===lv);if(!key)return{err:`No conozco el nivel «${lv}».`};
+  const[m,lv0,ys,ss]=p,vm=lv0.match(/^([A-Z]{2})([23]?)(D?)(L?)(A?)$/),vv=vm&&vm[2]?+vm[2]:1,dani=!!(vm&&vm[3]),lucia=!!(vm&&vm[4]),amor=!!(vm&&vm[5]),lv=vm?vm[1]:lv0,key=Object.keys(LV_CODE).find(k=>LV_CODE[k]===lv);if(!key)return{err:`No conozco el nivel «${lv}».`};
   const opts={};if(m!=='HOM'){for(const ch of m){const x=MECH_CODE.find(y=>y[1]===ch);if(!x||opts[x[0]])return{err:`Las mecánicas «${m}» no son válidas.`};opts[x[0]]=true}}
   const normal=!!CFG[key];if(normal){const bad=Object.keys(opts).find(k=>!LV_MECH[key].includes(k));if(bad)return{err:`Ese nivel no admite la mecánica «${MECH_CODE.find(y=>y[0]===bad)[1]}».`}}
   else if(SCEN[key].reloj)opts.reloj=true;
   const out=!normal&&SCEN[key].out;
   const y=+ys,th=Object.keys(CODE_YEARS).find(t=>y>=CODE_YEARS[t][0]&&y<=CODE_YEARS[t][1]);if(!/^\d{4}$/.test(ys)||!th)return{err:`El año ${ys} no corresponde a ningún estilo.`};
   const seed=+ss;if(!/^\d{1,5}$/.test(ss)||seed<1)return{err:'La semilla son cinco cifras, de 00001 a 99999.'};
-  return{diff:normal?key:out?'diario':'agatha',sc:normal?undefined:key,opts:{...opts,...(v2?{v:2}:{})},seed,theme:th,code:`${m}-${lv0}-${ys}-${String(seed).padStart(5,'0')}`}}
+  return{diff:normal?key:out?'diario':'agatha',sc:normal?undefined:key,opts:{...opts,...(vv>=2?{v:vv}:{}),...(dani?{dani:true}:{}),...(lucia?{lucia:true}:{}),...(amor?{amor:true}:{})},seed,theme:th,code:`${m}-${lv0}-${ys}-${String(seed).padStart(5,'0')}`}}
 async function newGame(diff,sc,opts={},daily=null){
   if(sc==='azar'){const ks=Object.keys(SCEN).filter(k=>!SCEN[k].out);sc=ks[Math.floor(Math.random()*ks.length)]}
   
   $('#app').innerHTML=`<p class="loading">Abriendo el expediente${sc?' de «'+SCEN[sc].title+'»':''}…</p>`;
   const seed=daily?daily.seed:opts.seed||1+Math.floor(Math.random()*99999);if(!daily&&!opts.seed&&!opts.layout&&!opts.chap&&!opts.chapter)opts={...opts,v:genV()};
-  G=await genAsync([diff,seed,sc||undefined,{weapon:!!opts.weapon,liar:!!opts.liar,wit:!!opts.wit,ev:!!opts.ev,alibi:!!opts.alibi,hora:!!opts.hora,...(opts.v===2?{v:2}:{}),...(opts.layout?{layout:opts.layout,people:opts.people,victim:opts.victim,doors:opts.doors,obj:opts.obj}:{}),...(opts.chap?{extras:4}:{})}]);G.daily=daily;
-  {const rel=!!(opts.reloj||(sc&&SCEN[sc]&&SCEN[sc].reloj));G.opts={...G.opts,reloj:rel,relax:!rel&&!daily&&!!opts.relax};delete G.opts.layout;delete G.opts.people;if(rel)setupReloj()}
+  G=await genAsync([diff,seed,sc||undefined,{weapon:!!opts.weapon,liar:!!opts.liar,wit:!!opts.wit,ev:!!opts.ev,alibi:!!opts.alibi,hora:!!opts.hora,...(opts.v>=2?{v:opts.v}:{}),...(opts.dani?{dani:true}:{}),...(opts.lucia?{lucia:true}:{}),...(opts.layout?{layout:opts.layout,people:opts.people,victim:opts.victim,doors:opts.doors,obj:opts.obj}:{}),...(opts.chap?{extras:4}:{})}]);G.daily=daily;eeTint(G.people);
+  {const rel=!!(opts.reloj||(sc&&SCEN[sc]&&SCEN[sc].reloj));G.opts={...G.opts,reloj:rel,relax:!rel&&!daily&&!!opts.relax,...(opts.amor?{amor:true}:{})};delete G.opts.layout;delete G.opts.people;if(rel)setupReloj()}
   if(opts.chap||opts.chapter){G.chapter={...(opts.chapter||{k:1,n:3,ts:[],hs:[],nights:[],culprits:[],reserve:G.extras||[],newcomers:[]}),layout:{mask:G.mask,room:G.room,rooms:G.rooms,ov:G.ov},doors:G.doors};
     delete G.opts.obj;delete G.opts.extras;delete G.extras;const ex=[2,1,0][G.chapter.k-1]||0;if(ex&&G.reserve)G.clues.push(...G.reserve.splice(0,ex))}
   {const own=store.get(THEME_K,'clasico');G.theme=window.MTHEME;G.forceTheme=window.MTHEME!==own?window.MTHEME:null;G.code=opts.code||caseCode(G,G.theme)}
@@ -613,7 +618,8 @@ function tick(){if(!S||S.done||S.paused)return;const s=Math.floor((Date.now()-S.
 const isFixed=p=>(p===0&&CFG[G.diff].given)||!!(S&&S.dead&&S.dead.includes(p));
 function outStory(dead){const sc=SCEN[G.scen],h=k=>(Math.imul(G.seed+k*7919,2654435761)>>>0)%1e6,ppl=G.people.slice(1).map(p=>p.job?`${p.low}, ${p.job}`:p.low);
   const list=ppl.slice(0,-1).join('; ')+' '+yE(ppl[ppl.length-1])+' '+ppl[ppl.length-1];
-  return`${sc.intro[h(1)%sc.intro.length]} encontraron ${dead}. ${sc.close[h(2)%sc.close.length]}. ${cap(sc.en)} estaban ${list}. Sitúa a cada cual en el mapa y descubre quién ${G.vg==='f'?'la':'lo'} mató.`}
+  const I=amorOn(G)?AMOR.intro:sc.intro,C=amorOn(G)?AMOR.close:sc.close;
+  return`${I[h(1)%I.length]} encontraron ${dead}. ${C[h(2)%C.length]}. ${cap(sc.en)} estaban ${list}. Sitúa a cada cual en el mapa y descubre quién ${G.vg==='f'?'la':'lo'} mató.`}
 function listNames(){const n=G.people.slice(1).map(p=>p.low);return n.slice(0,-1).join(', ')+' '+yE(n[n.length-1])+' '+n[n.length-1]}
 function layout(){
   
@@ -814,6 +820,14 @@ const LINKS=['Un detalle lo confirmaba:','Su propia declaración lo situaba all�
 const ENDS2=['Ninguno perdía de vista al otro.','Apenas cruzaron palabra.','Más tarde jurarían no haberse visto.','Se les oía discutir en voz baja.'];
 const VICT=['repasaba unas cuentas que no cuadraban','esperaba a alguien','leía una carta que nunca debió recibir','guardaba un secreto que ya no podía callar'];
 const CLOSE=['nadie se atrevió a respirar','se oyó caer una copa al suelo','el reloj dio la hora, como si lo supiera','la máscara cayó por fin'];
+/* caso de amor (aniversario del juego, 3-12): introducción, cierre, víctima y móvil */
+const AMOR={intro:['En plena fiesta de compromiso de Lucía y Daniel, entre brindis por los novios,','La víspera de la boda de Lucía y Daniel, con todo el mundo hablando de ella,','Cuando aún sonaba la serenata que Daniel le cantaba a Lucía bajo su ventana,','Después de que una carta de amor de Daniel a Lucía corriera de mano en mano,'],
+  close:['Junto al cuerpo había una rosa roja, como las del ramo de Lucía','Todos sabían que la víctima no veía con buenos ojos el amor de Lucía y Daniel','La boda de Lucía y Daniel estaba a punto de suspenderse'],
+  vict:['guardaba una carta que podía separar a Lucía y Daniel','iba a ser testigo en la boda de Lucía y Daniel','escondía en el bolsillo los anillos de Lucía y Daniel','ensayaba el brindis para la boda de Lucía y Daniel'],
+  mot:['quería impedir la boda de Lucía y Daniel a cualquier precio','no supo contener los celos que le daba la felicidad de Lucía y Daniel','temía que la boda de Lucía y Daniel sacara a la luz un viejo secreto'],
+  motD:['no iba a permitir que nadie se interpusiera entre él y Lucía','descubrió que la víctima quería separarle de Lucía'],motL:['no iba a permitir que nadie se interpusiera entre ella y Daniel','descubrió que la víctima quería separarla de Daniel']};
+const amorOn=g=>!!(g&&g.opts&&g.opts.amor&&g.people&&['Daniel','Lucía'].every(n=>g.people.some((x,i)=>i&&x.name===n)));
+const amorMot=g=>{const n=g.people[g.murderer]&&g.people[g.murderer].name;return n==='Daniel'?AMOR.motD:n==='Lucía'?AMOR.motL:AMOR.mot};
 const MOTIVES=['no podía permitirse perder una herencia','llevaba años pagando un chantaje','tenía una deuda de juego imposible de saldar','no supo contener unos celos antiguos','arrastraba una vieja venganza','temía que saliera a la luz un secreto'];
 function narrative(){
   const N=G.N,sc=SCEN[G.scen],mur=G.murderer,lie=G.clues.find(c=>c.lie),rnd2=k=>Math.abs(Math.imul(G.seed+k*7919,2654435761))%1e6;
@@ -829,10 +843,10 @@ function narrative(){
     let t=ps.length===1?`En ${roomTxt(R)}, ${nm(ps[0])} ${act(ps[0])}.`:`En ${roomTxt(R)}, ${nm(ps[0])} ${act(ps[0])}, mientras ${ps.slice(1).map(p=>`${nm(p)} ${act(p)}`).join(' y ')}. ${pk(ENDS2,k)}`;
     const c=clueFor(ps);if(c&&rnd2(k+11)%3!==0)t+=` ${pk(LINKS,k+5)} «${txt(c)}»`;return'<p>'+esc(t.replace(/\b(de|a) el /g,(m,w)=>w==='de'?'del ':'al '))+'</p>'});
   const vo=G.vg==='f'?'ella':'él';
-  let end=`<p>${esc(`Y en ${roomTxt(vr)}, ${G.victim} ${pk(VICT,1)}. No estaba sol${G.vg==='f'?'a':'o'}: ${nm(mur)} estaba con ${vo}, y con nadie más.`)}</p>`;
+  let end=`<p>${esc(`Y en ${roomTxt(vr)}, ${G.victim} ${pk(amorOn(G)?AMOR.vict:VICT,1)}. No estaba sol${G.vg==='f'?'a':'o'}: ${nm(mur)} estaba con ${vo}, y con nadie más.`)}</p>`;
   if(lie)end+=`<p>${esc(`Alguien había mentido. «${txt(lie)}», se dijo. La verdad era otra: ${nm(lie.p)} estaba en ${roomTxt(G.room[G.pos[lie.p]])}.`)}</p>`;
   if(G.weapon)end+=`<p>${esc(`${cap(G.weapon.name)} apareció a un paso, en ${cellTxt(G.pos[N])}, justo al alcance de ${nm(mur)}.`)}</p>`;
-  end+=`<p>${esc(`${cap(nm(mur))} ${pk(MOTIVES,2)}. Cuando el detective pronunció su nombre, ${pk(CLOSE,3)}.`)}</p>`;
+  end+=`<p>${esc(`${cap(nm(mur))} ${pk(amorOn(G)?amorMot(G):MOTIVES,2)}. Cuando el detective pronunció su nombre, ${pk(CLOSE,3)}.`)}</p>`;
   return`<div class="narr"><p><i>${esc(`El detective reunió a todos en ${sc.short}. «Cada uno de ustedes estaba en algún lugar», comenzó, «y cada lugar cuenta una historia».`)}</i></p>${paras.join('')}${end}</div>`}
 function accuse(){
   $('#mbox').innerHTML=`<h2>¿Quién es el asesino?</h2><p>Es la única persona que estaba en la misma habitación que la víctima.</p><div class="acc">${G.people.slice(1).map((pp,k)=>S.dead&&S.dead.includes(k+1)?'':`<button data-p="${k+1}" aria-label="Acusar a ${esc(pp.name)}">${polaroid(pp,k)}</button>`).join('')}</div><button class="btn" id="mClose">Volver al plano</button>`;
@@ -948,7 +962,7 @@ function chapterFinal(){
   $('#mbox .acc').onclick=e=>{const b=e.target.closest('[data-t]');if(b)epilogue(b.dataset.t===MM.M)}}
 /* ---------- cuaderno del detective (en este navegador) ---------- */
 const BOOK_K='murdoku-cuaderno';
-const motiveOf=g=>MOTIVES[(Math.abs(Math.imul(g.seed+2*7919,2654435761))%1e6)%MOTIVES.length];
+const motiveOf=g=>{const L=amorOn(g)?amorMot(g):MOTIVES;return L[(Math.abs(Math.imul(g.seed+2*7919,2654435761))%1e6)%L.length]};
 function addNotebook(t,pts){const b=store.get(BOOK_K,[]),m=G.murderer,pm=G.people[m],ix=G.bookId?b.findIndex(x=>x.id===G.bookId):-1,prev=ix>=0?b.splice(ix,1)[0]:{};
   b.push({...prev,id:G.bookId||prev.id||Date.now().toString(36),st:'closed',code:G.code||'',d:Date.now(),sc:G.com?'':G.scen||'',lv:lvKey(G),title:bookTitle(G),...(G.com?{com:1,mec:G.comMec||''}:{}),
     diff:G.com?'Comunidad':CFG[G.diff].label,who:{name:pm.name,tag:pm.tag,ini:pm.ini,color:pm.color,bg:pm.bg,g:pm.g,av:pm.av},victim:G.victim,place:roomTxt(G.room[G.pos[0]]),
@@ -1057,8 +1071,8 @@ function edScen(c){const out=!!c.out,place=edPlace(c);
     edge:out?OUT_EDGE('del mapa'):DEF_EDGE,edgeRule:out?OUT_RULE('del mapa'):'Una pared exterior es cualquier casilla en el borde del plano o junto a una casilla de fuera.',
     story:(dead,names)=>c.story.trim()||edStory(c,dead,names)};return SCEN.creador}
 function edStory(c,dead,names){return`Han encontrado ${dead}. ${cap(c.out?'en '+edPlace(c):'en '+edPlace(c))} estaban ${names}. Sitúa a cada uno en el plano a partir de las declaraciones y descubre quién ${c.vic.g==='f'?'la':'lo'} mató.`}
-function edPeople(c){return[{name:'La víctima',low:'la víctima',tag:cap(edVTag(c.vic.name)),g:c.vic.g,color:'#ece6df',bg:'#bdb4ae',av:c.vic.av}]
-  .concat(c.ppl.map((x,k)=>({name:cap(x.name.trim()||'Sin nombre'),low:edLow(x.name)||'sin nombre',tag:cap(edTag(x.name)||'?'),g:x.g,ini:edIni(x.name),job:x.job.trim()||undefined,color:COLORS[k],bg:COLORS[k],av:x.av})))}
+function edPeople(c){return eeTint([{name:'La víctima',low:'la víctima',tag:cap(edVTag(c.vic.name)),g:c.vic.g,color:'#ece6df',bg:'#bdb4ae',av:c.vic.av}]
+  .concat(c.ppl.map((x,k)=>({name:cap(x.name.trim()||'Sin nombre'),low:edLow(x.name)||'sin nombre',tag:cap(edTag(x.name)||'?'),g:x.g,ini:edIni(x.name),job:x.job.trim()||undefined,color:COLORS[k],bg:COLORS[k],av:x.av}))))}
 function edGame(c){const N=c.N,g={N,mask:c.mask.map(Boolean),room:c.room.slice(),rooms:c.rooms.map(r=>({th:r.th,n:r.n.slice(),...(r.tile?{tile:r.tile}:{})})),ov:{},hulls:[],doors:[],outT:c.outT?c.outT.slice():null,outO:c.outO?c.outO.slice():null,obj:c.obj.slice(),diff:'creador',scen:'creador',seed:c.seed||1,opts:{},custom:true};
   g.cells=range(N*N).filter(i=>g.mask[i]);g.people=edPeople(c);g.victim=c.vic.name.trim()||'la víctima';g.vg=c.vic.g;g.pos=c.pos.slice();
   g.radj=g.rooms.map(()=>[]);for(const i of g.cells)for(const j of nbs(N,i))if(g.mask[j]&&g.room[j]!==g.room[i]&&g.radj[g.room[i]]&&!g.radj[g.room[i]].includes(g.room[j]))g.radj[g.room[i]].push(g.room[j]);
@@ -1233,7 +1247,7 @@ function edGenSheet(){sheetStack=[];let kind='medio',seed=edRand();
     $('#egCgo').onclick=async()=>{const v=$('#egC').value.trim(),E=$('#egCE');if(/^COM-/i.test(v)){E.textContent='Ese es el código de un caso de la comunidad: ábrelo desde «Casos de la comunidad».';return}
       const r=parseCode(v);if(r.err){E.textContent=r.err;return}const kind=r.diff==='diario'||r.diff==='agatha'?r.sc:r.diff;if(!kind||!(CFG[kind]||SCEN[kind])){E.textContent='Ese caso no se puede abrir en el creador.';return}
       const b=$('#egCgo');b.disabled=true;b.textContent='Generando…';const o=r.opts||{};
-      const g=await genAsync([r.diff,r.seed,r.sc||undefined,{weapon:!!o.weapon,liar:!!o.liar,wit:!!o.wit,ev:!!o.ev,alibi:!!o.alibi,hora:!!o.hora,...(o.v===2?{v:2}:{})}]);closeSheet();
+      const g=await genAsync([r.diff,r.seed,r.sc||undefined,{weapon:!!o.weapon,liar:!!o.liar,wit:!!o.wit,ev:!!o.ev,alibi:!!o.alibi,hora:!!o.hora,...(o.v>=2?{v:o.v}:{}),...(o.dani?{dani:true}:{}),...(o.lucia?{lucia:true}:{})}]);closeSheet();
       const c=edFromGame(g,kind);c.title=c.title+' · '+r.code;c.est=r.theme;c.fromCode=r.code;
       // contrarreloj: el mismo orden de muertes que en la partida (setupReloj sobre el caso generado)
       if(o.reloj){const keep=G;G=g;try{setupReloj();c.mech=c.mech||{};c.mech.reloj={kill:g.kill.slice(),kd:(g.kd||[]).slice(),kiv:g.kiv}}catch(x){}G=keep}
@@ -1891,7 +1905,7 @@ const ED_WITK=[['room',H=>`Lo vio (o no) en su misma ${H}`],['near',()=>'Lo vio 
 const edTrait=k=>TRAITS.find(t=>t[0]===k);
 const edHasT=(t,a)=>{try{return!!(a&&t[3](a))}catch(e){return false}};
 // rasgos que solo tiene un sospechoso: los que puede delatar un indicio
-function edTraits(c){const P=edPeople(c);return TRAITS.map(t=>[t,range(c.N).filter(p=>p>0&&edHasT(t,P[p].av))]).filter(x=>x[1].length===1).map(([t,[p]])=>({t,p}))}
+function edTraits(c){const P=edPeople(c);return TRAITS.map(t=>[t,range(c.N).filter(p=>p>0&&edHasT(t,P[p].av))]).filter(x=>x[1].length===1&&eeOk({people:P},x[0][0],x[1][0])).map(([t,[p]])=>({t,p}))}
 const edWitP=W=>({name:cap(W.name||'el testigo'),tag:'Testigo',g:W.g,color:'#6c7a89',bg:'#c9ccd5',av:W.av});
 function edWitNames(c){const k=c.out?(c.bg||'').replace(/Bg$/,''):'',seen=new Set();return(WIT_NAMES[k]||[]).concat(WIT_NAMES[c.dress]||[],WIT_NAMES.def).filter(([n])=>!seen.has(n)&&seen.add(n))}
 const edCheb=(N,a,b)=>Math.max(Math.abs(Math.floor(a/N)-Math.floor(b/N)),Math.abs(a%N-b%N));

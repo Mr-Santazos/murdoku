@@ -147,7 +147,7 @@ callejon:{b:{hidrante:1,moto:1}},parque:{b:{columpio:1,rosal:1,sauce:1}},quiosco
 muelle:{b:{carretilla:1}},faroZ:{b:{poste:1}},cipreses:{b:{rosal:1}},caravanas:{b:{carruaje:1}},
 garaje:{b:{cocheX:1,moto:1,bicicleta:1}},invernadero:{b:{cactus:1,rosal:1,helechos:1}},terraza:{b:{cactus:1}},establo:{b:{carretilla:1,abrevadero:1}}};
 const TH_V2C={};
-function thv(k,v){const T=THEMES[k];if(v!==2||!TH_V2[k])return T;return TH_V2C[k]||(TH_V2C[k]={...T,b:{...T.b,...TH_V2[k].b},s:{...T.s,...(TH_V2[k].s||{})}})}
+function thv(k,v){const T=THEMES[k];if(!(v>=2)||!TH_V2[k])return T;return TH_V2C[k]||(TH_V2C[k]={...T,b:{...T.b,...TH_V2[k].b},s:{...T.s,...(TH_V2[k].s||{})}})}
 /* ---------- entornos ---------- */
 const OUT_EDGE=w=>[`estaba en el linde ${w}`,`no estaba en el linde ${w}`];
 const OUT_RULE=w=>`El linde es cualquier casilla en el borde ${w}: junto a una casilla de fuera del mapa.`;
@@ -232,12 +232,12 @@ function outZones(N,cells,K){const set=new Set(cells),comp=[],seen=new Set();
     while(left){const fr=cells.filter(i=>zone[i]<0&&nbs(N,i).some(j=>zone[j]>=0&&set.has(j)));if(!fr.length)break;const i=pick(fr);zone[i]=zone[pick(nbs(N,i).filter(j=>zone[j]>=0&&set.has(j)))];left--}
     if(left)continue;const sz=range(K).map(k=>zone.filter(x=>x===k).length);if(Math.min(...sz)>=4&&Math.max(...sz)<=14)return zone}
   return null}
-function layoutOut(sc,v){const S=SCEN[sc],N=7,Z=v===2&&S.zones2?S.zones2:S.zones;
+function layoutOut(sc,v){const S=SCEN[sc],N=7,Z=v>=2&&S.zones2?S.zones2:S.zones;
   for(let t=0;t<300;t++){const m=outMask(N,pick(OUT_SHAPES));if(!outOk(N,m))continue;
     let water=null;if(S.wet){water=outWater(N,m,S.wet[1]);if(!water||water.size<3)continue}
     const land=range(N*N).filter(i=>m[i]&&!(water&&water.has(i))),K=S.zones.length;
     const zone=outZones(N,land,K);if(!zone)continue;
-    const kinds=v===2&&S.zones2?shuffle(Z.slice()).slice(0,K):shuffle(S.zones.slice()),room=Array(N*N).fill(-1);land.forEach(i=>room[i]=zone[i]);const rooms=kinds.map(k=>named(k));
+    const kinds=v>=2&&S.zones2?shuffle(Z.slice()).slice(0,K):shuffle(S.zones.slice()),room=Array(N*N).fill(-1);land.forEach(i=>room[i]=zone[i]);const rooms=kinds.map(k=>named(k));
     if(water){water.forEach(i=>room[i]=K);rooms.push(named(S.wet[0]))}
     return{mask:m,room,rooms,ov:{}}}
   throw new Error('sin mapa')}

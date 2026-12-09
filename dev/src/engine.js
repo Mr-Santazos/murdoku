@@ -248,6 +248,29 @@ const TRAITS=[['pipe','ceniza de pipa','f',a=>a.o&&a.o.acc.includes('pipe')],['m
   ['beard','pelos de barba','mp',a=>a.st==='beard'],['curly','un cabello rizado','m',a=>a.st==='curly'&&!(a.o&&a.o.hat)],['long','un cabello largo','m',a=>a.st==='long'&&!(a.o&&a.o.hat&&a.o.hat!=='feather'&&a.o.hat!=='tiara')],['bun','una horquilla del pelo','f',a=>a.st==='bun'&&!(a.o&&a.o.hat)]];
 const WIT_NAMES={tren:[['el revisor','m'],['la camarera del coche cama','f']],barco:[['el camarero de cubierta','m'],['la doncella de a bordo','f']],avion:[['la azafata','f'],['el auxiliar de vuelo','m']],
   rosa:[['el novicio Adso','m']],abadia:[['el novicio Adso','m']],monk:[['el novicio Adso','m']],opera:[['la acomodadora','f'],['el tramoyista','m']],def:[['la doncella','f'],['el mayordomo','m'],['la cocinera','f'],['el jardinero','m'],['el chófer','m']]};
+/* Personajes secretos (versión 3): Daniel (barba, bigote y entradas; nunca gafas) y Lucía (pelo largo y gafas). Sus retratos son fijos,
+   así que una pista física de un rasgo que se ve en su retrato solo puede ser suya (y nadie más puede tenerlo), y nunca suya si su retrato no lo tiene */
+const EE_PJ=[{rx:/(^|\s)daniel(\s|$)/i,name:'Daniel',g:'m',ini:'D',f:'dani',has:['beard','mustache']},{rx:/(^|\s)luc[ií]a(\s|$)/i,name:'Lucía',g:'f',ini:'L',f:'lucia',has:['glasses','long']}];
+const EE_VIS=['beard','mustache','glasses','long','curly','bun'];
+const eeOf=x=>EE_PJ.find(S=>S.rx.test(x.name||''));
+function eeShows(x,t){const S=eeOf(x);if(S)return S.has.includes(t)||(t==='beard'||t==='mustache')&&S.has.includes('beard');const a=x.av||{},o=a.o||{acc:[]};
+  if(t==='beard'||t==='mustache')return a.st==='beard'||(o.acc||[]).includes('mustache')||!!o.facial;if(t==='glasses')return(o.acc||[]).some(v=>/glasses|pasta|sunglasses/.test(v));
+  const T=TRAITS.find(y=>y[0]===t);return!!(T&&T[3](a))}
+function eeOk(G,t,p){if(!EE_VIS.includes(t))return true;const P=G.people;
+  for(let d=1;d<P.length;d++){const S=eeOf(P[d]);if(!S)continue;
+    if(S.has.includes(t)){if(p!==d)return false;if(P.some((x,q)=>q&&q!==d&&eeShows(x,t)))return false}
+    else if(p===d)return false}
+  return true}
+/* convierte a un sospechoso en Daniel o en Lucía (códigos con D o L y casos del día de sus fechas); no gasta sorteos, así que el resto del caso es el mismo */
+function eeCast(g,S){const P=g.people,ini=n=>n.normalize('NFD')[0].toUpperCase(),tit=/^(El|La|Fray|Don|Doña|Mr|Mrs|Miss|Lady|Herr) /;if(P.some((x,i)=>i&&S.rx.test(x.name)))return;
+  const free=i=>i&&!tit.test(P[i].name)&&!eeOf(P[i]),J=g.scen&&SCEN[g.scen]&&SCEN[g.scen].jobs;
+  const ms=range(P.length).filter(i=>free(i)&&P[i].g===S.g);
+  if(!ms.length){const fs=range(P.length).filter(free);if(!fs.length)return;const f=fs[g.seed%fs.length];
+    if(P[f].job){const j=J&&J.find(x=>x[S.g==='m'?1:0]===P[f].job);if(!j)return;P[f].job=j[S.g==='m'?0:1]}P[f].g=S.g;ms.push(f)}
+  let k=ms.find(i=>P[i].ini===S.ini);
+  if(k==null){k=ms[g.seed%ms.length];const f=range(P.length).find(i=>i&&i!==k&&P[i].ini===S.ini);
+    if(f!=null){if(eeOf(P[f]))return;const used=new Set(P.filter((x,i)=>i&&i!==f&&i!==k).map(x=>x.ini).concat(S.ini)),alt=NAMES.find(([n,gg])=>gg===P[f].g&&!used.has(ini(n))&&!EE_PJ.some(T=>T.rx.test(n)));if(!alt)return;Object.assign(P[f],{name:alt[0],low:alt[0],tag:alt[0],ini:ini(alt[0])})}}
+  Object.assign(P[k],{name:S.name,low:S.name,tag:S.name,ini:S.ini})}
 // simulación de deducción "humana": devuelve [ronda en que se sabe quién es el asesino, rondas en que se fija cada sospechoso]
 function deduce(G,clues){
   const N=G.N,R=G.room,free=G.cells.filter(i=>canStand(G.obj[i])),cl=clues.filter(c=>!c.lie&&!isCount(c)&&c.p<N&&(c.q==null||c.q<N));
@@ -304,6 +327,7 @@ function generate0(diff,seed,scen,opts={}){
   const lowN=n=>n.replace(/^(El|La|Fray) /,m=>m.toLowerCase());
   const castAll=(SC&&SC.jobs?(()=>{const jb=shuffle(SC.jobs.filter(j=>!vic[0].includes(j[0].slice(3))&&!vic[0].includes(j[1].slice(3))));return NAME_POOL(N-1).map(([n,g],k)=>({name:n,low:n,tag:n,g,job:jb[k%jb.length][g==='f'?1:0]}))})():SC?shuffle(CASTS[SC.cast].slice()).map(([n,s,g])=>({name:n,low:lowN(n),tag:s,g})):NAME_POOL(N-1).map(([n,g])=>({name:n,low:n,tag:n,g}))),cast=castAll.slice(0,N-1);
   G.people=[{name:'La víctima',low:'la víctima',tag:vic[1],g:vic[2],color:'#ece6df',bg:'#bdb4ae',av:avatar(vic[2],vic[0])}].concat(cast.map((x,k)=>({...x,ini:x.tag[0],color:COLORS[k],bg:COLORS[k],av:avatar(x.g,x.name)})));
+  for(const S of EE_PJ)if(opts[S.f])eeCast(G,S);
   G.victim=vic[0];G.vg=vic[2];G.doors=scen?[]:range(3).map(()=>[ri(4),ri(N)]);
   if(opts.extras)G.extras=castAll.slice(N-1,N-1+opts.extras).map(x=>({...x,ini:x.tag[0],av:avatar(x.g,x.name)}));
   if(opts.people&&opts.people.length===N){G.people=opts.people.map(x=>({...x}));G.victim=opts.victim[0];G.vg=opts.victim[1]}
@@ -320,8 +344,9 @@ function generate0(diff,seed,scen,opts={}){
     if(cand.length){const w=pick(cand),wn=pick(WIT_NAMES[scen]||WIT_NAMES[SC&&SC.dress]||WIT_NAMES.def);G.obj[w]='testigo';G.witness={cell:w,name:wn[0],g:wn[1],av:avatar(wn[1],wn[0])}}}
   const evFix=Array.isArray(opts.ev); // creador: indicios colocados por el autor ({p,trait,cell,k})
   if(evFix){G.evidence=opts.ev.map((x,k)=>{const t=TRAITS.find(t=>t[0]===x.trait);return{cell:x.cell,trait:t[0],label:t[1],gen:t[2],kind:x.k,p:x.p,n:k+1}});if(!G.evidence.length)delete G.evidence}
-  if(opts.ev&&!evFix){const uq=()=>TRAITS.some(t=>range(N).filter(p=>p>0&&t[3](G.people[p].av)).length===1);for(let k=0;k<40&&!uq();k++){const p=1+ri(N-1),x=G.people[p];const a=avatar(x.g,x.name);if(x.av.cy)a.cy=x.av.cy;x.av=a}}
-  if(opts.ev&&!evFix){const occ=new Set(pos),tr=TRAITS.map(t=>[t,range(N).filter(p=>p>0&&t[3](G.people[p].av))]).filter(x=>x[1].length===1);
+  const eok=(t,p)=>!(opts.v>=3)||eeOk(G,t,p);
+  if(opts.ev&&!evFix){const uq=()=>TRAITS.some(t=>{const o=range(N).filter(p=>p>0&&t[3](G.people[p].av));return o.length===1&&eok(t[0],o[0])});for(let k=0;k<40&&!uq();k++){const p=1+ri(N-1),x=G.people[p];const a=avatar(x.g,x.name);if(x.av.cy)a.cy=x.av.cy;x.av=a}}
+  if(opts.ev&&!evFix){const occ=new Set(pos),tr=TRAITS.map(t=>[t,range(N).filter(p=>p>0&&t[3](G.people[p].av))]).filter(x=>x[1].length===1&&eok(x[0][0],x[1][0]));
     G.evidence=[];const usedP=new Set();
     for(const [t,[p]] of shuffle(tr)){if(usedP.has(p)||G.evidence.length>=2)continue;
       const kind=rnd()<.5?'adj':'room';const near=kind==='adj'?nbs(N,pos[p]).concat(nbs(N,pos[p]).flatMap(j=>nbs(N,j))).filter((j,k,a)=>a.indexOf(j)===k&&Math.max(Math.abs(Math.floor(j/N)-Math.floor(pos[p]/N)),Math.abs(j%N-pos[p]%N))<=1):G.cells.filter(j=>room[j]===room[pos[p]]);
