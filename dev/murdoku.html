@@ -853,6 +853,74 @@ body.t-pixel .nbfg select{border-radius:0;border:0;box-shadow:0 0 0 3px #3a4466;
 .edkd{align-self:flex-start;border:0;background:none;color:var(--ink);font:inherit;font-size:13px;padding:3px 0;opacity:.8}.edkd.on{opacity:1;font-weight:700}
 .edkb{display:flex;flex-direction:column;gap:4px}.edkb .edx{width:34px;height:30px;margin:0}.edkb .edx:disabled{opacity:.3}
 body.t-pixel .edkill{border-radius:0}
+/* botón «Cuaderno de detective» con forma de cuaderno (uno por estilo) y botón «Opciones» de la portada */
+body .hm.nbk{--c:#6e3b22;--c2:#4a2414;--lb:#f4ecd8;--lbi:#2b2118;--el:#1d120c;--pg:#efe6cf;--pgl:#a89a7c;position:relative;flex-direction:row;align-items:center;justify-content:center;gap:0;min-height:100px;padding:10px 30px 10px 32px;border:0;border-radius:3px 10px 10px 3px;background:var(--c);color:var(--lbi);box-shadow:2px 2px 0 0 var(--pg),3px 3px 0 0 var(--pgl),5px 5px 0 0 var(--pg),6px 6px 0 0 var(--pgl),5px 9px 14px rgba(0,0,0,.35);font-family:inherit;overflow:visible}
+body .hm.nbk:hover{background-color:var(--c);border-color:transparent}body .hm.nbk:active{transform:translate(2px,2px)}
+body .hm.nbk .nbk-sp{position:absolute;left:0;top:0;bottom:0;width:18px;border-radius:3px 0 0 3px;background:var(--c2);box-shadow:inset -2px 0 3px rgba(0,0,0,.3)}
+body .hm.nbk .nbk-sp::after{content:'';position:absolute;right:4px;top:6px;bottom:6px;border-right:1.5px dashed rgba(255,240,210,.45)}
+body .hm.nbk .nbk-el{position:absolute;right:14px;top:-1px;bottom:-1px;width:7px;background:var(--el);border-radius:2px;box-shadow:1px 0 2px rgba(0,0,0,.45),inset 1px 0 0 rgba(255,255,255,.12)}
+body .hm.nbk .nbk-lb{opacity:1;position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;background:var(--lb);color:var(--lbi);padding:6px 12px 7px;border-radius:3px;box-shadow:0 1px 3px rgba(0,0,0,.35);max-width:100%;min-width:0}
+body .hm.nbk .nbk-lb small{display:block;font-size:12px;font-style:italic;line-height:1.2;color:inherit;opacity:.8}
+body .hm.nbk .nbk-lb b{display:block;font-size:18px;line-height:1.15;color:inherit;text-shadow:none}
+body .hm.nbk .nbk-lb span{display:block;font-size:12px;line-height:1.3;color:inherit;opacity:.75;margin-top:1px}
+.hm.hopt{justify-content:center}.hm.hopt b{display:flex;align-items:center;gap:7px}.hm.hopt b svg{width:20px;height:20px;flex:none}
+.hm.lg.on{box-shadow:inset 0 0 0 3px var(--red)}.hm.lg:disabled{cursor:default;opacity:.55}
+/* Clásico: piel granate con filete dorado y cinta de marcapáginas */
+body.t-clasico .hm.nbk{--c:#5e1d19;--c2:#3e100d;--el:#2a0907;--lb:#f6ecd4;--lbi:#2b2118;background:radial-gradient(circle at 30% 20%,rgba(255,255,255,.08),transparent 60%),repeating-radial-gradient(circle at 70% 60%,rgba(0,0,0,.06) 0 1px,transparent 1px 3px),var(--c)}
+body.t-clasico .hm.nbk::before{content:'';position:absolute;inset:6px 24px 6px 24px;border:1px solid #c9a34a;border-radius:2px;box-shadow:inset 0 0 0 2px rgba(0,0,0,.2),inset 0 0 0 3px rgba(201,163,74,.45);pointer-events:none}
+body.t-clasico .hm.nbk::after{content:'';position:absolute;left:44%;bottom:-13px;width:9px;height:18px;background:#b08d3c;clip-path:polygon(0 0,100% 0,100% 100%,50% 72%,0 100%)}
+body.t-clasico .hm.nbk .nbk-lb{border:1px solid #9a7428;box-shadow:inset 0 0 0 2px #f6ecd4,inset 0 0 0 3px #b08d3c,0 1px 3px rgba(0,0,0,.4)}
+body.t-clasico .hm.nbk .nbk-lb b{font-family:'Playfair Display',Georgia,serif}
+/* Cine negro: libreta negra con goma, etiqueta mecanografiada y sello rojo */
+body.t-noir .hm.nbk{--c:#1b1b1d;--c2:#0d0d0e;--el:#050505;--lb:#f4ede0;--lbi:#151515;--pg:#e9e2d2;--pgl:#8c8578;background:linear-gradient(160deg,rgba(255,255,255,.07),transparent 45%),var(--c);border-radius:3px 6px 6px 3px;font-family:'Special Elite','Courier New',monospace}
+body.t-noir .hm.nbk .nbk-sp::after{border-right-color:rgba(255,255,255,.15)}
+body.t-noir .hm.nbk .nbk-lb{border-radius:1px;transform:rotate(-2deg);box-shadow:0 2px 4px rgba(0,0,0,.6)}
+body.t-noir .hm.nbk .nbk-lb::after{content:'CONFIDENCIAL';position:absolute;right:-10px;bottom:-9px;font:700 8px/1 'Special Elite','Courier New',monospace;letter-spacing:1px;color:#c0392b;border:1.5px solid #c0392b;padding:2px 3px;transform:rotate(-8deg);background:rgba(244,237,224,.9)}
+body.t-noir .hm.nbk .nbk-lb small,body.t-noir .hm.nbk .nbk-lb b,body.t-noir .hm.nbk .nbk-lb span{font-family:'Special Elite','Courier New',monospace;font-style:normal}
+/* Pastel: cuaderno de espiral a lunares con etiqueta sujeta con cinta */
+body.t-cozy .hm.nbk{--c:#f6b8c9;--lb:#fffdf8;--lbi:#2b2028;--pg:#fffdf8;--pgl:#2b2028;background:radial-gradient(circle,rgba(255,255,255,.55) 0 2px,transparent 2.6px) 0 0/13px 13px,var(--c);border:2.5px solid #2b2028;border-radius:4px 12px 12px 4px;box-shadow:3px 3px 0 0 var(--pg),3px 3px 0 2px var(--pgl),0 5px 0 2px rgba(43,32,40,.25)}
+body.t-cozy .hm.nbk .nbk-sp{left:-7px;top:6px;bottom:6px;width:18px;border-radius:0;background:repeating-linear-gradient(180deg,transparent 0 3px,#5b8fd6 3px 7px,transparent 7px 11px);box-shadow:none}
+body.t-cozy .hm.nbk .nbk-sp::after{right:2px;top:0;bottom:0;width:5px;border:0;background:radial-gradient(circle,#2b2028 0 1.8px,transparent 2.3px) 0 0/5px 11px repeat-y}
+body.t-cozy .hm.nbk .nbk-el{display:none}
+body.t-cozy .hm.nbk .nbk-lb{border:2px solid #2b2028;border-radius:8px;box-shadow:none;transform:rotate(1.5deg)}
+body.t-cozy .hm.nbk .nbk-lb::before{content:'';position:absolute;left:50%;top:-8px;width:38px;height:13px;margin-left:-19px;background:repeating-linear-gradient(45deg,rgba(232,129,58,.75) 0 4px,rgba(255,214,160,.75) 4px 8px);transform:rotate(-4deg)}
+body.t-cozy .hm.nbk .nbk-lb b{font-family:"Bree Serif",Georgia,serif;font-weight:400}
+/* Cyberpunk: tableta de datos con pantalla de neón */
+body.t-cyber .hm.nbk{--c:#0c1222;border:1px solid #00e5ff;border-radius:12px;background:linear-gradient(135deg,#141c33,#080c18);box-shadow:0 0 0 1px rgba(0,229,255,.35),0 0 18px rgba(0,229,255,.3),inset 0 0 14px rgba(0,229,255,.12);padding:12px 26px 12px 30px}
+body.t-cyber .hm.nbk .nbk-sp{left:9px;top:22%;bottom:22%;width:4px;border-radius:2px;background:repeating-linear-gradient(180deg,#00e5ff 0 6px,transparent 6px 10px);box-shadow:0 0 8px #00e5ff}
+body.t-cyber .hm.nbk .nbk-sp::after{display:none}
+body.t-cyber .hm.nbk .nbk-el{right:10px;top:12px;bottom:auto;width:7px;height:7px;border-radius:50%;background:#ff2a6d;box-shadow:0 0 8px #ff2a6d}
+body.t-cyber .hm.nbk .nbk-lb{background:repeating-linear-gradient(180deg,rgba(0,229,255,.08) 0 1px,transparent 1px 3px),#04111a;color:#7df9ff;border:1px solid rgba(0,229,255,.55);border-radius:4px;box-shadow:inset 0 0 12px rgba(0,229,255,.25)}
+body.t-cyber .hm.nbk .nbk-lb b{font-family:Orbitron,sans-serif;font-size:15px;letter-spacing:.5px;color:#e9fbff;text-shadow:0 0 8px #00e5ff}
+body.t-cyber .hm.nbk .nbk-lb small,body.t-cyber .hm.nbk .nbk-lb span{color:#8a9bc2;font-style:normal;text-transform:uppercase;letter-spacing:1px;font-size:10px}
+body.t-cyber .hm.nbk:hover{box-shadow:0 0 0 1px #00e5ff,0 0 26px rgba(0,229,255,.45),inset 0 0 14px rgba(0,229,255,.18)}
+/* Retro 80: carpesano de neón con rejilla, espiral y cierre de velcro */
+body.t-retro .hm.nbk{--pg:#f2e9ff;--pgl:#7b3fbf;background:linear-gradient(rgba(53,208,224,.25) 1px,transparent 1px) 0 0/100% 12px,linear-gradient(90deg,rgba(53,208,224,.25) 1px,transparent 1px) 0 0/12px 100%,linear-gradient(135deg,#ff4fd8,#7b3fbf 55%,#2a1a6e);border:2px solid #ffd23f;border-radius:4px 10px 10px 4px}
+body.t-retro .hm.nbk:hover{background-color:transparent}
+body.t-retro .hm.nbk .nbk-sp{left:-6px;top:6px;bottom:6px;width:16px;border-radius:0;background:repeating-linear-gradient(180deg,transparent 0 3px,#f2e9ff 3px 7px,transparent 7px 11px);box-shadow:none}
+body.t-retro .hm.nbk .nbk-sp::after{display:none}
+body.t-retro .hm.nbk .nbk-el{right:0;top:50%;bottom:auto;width:22px;height:20px;margin-top:-10px;border-radius:3px 0 0 3px;background:#07030f;border:2px solid #ffd23f;border-right:0}
+body.t-retro .hm.nbk .nbk-lb{background:#07030f;color:#ffd23f;border:2px solid #35d0e0;border-radius:2px;box-shadow:3px 3px 0 #ff4fd8}
+body.t-retro .hm.nbk .nbk-lb b{font:400 11px/1.6 'Press Start 2P',monospace;color:#ffd23f}
+body.t-retro .hm.nbk .nbk-lb small,body.t-retro .hm.nbk .nbk-lb span{font-family:'Chakra Petch',Arial,sans-serif;font-style:normal;color:#b79ad6}
+/* Pixel: cuaderno de 16 bits con bordes en escalera */
+body.t-pixel .hm.nbk{--c:#8f563b;--c2:#663931;--el:#181425;--lb:#ead4aa;--lbi:#181425;border-radius:0;background:var(--c);box-shadow:0 0 0 3px #181425,inset 3px 3px 0 #b86f50,inset -3px -3px 0 #663931,6px 6px 0 0 #ead4aa,6px 6px 0 3px #181425,9px 12px 0 3px rgba(10,8,20,.45)}
+body.t-pixel .hm.nbk:hover{background-color:var(--c)}
+body.t-pixel .hm.nbk .nbk-sp{border-radius:0;box-shadow:inset -3px 0 0 #3e2731}
+body.t-pixel .hm.nbk .nbk-sp::after{border-right:3px dotted #c28569;right:6px}
+body.t-pixel .hm.nbk .nbk-el{border-radius:0;width:6px;box-shadow:none}
+body.t-pixel .hm.nbk .nbk-lb{border-radius:0;box-shadow:0 0 0 3px #181425,inset -3px -3px 0 #c28569}
+body.t-pixel .hm.nbk .nbk-lb b{font:400 11px/1.6 'Press Start 2P',monospace;color:#181425}
+body.t-pixel .hm.nbk:hover .nbk-lb b{color:#181425}
+body.t-pixel .hm.nbk .nbk-lb small,body.t-pixel .hm.nbk .nbk-lb span{font-family:'Pixelify Sans','Trebuchet MS',sans-serif;font-style:normal;color:#3e2731;opacity:1}
+/* Acuarela: cuaderno de bocetos de papel con manchas de color y espiral */
+body.t-acuarela .hm.nbk{--pg:#fffaf2;--pgl:rgba(141,123,134,.45);background:radial-gradient(ellipse at 22% 30%,rgba(143,184,207,.55),transparent 45%),radial-gradient(ellipse at 80% 75%,rgba(214,120,110,.45),transparent 45%),radial-gradient(ellipse at 65% 15%,rgba(180,210,160,.5),transparent 40%),#fbf5ea;border-radius:4px 14px 14px 4px;box-shadow:2px 2px 0 0 var(--pg),3px 3px 0 0 var(--pgl),5px 5px 0 0 var(--pg),6px 6px 0 0 var(--pgl),4px 8px 16px rgba(63,51,70,.18)}
+body.t-acuarela .hm.nbk .nbk-sp{left:-6px;top:6px;bottom:6px;width:16px;border-radius:0;background:repeating-linear-gradient(180deg,transparent 0 3px,#6d6070 3px 6px,transparent 6px 10px);box-shadow:none}
+body.t-acuarela .hm.nbk .nbk-sp::after{display:none}
+body.t-acuarela .hm.nbk .nbk-el{display:none}
+body.t-acuarela .hm.nbk .nbk-lb{background:rgba(255,250,242,.92);color:#3f3346;border-radius:12px 4px 12px 4px;box-shadow:0 0 0 1px rgba(141,123,134,.35)}
+body.t-acuarela .hm.nbk .nbk-lb b{font:700 24px/1 Caveat,cursive}
+body.t-acuarela .hm.nbk .nbk-lb small,body.t-acuarela .hm.nbk .nbk-lb span{font-family:Caveat,cursive;font-style:normal;font-size:16px;line-height:1.1}
 </style>
 </head>
 <body>
@@ -2639,8 +2707,7 @@ function start(){{const own=store.get(THEME_K,'clasico');if(window.MTHEME&&windo
     <button class="hm big daily-hm" data-go="daily"><b>Caso del día${done?' <i class="ok">resuelto</i>':''}</b><span class="teaser">Hoy: ${esc(di.teaser)}${di.mech?` · ${esc(di.mech)}`:''}.</span><span>${esc(di.label)} · el mismo para todos, con ranking</span></button>
     <button class="hm" data-go="new"><b>Nuevo caso</b><span>Normal, por capítulos o especial</span></button>
     <div class="hm2"><button class="hm" data-go="comunidad"><b>Comunidad</b><span>Casos creados por otros detectives</span></button><button class="hm" data-go="creador"><b>Creador de casos</b><span>Diseña, comprueba y publica</span></button></div>
-    <div class="hm2"><button class="hm" data-go="stats"><b>Estadísticas</b><span>${n?`${n} caso${n>1?'s':''} resuelto${n>1?'s':''}`:'Tus tiempos y progreso'}</span></button><button class="hm" data-go="book"><b>Cuaderno</b><span>${nb?`${nb} caso${nb>1?'s':''} archivado${nb>1?'s':''}`:'Tus casos cerrados'}</span></button></div>
-    <div class="hm2"><button class="hm" data-go="style"><b>Estilo</b><span>${esc((THEMES_UI.find(x=>x[0]===window.MTHEME)||THEMES_UI[0])[1])}</span></button><button class="hm" data-go="rules"><b>Reglas</b><span>Cómo se juega</span></button></div>
+    <div class="hm2"><button class="hm nbk" data-go="book" aria-label="Cuaderno de detective"><i class="nbk-sp" aria-hidden="true"></i><span class="nbk-lb"><small>Cuaderno de</small><b>detective</b><span>${nb?`${nb} caso${nb>1?'s':''}`:'Vacío'}</span></span><i class="nbk-el" aria-hidden="true"></i></button><button class="hm hopt" data-go="opts"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M10.3 2h3.4l.5 2.6 1.6.7 2.2-1.5 2.4 2.4-1.5 2.2.7 1.6 2.6.5v3.4l-2.6.5-.7 1.6 1.5 2.2-2.4 2.4-2.2-1.5-1.6.7-.5 2.6h-3.4l-.5-2.6-1.6-.7-2.2 1.5-2.4-2.4 1.5-2.2-.7-1.6L2 13.7v-3.4l2.6-.5.7-1.6-1.5-2.2 2.4-2.4 2.2 1.5 1.6-.7zM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/></svg>Opciones</b><span>Estilo, reglas, estadísticas e idioma</span></button></div>
   </nav></div>
   <div><div class="board frame">${boardSVG(demo,demo.pos,{big:true})}</div><p class="democap">Un caso resuelto: hay una sola persona en cada fila (1–6) y en cada columna (A–F). El asesino es quien está a solas con el cadáver en su habitación.</p></div></div>`;
   bindDetChip();
@@ -2676,6 +2743,13 @@ function go(view,arg,push=true){if(push)sheetStack.push([view,arg]);const back=s
     <div class="tools"><button class="btn pri big" data-lv="${arg}">Comenzar ▶</button></div>`,back)}
   else if(view==='daily'){const st=loadStats(),di=dailyInfo(),done=st.daily[di.key];
     sheet('Caso del día',`<div class="lv daily"><small>El mismo para todos</small><b>${di.label}</b><span>${esc(di.what)}</span>${done?`<p class="done">Resuelto en ${clock(done.t)}${done.h?` con ${done.h} pista${done.h>1?'s':''}`:' sin pistas'}.</p>`:''}<div class="tools"><button class="btn pri" data-daily>${done?'Volver a jugar':'Jugar el caso de hoy'}</button><button class="btn" data-rank>Ranking</button></div><p class="note">Cada día, un lugar y un estilo distintos: bosque, aldea, ciudad, puerto, cementerio o feria, casi siempre con uno de los estilos que solo aparecen aquí. Se resuelve en 5–10 minutos. Los viernes hay testigo, los sábados pistas físicas y los domingos arma del crimen.</p></div>`,back)}
+  else if(view==='opts'){const st=loadStats(),n=st.solved.length,lg=LANGS.find(x=>x[0]===langNow())||LANGS[0];
+    sheet('Opciones',`<div class="menu">
+    <button class="hm" data-go="style"><b>Estilo ›</b><span>${esc((THEMES_UI.find(x=>x[0]===store.get(THEME_K,'clasico'))||THEMES_UI[0])[1])}</span></button>
+    <button class="hm" data-go="rules"><b>Reglas ›</b><span>Cómo se juega, controles y códigos</span></button>
+    <button class="hm" data-go="stats"><b>Estadísticas ›</b><span>${n?`${n} caso${n>1?'s':''} resuelto${n>1?'s':''} · tiempos y progreso`:'Tus tiempos y progreso'}</span></button>
+    <button class="hm" data-go="lang"><b>Idioma ›</b><span>${lg[1]}</span></button></div>`,back)}
+  else if(view==='lang')sheet('Idioma',`<div class="menu">${LANGS.map(([k,n,d,ok])=>`<button class="hm lg${langNow()===k?' on':''}" data-lang="${k}" aria-pressed="${langNow()===k}"${ok?'':' disabled'}><b>${n}${langNow()===k?' ✓':''}</b><span>${ok?d:'Próximamente'}</span></button>`).join('')}</div><p class="note">De momento Murdoku solo está en español. El inglés, el portugués y el italiano llegarán más adelante.</p>`,back);
   else if(view==='style')sheet('Estilo del juego',`<div class="stg">${THEMES_UI.map(([k,n,d,c])=>`<button data-theme="${k}" class="${window.MTHEME===k?'on':''}" aria-pressed="${window.MTHEME===k}"><span class="sw">${c.map(x=>`<i style="background:${x}"></i>`).join('')}</span><b>${n}</b><span>${d}</span></button>`).join('')}</div>`,back);
   else if(view==='rules')sheet('Cómo se juega',`<div class="story">${rulesHTML()}<p>Las mecánicas especiales (arma, mentiroso, contrarreloj, testigo, pistas físicas, coartadas y «una hora antes») se explican al empezar cada caso que las incluya.</p></div>
     <h3 class="sec">Controles en el plano</h3><div class="story"><ul>
@@ -2707,7 +2781,8 @@ $('#mbox').addEventListener('click',e=>{
   if(e.target.closest('[data-back]')){sheetStack.pop();const[v,a]=sheetStack[sheetStack.length-1];go(v,a,false);return}
   const g=e.target.closest('[data-go]');if(g){go(g.dataset.go,g.dataset.arg);return}
   const t=e.target.closest('[data-mod]');if(t&&!t.disabled){const ns=t.dataset.set==='n',M=ns?modsN():mods();M[t.dataset.mod]=!M[t.dataset.mod];store.set(ns?MODS_N:MODS_K,M);t.classList.toggle('on',M[t.dataset.mod]);t.setAttribute('aria-pressed',M[t.dataset.mod]);return}
-  const th=e.target.closest('[data-theme]');if(th){applyTheme(th.dataset.theme);start();sheetStack=[];go('style');return}
+  const th=e.target.closest('[data-theme]');if(th){const stk=sheetStack.slice();applyTheme(th.dataset.theme);start();sheetStack=stk.length?stk:[['style']];go('style',undefined,false);return}
+  const lg=e.target.closest('[data-lang]');if(lg&&!lg.disabled){store.set(LANG_K,lg.dataset.lang);sheetStack.pop();const[v,a]=sheetStack[sheetStack.length-1]||['opts'];go(v,a,false);return}
   const M=mods(),lv=e.target.closest('[data-lv]');if(lv){const k=lv.dataset.lv,MN=modsN(),o={relax:M.relax};LV_MECH[k].forEach(m=>{if(MN[m])o[m]=true});closeSheet();guardNew(()=>newGame(k,undefined,o));return}
   if(e.target.closest('[data-code]')){if(/^\s*com/i.test($('#codeIn').value)){const v=comNorm($('#codeIn').value);if(!COM_RE.test(v)){$('#codeErr').textContent='Los casos de la comunidad tienen un código como COM-7F3K.';return}closeSheet();comOpen(v);return}const r=parseCode($('#codeIn').value);if(r.err){$('#codeErr').textContent=r.err;return}
     closeSheet();guardNew(()=>{applyTheme(r.theme,false);newGame(r.diff,r.sc,{...r.opts,seed:r.seed,code:r.code,relax:M.relax})});return}
@@ -3222,6 +3297,8 @@ function notebookScreen(){
     if(t.closest('#bRec'))recoveryBox()};
   $('#bBack').onclick=start;scrollTo(0,0)}
 /* ---------- estilos visuales ---------- */
+/* idiomas: de momento solo español; los demás se activarán al traducir el juego */
+const LANG_K='murdoku-idioma',LANGS=[['es','Español','El idioma del juego',1],['en','English','',0],['pt','Português','',0],['it','Italiano','',0]],langNow=()=>{const l=store.get(LANG_K,'es');return LANGS.some(x=>x[0]===l&&x[3])?l:'es'};
 const THEME_K='murdoku-theme',THEMES_UI=[['clasico','Clásico','Biblioteca victoriana: pergamino, oro y retratos en sepia',['#17241d','#e8c766','#f3e8cf']],['noir','Cine negro','Gabardinas, pósits, polaroids e hilo rojo',['#121418','#c0392b','#f2e27d']],['cozy','Pastel','Colores pastel, dibujos amables y letra redonda',['#f3e9ee','#e8813a','#5b8fd6']],['cyber','Cyberpunk','Neón, implantes y lluvia ácida en la ciudad',['#070a12','#00e5ff','#ff2a6d']],['retro','Retro 80','Recreativas, cartuchos, cintas VHS y sintetizadores',['#120626','#ff4fd8','#ffd23f']],['pixel','Pixel 16 bits','Aventura gráfica de los 90: sprites, paleta limitada y verbos',['#262b44','#feae34','#63c74d']],['acuarela','Acuarela','Papel de algodón, manchas de color suave y trazo a pincel',['#f6f0e6','#c0504d','#8fb8cf']]];
 function applyTheme(t,keep=true){t=THEMES_UI.some(x=>x[0]===t)||(!keep&&DAILY_STYLES.includes(t))?t:'clasico';window.MTHEME=t;document.body.className='t-'+t;setBoardTheme(t);if(keep)store.set(THEME_K,t)}
 applyTheme(store.get(THEME_K,'clasico'));

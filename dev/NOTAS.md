@@ -280,10 +280,18 @@ Coartadas, «una hora antes» y contrarreloj, en `mecanicas.js` (última parte, 
   - La comunidad muestra el plano real sin peones, cadáver ni arma (`comThumbs`, `comThSVG`, `comCase(raw,true)` sanea sin resolver).
   - En GitHub la lista no trae el caso completo, así que cada miniatura se pide al verse, de dos en dos (`comFetch`).
 
+## Portada: Opciones y cuaderno (9-12-2026)
+
+- La portada tiene ahora: Caso del día, Nuevo caso, Comunidad | Creador de casos, Cuaderno | Opciones. Estilo, Reglas y Estadísticas ya no están en la portada: van dentro de **Opciones** (`go('opts')` en ui.js, por este orden: Estilo, Reglas, Estadísticas, Idioma).
+- **Idioma** (`go('lang')`): marcador de posición para la traducción. `LANGS` (junto a `THEMES_UI` en ui.js) = `[código, nombre, descripción, disponible]`; solo `es` está disponible, inglés, portugués e italiano salen desactivados con «Próximamente». La elección se guarda en `murdoku-idioma` (`LANG_K`, `langNow()`), aunque todavía no cambia nada. Al traducir, poner su cuarto campo a 1.
+- Al cambiar de estilo dentro de Opciones se conserva la pila de ventanas (el «‹ Volver» sigue llevando a Opciones).
+- **Botón del cuaderno** (`.hm.nbk`, con `.nbk-sp` lomo o espiral, `.nbk-lb` etiqueta y `.nbk-el` goma): tiene forma de cuaderno y cambia con el estilo. CSS al final de la cabecera de `dev/murdoku.html` (bloque «botón Cuaderno de detective»): clásico = piel granate con filete dorado y cinta; cine negro = libreta negra con goma, etiqueta mecanografiada y sello «CONFIDENCIAL»; pastel = espiral a lunares con cinta adhesiva; cyberpunk = tableta de datos con pantalla de neón; retro 80 = carpesano de neón con rejilla y cierre; pixel = cuaderno de 16 bits; acuarela = cuaderno de bocetos con manchas. Los estilos del diario usan el genérico de piel marrón (la portada siempre se ve con el estilo propio).
+- No toca el motor ni el dibujo: los dos primeros `<script>` salen idénticos.
+
 ## Ideas y decisiones pendientes
 
 - **Semana de prueba:** desde el 8-12-2026 el usuario prueba el juego una semana para ver si le falta algo. Hasta entonces, solo arreglos y mejoras que pida.
-- **Idiomas:** inglés, portugués e italiano, al final del proyecto y después de la semana de prueba. Es una tarea grande: textos de la interfaz, plantillas de declaraciones con género y artículos, nombres, historias y frases del generador. Se hará en varios chats con un plan previo. Las frases del generador forman parte del caso, así que habrá que decidir cómo se traducen sin cambiar los códigos.
+- **Idiomas:** inglés, portugués e italiano, al final del proyecto y después de la semana de prueba. Ya existe el selector en Opciones (ver «Portada: Opciones y cuaderno»). Es una tarea grande: textos de la interfaz, plantillas de declaraciones con género y artículos, nombres, historias y frases del generador. Se hará en varios chats con un plan previo. Las frases del generador forman parte del caso, así que habrá que decidir cómo se traducen sin cambiar los códigos.
 - **Nombre:** «Murdoku» existe como marca (hay libros y una solicitud de marca en EE. UU. de marzo de 2026). Al usuario le gusta **Kuadricidio**, pero no ha decidido nada y no hay que renombrar sin que lo pida. Si se renombra: título del artefacto, `<title>`, logo, manifest, textos y avisos de la portada. Las claves de `localStorage` se quedan como están para no perder datos.
 
 ## Pruebas

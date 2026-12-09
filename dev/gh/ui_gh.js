@@ -428,8 +428,7 @@ function start(){{const own=store.get(THEME_K,'clasico');if(window.MTHEME&&windo
     <button class="hm big daily-hm" data-go="daily"><b>Caso del día${done?' <i class="ok">resuelto</i>':''}</b><span class="teaser">Hoy: ${esc(di.teaser)}${di.mech?` · ${esc(di.mech)}`:''}.</span><span>${esc(di.label)} · el mismo para todos, con ranking</span></button>
     <button class="hm" data-go="new"><b>Nuevo caso</b><span>Normal, por capítulos o especial</span></button>
     <div class="hm2"><button class="hm" data-go="comunidad"><b>Comunidad</b><span>Casos creados por otros detectives</span></button><button class="hm" data-go="creador"><b>Creador de casos</b><span>Diseña, comprueba y publica</span></button></div>
-    <div class="hm2"><button class="hm" data-go="stats"><b>Estadísticas</b><span>${n?`${n} caso${n>1?'s':''} resuelto${n>1?'s':''}`:'Tus tiempos y progreso'}</span></button><button class="hm" data-go="book"><b>Cuaderno</b><span>${nb?`${nb} caso${nb>1?'s':''} archivado${nb>1?'s':''}`:'Tus casos cerrados'}</span></button></div>
-    <div class="hm2"><button class="hm" data-go="style"><b>Estilo</b><span>${esc((THEMES_UI.find(x=>x[0]===window.MTHEME)||THEMES_UI[0])[1])}</span></button><button class="hm" data-go="rules"><b>Reglas</b><span>Cómo se juega</span></button></div>
+    <div class="hm2"><button class="hm nbk" data-go="book" aria-label="Cuaderno de detective"><i class="nbk-sp" aria-hidden="true"></i><span class="nbk-lb"><small>Cuaderno de</small><b>detective</b><span>${nb?`${nb} caso${nb>1?'s':''}`:'Vacío'}</span></span><i class="nbk-el" aria-hidden="true"></i></button><button class="hm hopt" data-go="opts"><b><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M10.3 2h3.4l.5 2.6 1.6.7 2.2-1.5 2.4 2.4-1.5 2.2.7 1.6 2.6.5v3.4l-2.6.5-.7 1.6 1.5 2.2-2.4 2.4-2.2-1.5-1.6.7-.5 2.6h-3.4l-.5-2.6-1.6-.7-2.2 1.5-2.4-2.4 1.5-2.2-.7-1.6L2 13.7v-3.4l2.6-.5.7-1.6-1.5-2.2 2.4-2.4 2.2 1.5 1.6-.7zM12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/></svg>Opciones</b><span>Estilo, reglas, estadísticas e idioma</span></button></div>
   </nav></div>
   <div><div class="board frame">${boardSVG(demo,demo.pos,{big:true})}</div><p class="democap">Un caso resuelto: hay una sola persona en cada fila (1–6) y en cada columna (A–F). El asesino es quien está a solas con el cadáver en su habitación.</p></div></div>`;
   bindDetChip();
@@ -465,6 +464,13 @@ function go(view,arg,push=true){if(push)sheetStack.push([view,arg]);const back=s
     <div class="tools"><button class="btn pri big" data-lv="${arg}">Comenzar ▶</button></div>`,back)}
   else if(view==='daily'){const st=loadStats(),di=dailyInfo(),done=st.daily[di.key];
     sheet('Caso del día',`<div class="lv daily"><small>El mismo para todos</small><b>${di.label}</b><span>${esc(di.what)}</span>${done?`<p class="done">Resuelto en ${clock(done.t)}${done.h?` con ${done.h} pista${done.h>1?'s':''}`:' sin pistas'}.</p>`:''}<div class="tools"><button class="btn pri" data-daily>${done?'Volver a jugar':'Jugar el caso de hoy'}</button><button class="btn" data-rank>Ranking</button></div><p class="note">Cada día, un lugar y un estilo distintos: bosque, aldea, ciudad, puerto, cementerio o feria, casi siempre con uno de los estilos que solo aparecen aquí. Se resuelve en 5–10 minutos. Los viernes hay testigo, los sábados pistas físicas y los domingos arma del crimen.</p></div>`,back)}
+  else if(view==='opts'){const st=loadStats(),n=st.solved.length,lg=LANGS.find(x=>x[0]===langNow())||LANGS[0];
+    sheet('Opciones',`<div class="menu">
+    <button class="hm" data-go="style"><b>Estilo ›</b><span>${esc((THEMES_UI.find(x=>x[0]===store.get(THEME_K,'clasico'))||THEMES_UI[0])[1])}</span></button>
+    <button class="hm" data-go="rules"><b>Reglas ›</b><span>Cómo se juega, controles y códigos</span></button>
+    <button class="hm" data-go="stats"><b>Estadísticas ›</b><span>${n?`${n} caso${n>1?'s':''} resuelto${n>1?'s':''} · tiempos y progreso`:'Tus tiempos y progreso'}</span></button>
+    <button class="hm" data-go="lang"><b>Idioma ›</b><span>${lg[1]}</span></button></div>`,back)}
+  else if(view==='lang')sheet('Idioma',`<div class="menu">${LANGS.map(([k,n,d,ok])=>`<button class="hm lg${langNow()===k?' on':''}" data-lang="${k}" aria-pressed="${langNow()===k}"${ok?'':' disabled'}><b>${n}${langNow()===k?' ✓':''}</b><span>${ok?d:'Próximamente'}</span></button>`).join('')}</div><p class="note">De momento Murdoku solo está en español. El inglés, el portugués y el italiano llegarán más adelante.</p>`,back);
   else if(view==='style')sheet('Estilo del juego',`<div class="stg">${THEMES_UI.map(([k,n,d,c])=>`<button data-theme="${k}" class="${window.MTHEME===k?'on':''}" aria-pressed="${window.MTHEME===k}"><span class="sw">${c.map(x=>`<i style="background:${x}"></i>`).join('')}</span><b>${n}</b><span>${d}</span></button>`).join('')}</div>`,back);
   else if(view==='rules')sheet('Cómo se juega',`<div class="story">${rulesHTML()}<p>Las mecánicas especiales (arma, mentiroso, contrarreloj, testigo, pistas físicas, coartadas y «una hora antes») se explican al empezar cada caso que las incluya.</p></div>
     <h3 class="sec">Controles en el plano</h3><div class="story"><ul>
@@ -496,7 +502,8 @@ $('#mbox').addEventListener('click',e=>{
   if(e.target.closest('[data-back]')){sheetStack.pop();const[v,a]=sheetStack[sheetStack.length-1];go(v,a,false);return}
   const g=e.target.closest('[data-go]');if(g){go(g.dataset.go,g.dataset.arg);return}
   const t=e.target.closest('[data-mod]');if(t&&!t.disabled){const ns=t.dataset.set==='n',M=ns?modsN():mods();M[t.dataset.mod]=!M[t.dataset.mod];store.set(ns?MODS_N:MODS_K,M);t.classList.toggle('on',M[t.dataset.mod]);t.setAttribute('aria-pressed',M[t.dataset.mod]);return}
-  const th=e.target.closest('[data-theme]');if(th){applyTheme(th.dataset.theme);start();sheetStack=[];go('style');return}
+  const th=e.target.closest('[data-theme]');if(th){const stk=sheetStack.slice();applyTheme(th.dataset.theme);start();sheetStack=stk.length?stk:[['style']];go('style',undefined,false);return}
+  const lg=e.target.closest('[data-lang]');if(lg&&!lg.disabled){store.set(LANG_K,lg.dataset.lang);sheetStack.pop();const[v,a]=sheetStack[sheetStack.length-1]||['opts'];go(v,a,false);return}
   const M=mods(),lv=e.target.closest('[data-lv]');if(lv){const k=lv.dataset.lv,MN=modsN(),o={relax:M.relax};LV_MECH[k].forEach(m=>{if(MN[m])o[m]=true});closeSheet();guardNew(()=>newGame(k,undefined,o));return}
   if(e.target.closest('[data-code]')){if(/^\s*com/i.test($('#codeIn').value)){const v=comNorm($('#codeIn').value);if(!COM_RE.test(v)){$('#codeErr').textContent='Los casos de la comunidad tienen un código como COM-7F3K.';return}closeSheet();comOpen(v);return}const r=parseCode($('#codeIn').value);if(r.err){$('#codeErr').textContent=r.err;return}
     closeSheet();guardNew(()=>{applyTheme(r.theme,false);newGame(r.diff,r.sc,{...r.opts,seed:r.seed,code:r.code,relax:M.relax})});return}
@@ -1011,6 +1018,8 @@ function notebookScreen(){
     if(t.closest('#bRec'))recoveryBox()};
   $('#bBack').onclick=start;scrollTo(0,0)}
 /* ---------- estilos visuales ---------- */
+/* idiomas: de momento solo español; los demás se activarán al traducir el juego */
+const LANG_K='murdoku-idioma',LANGS=[['es','Español','El idioma del juego',1],['en','English','',0],['pt','Português','',0],['it','Italiano','',0]],langNow=()=>{const l=store.get(LANG_K,'es');return LANGS.some(x=>x[0]===l&&x[3])?l:'es'};
 const THEME_K='murdoku-theme',THEMES_UI=[['clasico','Clásico','Biblioteca victoriana: pergamino, oro y retratos en sepia',['#17241d','#e8c766','#f3e8cf']],['noir','Cine negro','Gabardinas, pósits, polaroids e hilo rojo',['#121418','#c0392b','#f2e27d']],['cozy','Pastel','Colores pastel, dibujos amables y letra redonda',['#f3e9ee','#e8813a','#5b8fd6']],['cyber','Cyberpunk','Neón, implantes y lluvia ácida en la ciudad',['#070a12','#00e5ff','#ff2a6d']],['retro','Retro 80','Recreativas, cartuchos, cintas VHS y sintetizadores',['#120626','#ff4fd8','#ffd23f']],['pixel','Pixel 16 bits','Aventura gráfica de los 90: sprites, paleta limitada y verbos',['#262b44','#feae34','#63c74d']],['acuarela','Acuarela','Papel de algodón, manchas de color suave y trazo a pincel',['#f6f0e6','#c0504d','#8fb8cf']]];
 function applyTheme(t,keep=true){t=THEMES_UI.some(x=>x[0]===t)||(!keep&&DAILY_STYLES.includes(t))?t:'clasico';window.MTHEME=t;document.body.className='t-'+t;setBoardTheme(t);if(keep)store.set(THEME_K,t)}
 applyTheme(store.get(THEME_K,'clasico'));
