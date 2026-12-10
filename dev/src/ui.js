@@ -126,7 +126,7 @@ const mods=()=>({weapon:false,liar:false,narr:true,reloj:false,relax:false,...st
 /* ---------- partida guardada (en este navegador) ---------- */
 const SAVE_K='murdoku-save-v1';
 const strip=c=>{const o={...c};delete o._ok;return o};
-function saveGame(){if(!G||!S||S.done||G.test)return;const g={...G,clues:G.clues.map(strip),reserve:G.reserve.map(strip)};delete g.free;
+function saveGame(){if(!G||!S||S.done||G.test||G.tut)return;const g={...G,clues:G.clues.map(strip),reserve:G.reserve.map(strip)};delete g.free;
   store.set(SAVE_K,{v:1,G:g,at:Date.now(),S:{place:S.place,marks:[...S.marks],notes:[...S.notes],struck:G.clues.map((c,i)=>S.struck.has(c)?i:-1).filter(i=>i>=0),hints:S.hints,dd:S.dd,wrong:S.wrong,el:S.paused?0:Math.floor((Date.now()-S.t0)/1000),flag:S.flag,dead:S.dead||[],paused:!!S.paused}})}
 function clearSave(){try{localStorage.removeItem(SAVE_K)}catch(e){}}
 const getSave=()=>{const s=store.get(SAVE_K,null);return s&&s.G&&s.S?s:null};
@@ -402,13 +402,14 @@ function statsScreen(){
 
 /* ---------- inicio ---------- */
 function start(){{const own=store.get(THEME_K,'clasico');if(window.MTHEME&&window.MTHEME!==own)applyTheme(own)}
-  S=null;G=null;clearInterval(window.__mt);closeSheet();
+  S=null;G=null;clearInterval(window.__mt);closeSheet();tutEnd();
   const demo=generate('facil',20261129),st=loadStats(),di=dailyInfo(),done=st.daily[di.key],n=st.solved.length,sv=getSave(),nb=store.get(BOOK_K,[]).length;
   const contHTML=(()=>{if(!sv)return'';const tot=sv.S.place.length,put=sv.S.place.filter(i=>i>=0).length;
     return`<div class="lv cont"><small>Caso sin terminar</small><b>${esc(saveTitle(sv.G))}</b><span>${put} de ${tot} colocados · ${clock(sv.S.el)}${sv.S.hints+sv.S.dd?` · ${sv.S.hints+sv.S.dd} pista${sv.S.hints+sv.S.dd>1?'s':''}`:''}</span><div class="tools" id="contT"><button class="btn pri" id="bCont">Continuar</button><button class="btn" id="bDisc">Descartar</button></div></div>`})();
   $('#app').innerHTML=`<header class="hh"><div class="brand"><svg viewBox="0 0 64 64" aria-hidden="true"${window.MTHEME==='pixel'?' class="pxa"':''}><circle cx="26" cy="26" r="17" fill="rgba(200,230,255,.18)" stroke="#e8c766" stroke-width="5"/><circle cx="26" cy="26" r="11" fill="none" stroke="rgba(232,199,102,.4)" stroke-width="1.5"/><path d="M39 39l17 17" stroke="#e8c766" stroke-width="7" stroke-linecap="round"/><path d="M39 39l17 17" stroke="#6b4e16" stroke-width="2.5" stroke-linecap="round"/><path d="M18 20q4-5 10-5" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round" opacity=".7"/></svg><div><h1 class="logo">Murdoku<span class="lcur" aria-hidden="true">_</span><svg viewBox="${window.MTHEME==='pixel'?'4 6 62 54':'4 12 52 42'}" aria-hidden="true" class="lcorpse">${corpse(window.MTHEME==='clasico'?'#e8c766':window.MTHEME==='pixel'?'#c0cbdc':'#ece6df')}</svg></h1><p class="tag">Casos de asesinato resueltos por deducción</p></div></div>${detChip()}</header><div class="tape" aria-hidden="true">ESCENA DEL CRIMEN · NO PASAR · ESCENA DEL CRIMEN · NO PASAR · ESCENA DEL CRIMEN · NO PASAR · ESCENA DEL CRIMEN</div>
   <div class="hero"><div><p class="intro">Cada partida es un caso nuevo: una casa con sus habitaciones y muebles, un cadáver y varios sospechosos con sus declaraciones. Sitúa a todos en el plano y señala al asesino.</p>
   ${contHTML}
+  ${!n&&!store.get(TUT_K,0)&&!sv?`<button class="hm tuthm" data-tut><b>${TUT_TXT.homeBtn}</b><span>${TUT_TXT.homeSub}</span></button>`:''}
   <nav class="hmenu" aria-label="Menú principal">
     <button class="hm big daily-hm" data-go="daily"><b>Caso del día${done?' <i class="ok">resuelto</i>':''}</b><span class="teaser">Hoy: ${esc(di.teaser)}${di.mech?` · ${esc(di.mech)}`:''}.</span><span>${esc(di.label)} · el mismo para todos, con ranking</span></button>
     <button class="hm" data-go="new"><b>Nuevo caso</b><span>Normal, por capítulos o especial</span></button>
@@ -428,7 +429,7 @@ let sheetStack=[];
 function sheet(title,body,back){$('#mbox').innerHTML=`<div class="shh">${back?'<button class="btn sm" data-back aria-label="Volver">‹ Volver</button>':''}<h2>${title}</h2><button class="btn sm x" data-close aria-label="Cerrar">✕</button></div>${body}`;$('#modal').classList.add('open','sheet');$('#mbox').scrollTop=0}
 function closeSheet(){const m=$('#modal');if(m&&m.classList.contains('sheet')){m.classList.remove('open','sheet')}sheetStack=[]}
 function go(view,arg,push=true){if(push)sheetStack.push([view,arg]);const back=sheetStack.length>1;
-  if(view==='new')sheet('Nuevo caso',`<h3 class="sec">Normal</h3><div class="menu">${['facil','medio','dificil'].map(k=>{const c=CFG[k];return`<button class="hm" data-go="lv" data-arg="${k}"><b>${c.label} ›</b><span>${c.N}×${c.N} · ${c.N-1} sospechosos · ${c.K} habitaciones${c.given?' · cadáver a la vista':' · hay que localizar el cadáver'}</span></button>`}).join('')}
+  if(view==='new')sheet('Nuevo caso',`<h3 class="sec">${TUT_TXT.menuSec}</h3><div class="menu"><button class="hm" data-tut><b>${TUT_TXT.menuBtn}</b><span>${TUT_TXT.menuSub}</span></button></div><h3 class="sec">Normal</h3><div class="menu">${['facil','medio','dificil'].map(k=>{const c=CFG[k];return`<button class="hm" data-go="lv" data-arg="${k}"><b>${c.label} ›</b><span>${c.N}×${c.N} · ${c.N-1} sospechosos · ${c.K} habitaciones${c.given?' · cadáver a la vista':' · hay que localizar el cadáver'}</span></button>`}).join('')}
     ${tgH('relax','Modo relajado','Sin cronómetro ni prisas (no se aplica al caso del día ni a la contrarreloj)')}</div>
     <h3 class="sec">Historias</h3><div class="menu"><button class="hm" data-chap><b>Caso por capítulos</b><span>Tres noches en Blackwood Hall: el culpable de cada noche aparece muerto a la mañana siguiente.</span></button>
     <button class="hm" data-go="code"><b>Introducir código ›</b><span>Abre un expediente concreto, como HOM-ME-1947-00014, con su estilo.</span></button>
@@ -457,7 +458,7 @@ function go(view,arg,push=true){if(push)sheetStack.push([view,arg]);const back=s
     <button class="hm" data-go="lang"><b>Idioma ›</b><span>${lg[1]}</span></button></div>`,back)}
   else if(view==='lang')sheet('Idioma',`<div class="menu">${LANGS.map(([k,n,d,ok])=>`<button class="hm lg${langNow()===k?' on':''}" data-lang="${k}" aria-pressed="${langNow()===k}"${ok?'':' disabled'}><b>${n}${langNow()===k?' ✓':''}</b><span>${ok?d:'Próximamente'}</span></button>`).join('')}</div><p class="note">De momento Murdoku solo está en español. El inglés, el portugués y el italiano llegarán más adelante.</p>`,back);
   else if(view==='style')sheet('Estilo del juego',`<div class="stg">${THEMES_UI.map(([k,n,d,c])=>`<button data-theme="${k}" class="${window.MTHEME===k?'on':''}" aria-pressed="${window.MTHEME===k}"><span class="sw">${c.map(x=>`<i style="background:${x}"></i>`).join('')}</span><b>${n}</b><span>${d}</span></button>`).join('')}</div>`,back);
-  else if(view==='rules')sheet('Cómo se juega',`<div class="story">${rulesHTML()}<p>Las mecánicas especiales (arma, mentiroso, contrarreloj, testigo, pistas físicas, coartadas y «una hora antes») se explican al empezar cada caso que las incluya.</p></div>
+  else if(view==='rules')sheet('Cómo se juega',`<div class="tools"><button class="btn pri" data-tut>${TUT_TXT.rulesBtn}</button></div><div class="story">${rulesHTML()}<p>Las mecánicas especiales (arma, mentiroso, contrarreloj, testigo, pistas físicas, coartadas y «una hora antes») se explican al empezar cada caso que las incluya.</p></div>
     <h3 class="sec">Controles en el plano</h3><div class="story"><ul>
     <li><b>Empezar:</b> al abrir un caso el reloj está parado y las declaraciones, ocultas. Lee la historia con calma y pulsa «Empezar la investigación». Si sales antes, el caso sigue sin empezar al volver.</li>
     <li><b>Tocar una casilla</b> abre su menú: colocar a un sospechoso (o el arma), añadir notas con las iniciales de quien podría estar allí, o marcarla como vacía con una X.</li>
@@ -480,7 +481,7 @@ function go(view,arg,push=true){if(push)sheetStack.push([view,arg]);const back=s
   else if(view==='creador'){closeSheet();creadorHome()}
   else if(view==='comunidad'){closeSheet();comHome()}
   else if(view==='book'){closeSheet();notebookScreen()}}
-$('#app').addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g&&g.closest('.hmenu')){sheetStack=[];go(g.dataset.go,g.dataset.arg)}});
+$('#app').addEventListener('click',e=>{if(e.target.closest('[data-tut]')){tutStart();return}const g=e.target.closest('[data-go]');if(g&&g.closest('.hmenu')){sheetStack=[];go(g.dataset.go,g.dataset.arg)}});
 $('#mbox').addEventListener('click',e=>{
   if(!$('#modal').classList.contains('sheet'))return;
   if(e.target.closest('[data-close]')){closeSheet();return}
@@ -492,6 +493,7 @@ $('#mbox').addEventListener('click',e=>{
   const M=mods(),lv=e.target.closest('[data-lv]');if(lv){const k=lv.dataset.lv,MN=modsN(),o={relax:M.relax};LV_MECH[k].forEach(m=>{if(MN[m])o[m]=true});closeSheet();guardNew(()=>newGame(k,undefined,o));return}
   if(e.target.closest('[data-code]')){if(/^\s*com/i.test($('#codeIn').value)){const v=comNorm($('#codeIn').value);if(!COM_RE.test(v)){$('#codeErr').textContent='Los casos de la comunidad tienen un código como COM-7F3K.';return}closeSheet();comOpen(v);return}const r=parseCode($('#codeIn').value);if(r.err){$('#codeErr').textContent=r.err;return}
     closeSheet();guardNew(()=>{applyTheme(r.theme,false);newGame(r.diff,r.sc,{...r.opts,seed:r.seed,code:r.code,relax:M.relax})});return}
+  if(e.target.closest('[data-tut]')){closeSheet();tutStart();return}
   if(e.target.closest('[data-chap]')){closeSheet();guardNew(()=>newGame('medio','blackwood',{chap:true,relax:M.relax}));return}
   const s=e.target.closest('[data-start]');if(s){closeSheet();guardNew(()=>newGame('agatha',s.dataset.start,{weapon:M.weapon,liar:M.liar,reloj:M.reloj,relax:M.relax,wit:M.wit,ev:M.ev,alibi:M.alibi,hora:M.hora}));return}
   if(e.target.closest('[data-daily]')){const di=dailyInfo();closeSheet();guardNew(()=>{applyTheme(di.theme,false);newGame(di.diff,di.scen,di.opts,di)});return}
@@ -610,7 +612,7 @@ function layout(){
   const story=CH&&CH.k>1?`${ord[CH.k-1]} noche. ${CH.k===2?'La tormenta no amaina y el puente sigue cortado.':'Es la última noche antes de que baje el río; mañana llegará la policía.'} Al amanecer, la puerta del cuarto donde habían encerrado a ${CH.prev} estaba entornada. Han encontrado ${dead}. Alguien temía lo que ${CH.prevG==='f'?'ella':'él'} pudiera contar. Por la tarde había llegado ${CH.newcomer}, empapad${CH.newG==='f'?'a':'o'} y sin saber nada. En la casa estaban ${listNames()}.`
     :CH?`Una tormenta ha cortado el único puente de Blackwood Hall y nadie podrá entrar ni salir en tres días. Esta noche, en plena cena, han encontrado ${dead}. En la casa estaban ${listNames()}. Algo te dice que no será el último crimen.`
     :sc&&sc.custom?sc.story(dead,listNames()):sc&&sc.out?outStory(dead):sc?sc.story(dead,listNames()):`Han encontrado ${dead}. En la casa estaban ${listNames()}. Sitúa a cada uno en el plano a partir de las declaraciones y descubre quién ${G.vg==='f'?'la':'lo'} mató.`;
-  const badges=[G.daily?'Caso del día':'',G.weapon?`Arma: ${G.weapon.name}`:'',G.opts.liar?'Hay una declaración falsa':'',G.opts.reloj?'Contrarreloj':'',G.witness?'Testigo ocular':'',G.evidence?'Pistas físicas':'',G.opts.alibi?'Coartadas':'',G.opts.hora?'Una hora antes':'',G.chapter?`Capítulo ${G.chapter.k} de ${G.chapter.n}`:'',G.opts.relax?'Modo relajado':''].filter(Boolean);
+  const badges=[G.daily?'Caso del día':'',G.weapon?`Arma: ${G.weapon.name}`:'',G.opts.liar?'Hay una declaración falsa':'',G.opts.reloj?'Contrarreloj':'',G.witness?'Testigo ocular':'',G.evidence?'Pistas físicas':'',G.opts.alibi?'Coartadas':'',G.opts.hora?'Una hora antes':'',G.chapter?`Capítulo ${G.chapter.k} de ${G.chapter.n}`:'',G.opts.relax&&!G.tut?'Modo relajado':'',G.tut?TUT_TXT.badge:''].filter(Boolean);
   const num=G.code?`<button class="ccode" id="bCode" title="Copiar el código">Exp. ${G.code}</button>`:'';
   $('#app').innerHTML=`<div class="top"><div><h1>${G.chapter?`Noche ${G.chapter.k} de ${G.chapter.n}`:G.daily&&sc?'Caso del día: '+sc.short:sc?sc.title:G.daily?'Caso del día':'Caso '+cfg.label.toLowerCase()}</h1><div class="case">${G.chapter?sc.title:sc&&sc.author?sc.author+(num?' · ':''):''}${G.chapter?'':G.daily?G.daily.label+' · '+num:num}${G.opts.relax?' · sin cronómetro':' · <span id="time">0:00</span>'}</div></div><button class="btn" id="bNew">Salir</button></div>
   <div class="story">${CH&&CH.k>1?recapHTML():''}<p>${esc(story)}</p>${CH&&CH.k>1?'<p><b>Manchas de sangre:</b> marcan dónde cayeron las víctimas de las noches anteriores. Se pueden pisar.</p>':''}${G.weapon?`<p>Falta el arma: <b>${esc(G.weapon.name)}</b>. Estaba en la sala del crimen, junto al asesino.</p>`:''}${G.opts.liar?'<p><b>Atención:</b> una de las declaraciones es falsa.</p>':''}${G.witness?`<p><b>Testigo:</b> ${esc(cap(G.witness.name))} estaba en ${cellTxt(G.witness.cell)} (la figura con el ojo). No cuenta como persona: no ocupa fila ni columna, pero nadie más pudo estar en su casilla.</p>`:''}${G.opts.hora?'<p><b>Una hora antes:</b> el crimen fue a las 23:00. Sabes dónde estaban algunos a las 22:00; en esa hora cada uno pudo quedarse en su habitación o pasar a una contigua (que comparta pared con ella).</p>':''}${G.evidence?'<p><b>Pistas físicas:</b> los indicios numerados del plano pertenecen cada uno a un único sospechoso. Descubre a quién por su retrato.</p>':''}${G.opts.reloj&&G.night?`<p><b>Día y noche:</b> en la abadía los días pasan, y cada amanecer trae un nuevo cadáver, y quien muere se lleva sus declaraciones. Cada muerte resta puntos; si mueren todos los inocentes, el asesino escapa.</p>`:''}${G.opts.reloj&&!G.night?`<p><b>Contrarreloj:</b> cada ${fmt(G.kiv)} el asesino vuelve a matar. Su cadáver aparece donde estaba y sus declaraciones se pierden con él: léelas mientras puedas. Cada muerte resta puntos. Si mueren todos los inocentes, escapa.</p>`:''}${badges.length?`<div class="badges">${badges.map(b=>`<span>${esc(b)}</span>`).join('')}</div>`:''}</div>
@@ -623,7 +625,7 @@ function layout(){
   <details class="rules leg"><summary>Muebles: cuáles se pueden pisar</summary><div class="legend"><b>Se puede pisar</b>${leg(o=>OB[o][3])}</div><div class="legend"><b>Bloquean la casilla</b>${leg(o=>!OB[o][3])}</div></details></div>
   <div><details class="rules"><summary>Reglas</summary>${rulesHTML()}</details><h2>Personas y declaraciones</h2><div class="people" id="people"></div></div></div>`;
   {const bc=$('#bCode');if(bc)bc.onclick=()=>{const t=G.code;const ok=()=>say('Código copiado: '+t);try{navigator.clipboard.writeText(t).then(ok,()=>say('Código: '+t))}catch(e){say('Código: '+t)}}}
-  $('#bNew').onclick=()=>{if(G.test){clearInterval(window.__mt);S=null;edBack();return}const com=!!G.com;saveGame();clearInterval(window.__mt);S=null;if(com)comHome();else start();scrollTo(0,0)};
+  $('#bNew').onclick=()=>{if(G.tut){tutQuit();return}if(G.test){clearInterval(window.__mt);S=null;edBack();return}const com=!!G.com;saveGame();clearInterval(window.__mt);S=null;if(com)comHome();else start();scrollTo(0,0)};
   $('#bClean').onclick=()=>{S.clean=!S.clean;const b=$('#bClean');b.textContent=S.clean?'Mostrar marcas':'Ocultar marcas';b.setAttribute('aria-pressed',S.clean);b.classList.toggle('on',S.clean);draw()};$('#bReset').onclick=resetBoard;$('#bUndo').onclick=undo;$('#bHint').onclick=()=>{if(S.paused){say('Pulsa «Empezar la investigación» para comenzar.',true);return}hintMenu()};$('#bCheck').onclick=()=>{if(S.paused){say('Pulsa «Empezar la investigación» para comenzar.',true);return}check()};
   const bp=$('#bPlay');if(bp)bp.onclick=startPlay;
   setupZoom();
@@ -833,7 +835,8 @@ function accuse(){
   $('#modal').classList.add('open');$('#mClose').onclick=()=>$('#modal').classList.remove('open');
   $('#mbox .acc').onclick=e=>{const b=e.target.closest('button');if(!b)return;const p=+b.dataset.p;
     if(p!==G.murderer){b.disabled=true;S.wrong++;return}
-    S.done=true;clearSave();
+    S.done=true;if(!G.test&&!G.tut)clearSave(); // la prueba del creador y el tutorial no borran el caso que haya a medias
+    if(G.tut){tutWin(p);return}
     if(G.test){edWin(p);return}
     if(G.chapter){chapterWin(p);return}
     if(G.com){comWin(p);return}

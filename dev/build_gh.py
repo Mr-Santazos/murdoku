@@ -35,7 +35,7 @@ def fin_funcion(s,i):
 
 u=open('src/ui.js').read()
 # creador.js va dentro del bloque principal de ui.js, justo antes del start() final
-k=u.index('\nstart();\n}\n');u=u[:k+1]+''.join(open('src/'+f).read() for f in ['creador.js','piezas.js','declaraciones.js','mecanicas.js','comunidad.js'])+u[k:]
+k=u.index('\nstart();\n}\n');u=u[:k+1]+''.join(open('src/'+f).read() for f in ['creador.js','piezas.js','declaraciones.js','mecanicas.js','comunidad.js','tutorial.js'])+u[k:]
 
 # ranking: la función rkEnv (Claude) se cambia por el bloque de la hoja de Google
 assert u.count('async function rkEnv(')==1
