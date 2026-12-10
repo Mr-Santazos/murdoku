@@ -957,6 +957,8 @@ body.t-acuarela .nb .nbc{--rl:rgba(125,111,120,.2);background:repeating-linear-g
 body.t-acuarela .nb .nbc::before{left:-7px;width:18px;background:repeating-linear-gradient(180deg,transparent 0 6px,#6d6070 6px 9px,transparent 9px 16px)}
 body.t-acuarela .nb .nbc,body.t-acuarela .nb .nbc h3,body.t-acuarela .nb .nbc b,body.t-acuarela .nb .nbc p{color:#3f3346}body.t-acuarela .nb .nbc small{color:#6d6070}
 body.t-acuarela .nb .nbp::before{background:rgba(214,120,110,.45)}
+/* favoritos de la comunidad borrados por su autor */
+.comgone{border-left:3px solid #c0392b;padding-left:8px;font-style:italic}
 </style>
 </head>
 <body>
@@ -3352,7 +3354,7 @@ function bookOpen(){const b=store.get(BOOK_K,[]);let e=G.code?b.filter(x=>x.code
   e.d=Date.now();G.bookId=e.id;store.set(BOOK_K,b.slice(-300))}
 function bookMark(st){const b=store.get(BOOK_K,[]),e=b.find(x=>x.id===G.bookId);if(e&&e.st!=='closed'){e.st=st;e.d=Date.now();store.set(BOOK_K,b)}}
 function favList(){const seen=new Set();return store.get(BOOK_K,[]).filter(x=>x.fav&&x.code&&!seen.has(x.code)&&seen.add(x.code)).map(x=>({code:x.code,title:x.title,d:x.d}))}
-let favT=null;function favSync(){if(!cloudFavs)return;clearTimeout(favT);favT=setTimeout(()=>cloudFavs.save(favList()).then(()=>{const e=$('#favSt');if(e)e.firstChild.textContent='Favoritos guardados en la nube. '},()=>{const e=$('#favSt');if(e)e.firstChild.textContent='No se han podido guardar en la nube; se reintentará. '}),800)}
+let favT=null;function favSync(){comFavTidy();if(!cloudFavs)return;clearTimeout(favT);favT=setTimeout(()=>cloudFavs.save(favList()).then(()=>{const e=$('#favSt');if(e)e.firstChild.textContent='Favoritos guardados en la nube. '},()=>{const e=$('#favSt');if(e)e.firstChild.textContent='No se han podido guardar en la nube; se reintentará. '}),800)}
 async function favPull(){if(!cloudFavs)return 0;let r;try{r=await cloudFavs.load()}catch(e){return-1}if(!Array.isArray(r))return 0;const b=store.get(BOOK_K,[]);let n=0;
   for(const f of r){if(!f||!f.code)continue;const has=b.filter(x=>x.code===f.code);if(has.length){if(!has.some(x=>x.fav)){has[has.length-1].fav=true;n++}}else{b.unshift({id:'f'+f.code,st:'saved',code:f.code,title:f.title||'Caso guardado',d:f.d||Date.now(),fav:true});n++}}
   if(n)store.set(BOOK_K,b);return n}
@@ -3378,7 +3380,7 @@ function nbFilterHTML(b){const sel=(k,l,opts)=>`<label><span>${l}</span><select 
 function recoveryBox(){if(!cloudFavs)return;const c=cloudFavs.code();$('#mbox').innerHTML=`<h2>Código de recuperación</h2><p>Si se borran los datos de este navegador o cambias de dispositivo, pega este código para recuperar tus favoritos y tu puesto en el ranking. Guárdalo en un lugar seguro y no lo compartas.</p><pre class="reccode">${c}</pre><div class="tools"><button class="btn" id="rCopy">Copiar</button></div><h3 class="sec">Recuperar desde otro dispositivo</h3><input id="recIn" class="codein" placeholder="Pega aquí tu código" autocomplete="off" spellcheck="false"><p class="cerr" id="recErr"></p><div class="tools"><button class="btn pri" id="rGo">Recuperar</button><button class="btn" id="rX">Cerrar</button></div>`;
   $('#modal').classList.add('open');$('#rX').onclick=()=>$('#modal').classList.remove('open');$('#rCopy').onclick=()=>{try{navigator.clipboard.writeText(c)}catch(e){}$('#rCopy').textContent='Copiado'};
   $('#rGo').onclick=async()=>{const ok=cloudFavs.restore($('#recIn').value);if(!ok){$('#recErr').textContent='Ese código no es válido.';return}$('#recErr').textContent='Recuperando…';const n=await favPull();$('#modal').classList.remove('open');window.__favPulled=1;say(n<0?'No se ha podido conectar con la nube.':`Recuperado. ${n} favorito${n===1?'':'s'} nuevo${n===1?'':'s'}.`);notebookScreen()}}
-function notebookScreen(){
+function notebookScreen(){comFavTidy();
   S=null;G=null;clearInterval(window.__mt);
   if(cloudFavs&&!window.__favPulled){window.__favPulled=1;favPull().then(n=>{if(n>0)notebookScreen()})}
   {const bb=store.get(BOOK_K,[]);let ch=0;bb.forEach((x,i)=>{if(!x.id){x.id='n'+i.toString(36)+(x.d||0).toString(36);ch=1}});const ids=new Set();bb.forEach((x,i)=>{if(ids.has(x.id)){x.id+='d'+i;ch=1}ids.add(x.id)});{const rank=x=>({closed:3,lost:2}[x.st||'closed']||1),best={};bb.forEach(x=>{if(!x.code)return;const k=x.code,o=best[k];if(!o||rank(x)>rank(o)||(rank(x)===rank(o)&&(x.d||0)>(o.d||0)))best[k]=x});
@@ -3392,7 +3394,7 @@ function notebookScreen(){
   <div class="nb">${(()=>{const sv=getSave(),cur=sv&&sv.G&&sv.G.bookId,L=b.filter(nbMatch).filter(x=>nbF==='all'||(nbF==='fav'?x.fav:nbF==='open'?(x.st==='open'||x.st==='lost'||x.st==='saved'):(x.st||'closed')==='closed'));
     if(!L.length)return`<div class="story"><p>${Object.values(nbQ).some(Boolean)?'Ningún caso coincide con los filtros.':nbF==='fav'?'Marca con la estrella los casos que quieras guardar.':nbF==='open'?'No tienes casos abiertos.':'Todavía no has cerrado ningún caso. Cada vez que atrapes a un culpable, su ficha quedará archivada aquí.'}</p></div>`;
     return L.map((x,k)=>{const st=x.st||'closed',closed=st==='closed',dt=new Date(x.d).toLocaleDateString('es-ES',{day:'numeric',month:'long',year:'numeric'});
-      const tools=`<div class="nbtools">${x.code?`<button class="ccode" data-cp="${esc(x.code)}" title="Copiar el código">Exp. ${esc(x.code)}</button>`:''}<button class="star${x.fav?' on':''}" data-fav="${esc(x.id)}" ${x.code?'':'disabled'} aria-label="Favorito" title="${x.code?'Guardar en favoritos':'Este caso no tiene código'}">${x.fav?'★':'☆'}</button>${st!=='closed'&&cur===x.id?`<button class="btn" data-cont>Continuar</button>`:x.code?`<button class="btn" data-play="${esc(x.code)}">${closed?'Jugar de nuevo':'Reabrir'}</button>`:''}</div>`;
+      const tools=`${x.fav&&x.code&&comGone(x.code)?'<p class="nbm comgone">⚠ Su autor lo ha quitado de la comunidad. Lo conservas mientras esté en favoritos.</p>':''}<div class="nbtools">${x.code?`<button class="ccode" data-cp="${esc(x.code)}" title="Copiar el código">Exp. ${esc(x.code)}</button>`:''}<button class="star${x.fav?' on':''}" data-fav="${esc(x.id)}" ${x.code?'':'disabled'} aria-label="Favorito" title="${x.code?'Guardar en favoritos':'Este caso no tiene código'}">${x.fav?'★':'☆'}</button>${st!=='closed'&&cur===x.id?`<button class="btn" data-cont>Continuar</button>`:x.code?`<button class="btn" data-play="${esc(x.code)}">${closed?'Jugar de nuevo':'Reabrir'}</button>`:''}</div>`;
       if(!closed)return`<article class="nbc open"><div class="nbp"><div class="nbq">?</div><span class="stamp">${st==='lost'?'Huyó':st==='saved'?'Guardado':'Abierto'}</span></div><div class="nbt"><small>${dt}${x.diff?' · '+esc(x.sc?'Especial':x.diff):''}</small><h3>${esc(x.title)}</h3><p>${st==='lost'?'El asesino acabó con todos antes de que lo detuvieras.':st==='saved'?(x.com||/^COM-/.test(x.code)?'Caso de la comunidad guardado para jugarlo cuando quieras.':'Caso recuperado de tus favoritos.'):'Caso abierto · sin resolver.'}</p>${tools}</div></article>`;
       return`<article class="nbc"><div class="nbp">${polaroid({...x.who,tag:x.who.tag,av:x.who.av},k)}<span class="stamp">Culpable</span></div><div class="nbt"><small>${dt} · ${esc(x.sc?'Especial':x.diff)}</small><h3>${esc(x.title)}</h3>
     <p><b>${esc(x.who.name)}</b> mató ${/^el /i.test(x.victim)?'al '+esc(x.victim.slice(3)):'a '+esc(x.victim)} en ${esc(x.place)}${x.weapon?` con ${esc(x.weapon)}`:''}.</p><p class="mot">Móvil: ${esc(x.motive)}.</p>${x.brain?`<p class="nbm">Quien movía los hilos: <b>${esc(x.brain)}</b>${x.found?' · descubierto por ti':''}</p>`:''}
@@ -3402,7 +3404,7 @@ function notebookScreen(){
   $('#nbw').onclick=e=>{const t=e.target;if(t.closest('[data-nbclr]')){nbQ={tipo:'',dif:'',mec:'',est:''};notebookScreen();return}
     const f=t.closest('[data-nbf]');if(f){nbF=f.dataset.nbf;notebookScreen();return}
     const cp=t.closest('[data-cp]');if(cp){const c=cp.dataset.cp;try{navigator.clipboard.writeText(c).then(()=>say('Código copiado: '+c),()=>say('Código: '+c))}catch(e){say('Código: '+c)}return}
-    const fv=t.closest('[data-fav]');if(fv&&!fv.disabled){const bb=store.get(BOOK_K,[]),e=bb.find(x=>x.id===fv.dataset.fav);if(e){const on=!e.fav;bb.forEach(x=>{if(x.code===e.code)x.fav=on});store.set(BOOK_K,bb);favSync();notebookScreen()}return}
+    const fv=t.closest('[data-fav]');if(fv&&!fv.disabled){const bb=store.get(BOOK_K,[]),e=bb.find(x=>x.id===fv.dataset.fav);if(e){const on=!e.fav,go=()=>{const b2=store.get(BOOK_K,[]);b2.forEach(x=>{if(x.code===e.code)x.fav=on});store.set(BOOK_K,b2);favSync();notebookScreen()};if(on)go();else comUnfav(e.code,go)}return}
     const pl=t.closest('[data-play]');if(pl){playCode(pl.dataset.play);return}
     if(t.closest('[data-cont]')){resume();return}
     if(t.closest('#bRec'))recoveryBox()};
@@ -3593,13 +3595,13 @@ function creadorHome(){S=null;G=null;clearInterval(window.__mt);ED=null;closeShe
   <button class="hm" id="edGen"><b>Partir de un caso generado ›</b><span>El juego crea un caso con una semilla y tú lo retocas</span></button>
   <button class="hm" id="edPz"><b>Pintor de piezas ›</b><span>Muebles y suelos en píxeles, y la galería que comparten todos los autores</span></button>
   <button class="hm" id="edCom"><b>Casos de la comunidad ›</b><span>Juega y valora los casos que han publicado otros autores</span></button></div>
-  <h2 class="sec">Tus casos</h2>${L.length?`<div class="edlist">${L.map(x=>`<article class="edcase"><div class="edth">${edThumb(x)}</div><div><h3>${esc(x.title.trim()||'Caso sin título')}</h3><small>${x.N}×${x.N} · ${x.out?'exterior':'interior'} · ${new Date(x.d).toLocaleDateString('es-ES',{day:'numeric',month:'short'})}${x.st?' · '+(x.st==='ok'?'✓ listo':'en obras'):''}${x.pub?` · <b class="cpubb">publicado ${x.pub.code}</b>`:''}</small>
+  <h2 class="sec">Tus casos</h2>${L.length?`<div class="edlist">${L.map(x=>`<article class="edcase"><div class="edth">${edThumb(x)}</div><div><h3>${esc(x.title.trim()||'Caso sin título')}</h3><small>${x.N}×${x.N} · ${x.out?'exterior':'interior'} · ${new Date(x.d).toLocaleDateString('es-ES',{day:'numeric',month:'short'})}${x.st?' · '+(x.st==='ok'?'✓ listo':'en obras'):''}${x.pub?` · <b class="cpubb">publicado ${x.pub.code}</b>`:x.unpub?` · despublicado (${x.unpub.code})`:''}</small>
     <div class="nbtools"><button class="btn pri" data-eo="${x.id}">Abrir</button><button class="btn" data-ec="${x.id}">Duplicar</button><button class="btn" data-ex="${x.id}">Borrar</button></div></div></article>`).join('')}</div>`:'<div class="story"><p>Todavía no has creado ningún caso. Se guardan solos en este navegador mientras los editas.</p></div>'}`;
   $('#edHome').onclick=()=>{start();scrollTo(0,0)};
   $('#edNew').onclick=edNewSheet;$('#edGen').onclick=edGenSheet;$('#edPz').onclick=pzHome;$('#edCom').onclick=comHome;
   $('#app').querySelectorAll('[data-eo],[data-ec],[data-ex]').forEach(b=>b.onclick=()=>{const s=edLoad(),id=b.dataset.eo||b.dataset.ec||b.dataset.ex,x=s.list.find(y=>y.id===id);if(!x)return;
     if(b.dataset.eo)edOpen(JSON.parse(JSON.stringify(x)));
-    else if(b.dataset.ec){const y=JSON.parse(JSON.stringify(x));y.id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);y.title=(y.title.trim()||'Caso sin título')+' (copia)';s.list.unshift(y);store.set(ED_K,s);creadorHome()}
+    else if(b.dataset.ec){const y=JSON.parse(JSON.stringify(x));y.id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);y.title=(y.title.trim()||'Caso sin título')+' (copia)';delete y.pub;delete y.unpub;s.list.unshift(y);store.set(ED_K,s);creadorHome()}
     else confirmBox('¿Borrar el caso?',`«${esc(x.title.trim()||'Caso sin título')}» se borrará de este navegador y no se puede deshacer.${x.pub?` Seguirá publicado como ${x.pub.code}; puedes retirarlo desde «Casos de la comunidad», filtro «Míos».`:''}`,'Borrar','Cancelar',()=>{const s2=edLoad();s2.list=s2.list.filter(y=>y.id!==id);store.set(ED_K,s2);creadorHome()})});
   scrollTo(0,0)}
 function edThumb(c){try{const g=edGame(c);return withStyle(edStyleOk(c.est)?c.est:null,()=>boardSVG(g,c.pos,{}))}catch(e){return''}}
@@ -4537,7 +4539,7 @@ function edAlibiSheet(p){const c=ED,P=edPeople(c),have=new Set(c.clues.filter(x=
    Caso publicado: {v:1,code,t,au,lv,N,out,n,d,m (miniplano),c (el caso completo, formato del creador),pz:{id:pieza} (copia de sus piezas)}.
    Todo lo que llega de fuera pasa por comCase/pzValid antes de usarse. */
 const COM_K='murdoku-comunidad',COM_AB='23456789ABCDEFGHJKMNPQRSTUVWXYZ',COM_RE=/^COM-[2-9A-HJKMNP-Z]{4}$/,COM_CACHE=15;
-const comSt=()=>{const s=store.get(COM_K,null)||{};return{votes:s.votes||{},cases:s.cases||{},ret:s.ret||[],au:s.au||''}};
+const comSt=()=>{const s=store.get(COM_K,null)||{};return{votes:s.votes||{},cases:s.cases||{},ret:s.ret||[],au:s.au||'',fav:s.fav||{}}};
 function comSet(f){const s=comSt();f(s);const ks=Object.keys(s.cases).sort((a,b)=>(s.cases[b]._at||0)-(s.cases[a]._at||0));ks.slice(COM_CACHE).forEach(k=>delete s.cases[k]);store.set(COM_K,s)}
 const comRetired=()=>new Set(comSt().ret);
 const comCode=()=>'COM-'+Array.from(crypto.getRandomValues(new Uint8Array(4)),b=>COM_AB[b%COM_AB.length]).join('');
@@ -4665,16 +4667,16 @@ async function comLoad(force){if(COM&&!force&&Date.now()-COM.at<60000)return COM
     r.at=Date.now();COM=r;comApplyRet(r.ret);return r})().finally(()=>{comBusy=null});return comBusy}
 // lo retirado por moderación: fuera de la copia local y de la caché
 function comApplyRet(ret){if(!Array.isArray(ret))return;const R=new Set(ret.filter(x=>typeof x==='string'));
-  comSet(s=>{s.ret=[...R];Object.keys(s.cases).forEach(k=>{if(R.has(k))delete s.cases[k]})});
+  comSet(s=>{s.ret=[...R];Object.keys(s.cases).forEach(k=>{if(R.has(k))delete s.cases[k]});Object.keys(s.fav).forEach(k=>{if(R.has(k))delete s.fav[k]})});
   const p=pzStore();let ch=false;Object.keys(p.all).forEach(id=>{if(R.has(id)&&!p.mine.includes(id)){delete p.all[id];ch=true}});if(ch)store.set(PZ_K,p);
   if(galCache)galCache=galCache.filter(d=>!R.has(d.id))}
 // caso publicado completo; {ret:true} si está retirado
 async function comFetch(code){const env=await comEnv();
   if(env.gh){const j=await rkApi('get',{col:'casos',doc:code});if(j.retirado)return{ret:true};return j.doc&&j.doc.data?{...j.doc.data,code,owner:j.doc.owner}:null}
   const r=await comLoad(true);if(r.ret.includes(code))return{ret:true};return r.full[code]||null}
-async function comPut(entry,code){const env=await comEnv();
-  if(env.gh){for(let k=0;k<8;k++){const cd=code||comCode();try{await nube.put('casos',{...entry,code:cd},{doc:cd,public:true});return cd}catch(e){if(String(e.message)==='ajeno'&&!code)continue;throw e}}throw comFail('error')}
-  const r=await comLoad(true),used=new Set(Object.keys(r.full).concat(r.ret));if(code&&r.ret.includes(code))throw comFail('retirado');
+async function comPut(entry,code,soft){const env=await comEnv();
+  if(env.gh){for(let k=0;k<8;k++){const cd=code||comCode();try{await nube.put('casos',{...entry,code:cd},{doc:cd,public:true});return cd}catch(e){if(String(e.message)==='ajeno'&&(!code||soft)){code=null;continue}throw e}}throw comFail('error')}
+  const r=await comLoad(true),used=new Set(Object.keys(r.full).concat(r.ret));if(code&&r.ret.includes(code)){if(!soft)throw comFail('retirado');code=null}
   let cd=code;if(!cd||(r.full[cd]&&r.full[cd].owner!==env.uid)){do cd=comCode();while(used.has(cd))}
   const ref=env.db.doc('casos/'+env.uid),cur=await withTimeout(ref.get()),c={...((cur.exists&&cur.data().c)||{})};
   if(!c[cd]&&Object.keys(c).length>=20)throw comFail('limite');c[cd]={...entry,code:cd};await withTimeout(ref.set({c}));return cd}
@@ -4695,6 +4697,29 @@ function comKeep(code,title,fav){const b=store.get(BOOK_K,[]),has=b.filter(x=>x.
   if(has.length){if(fav!==undefined)has.forEach(x=>x.fav=fav)}else{const L=COM&&COM.list.find(y=>y.code===code),mec=L?L.mc:G&&G.com===code?G.comMec:undefined;b.push({id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),st:'saved',com:1,code,title,diff:'Comunidad',d:Date.now(),fav:!!fav,...(mec!=null?{mec}:{})})}
   store.set(BOOK_K,b.slice(-300));favSync()}
 const comFav=code=>comBook(code).some(x=>x.fav);
+/* Favoritos de la comunidad: se guarda una copia completa de cada uno (comSt().fav, sin el límite de la caché) para poder
+   jugarlo aunque su autor lo borre. Si el autor lo borra, la copia queda marcada (gone) y se conserva mientras siga en
+   favoritos; al quitarlo de favoritos se avisa de que no se podrá volver a jugar. Lo retirado por moderación no se conserva. */
+const comFavCodes=()=>new Set(store.get(BOOK_K,[]).filter(x=>x.fav&&COM_RE.test(x.code||'')).map(x=>x.code));
+const comGone=code=>{const f=comSt().fav[code];return!!(f&&f.gone)};
+const COM_GONE_TXT='Su autor ha quitado este caso de la comunidad. Lo conservas porque está en tus favoritos: si lo quitas de favoritos, no podrás volver a jugarlo.';
+let comFavBusy=false,comFavAt=0;const comFavTried=new Set();
+async function comFavTidy(){const F=comFavCodes();
+  comSet(s=>{Object.keys(s.fav).forEach(k=>{if(!F.has(k))delete s.fav[k]});F.forEach(k=>{if(s.fav[k])return;const e=s.cases[k]||(COM&&COM.full&&COM.full[k]);if(e&&e.c&&!e.ret)s.fav[k]={...e,code:k}})});
+  if(!F.size||comFavBusy)return;comFavBusy=true;
+  try{const env=await comEnv(),miss=[...F].filter(k=>!comSt().fav[k]&&!comFavTried.has(k));miss.forEach(k=>comFavTried.add(k));
+    const put=(k,e)=>{if(e&&e.c&&!e.ret)comSet(s=>{if(comFavCodes().has(k)&&!s.fav[k])s.fav[k]={...e,code:k}})};
+    if(env.gh){for(const k of miss)put(k,await comFetch(k))}else if(miss.length){const r=await comLoad(true);miss.forEach(k=>put(k,r.full[k]))}
+    // los que ya no salen en la lista de la comunidad (y no están retirados por moderación) los ha borrado su autor
+    // (la lista se pide de nuevo como mucho cada 30 s; la marca solo se quita al abrir el caso y encontrarlo publicado)
+    if(Date.now()-comFavAt<30000||!Object.keys(comSt().fav).some(k=>!comSt().fav[k].gone))return;comFavAt=Date.now();
+    const r=await comLoad(true),L=new Set(r.list.map(x=>x.code)),R=new Set(r.ret);let ch=false;
+    comSet(s=>{Object.entries(s.fav).forEach(([k,f])=>{if(R.has(k)){delete s.fav[k];ch=true}else if(!L.has(k)&&!f.gone){f.gone=1;ch=true}})});
+    if(ch&&$('#app .nb')&&!$('#modal').classList.contains('open'))notebookScreen()}
+  catch(e){}finally{comFavBusy=false}}
+// antes de quitar de favoritos un caso que su autor ha borrado, avisar
+function comUnfav(code,go){if(!comGone(code)){go();return}
+  confirmBox('¿Quitar de favoritos?',esc(COM_GONE_TXT),'Quitar de favoritos','Mantenerlo',go)}
 
 /* ---------- publicar desde el creador (pestaña Probar) ---------- */
 // huella de la lógica del caso: si cambia después de resolverlo en «Probar», hay que volver a probarlo
@@ -4708,17 +4733,18 @@ function comPubHTML(c){const r=edChk||edCheck(),ok=r.state==='ok',tested=c.tw&&c
   const it=(b,t)=>`<li class="${b?'y':'n'}">${b?'✓':'✕'} ${t}</li>`;
   if(P)return`<h3 class="sec">En la comunidad</h3><div class="story compub"><p>Publicado con el código <button class="ccode big" data-cpy="${P.code}">${P.code}</button> el ${new Date(P.d).toLocaleDateString('es-ES',{day:'numeric',month:'long'})}.</p>
     ${P.sig!==comSig(c)||P.tt!==c.title.trim()?`<p class="note">Has cambiado el caso desde que lo publicaste. ${tested&&ok?'Actualiza la publicación para que los demás jueguen la versión nueva.':'Para actualizarlo, pruébalo y resuélvelo otra vez.'}</p>`:''}
-    <div class="tools"><button class="btn pri" id="cpUp" ${ok&&tested?'':'disabled'}>Actualizar la publicación</button><button class="btn" id="cpShare">Compartir el código</button><button class="btn" id="cpDel">Retirar</button></div></div>`;
+    <div class="tools"><button class="btn pri" id="cpUp" ${ok&&tested?'':'disabled'}>Actualizar la publicación</button><button class="btn" id="cpShare">Compartir el código</button><button class="btn" id="cpDel">Despublicar</button></div></div>`;
   return`<h3 class="sec">Publicar en la comunidad</h3><div class="story compub"><ul class="edcheck">${it(ok,'Una única solución, la tuya')}${it(!!c.title.trim(),'Título')}${it(tested,'Lo has resuelto tú en «Probar el caso»')}</ul>
-    <div class="tools"><button class="btn pri" id="cpGo" ${ok&&tested&&c.title.trim()?'':'disabled'}>Publicar…</button></div>
+    ${c.unpub?`<p class="note">Lo despublicaste: ahora solo lo ves tú. Si lo vuelves a publicar, recuperará su código, ${c.unpub.code}, y quien lo tenga guardado podrá volver a abrirlo.</p>`:''}
+    <div class="tools"><button class="btn pri" id="cpGo" ${ok&&tested&&c.title.trim()?'':'disabled'}>${c.unpub?'Volver a publicar…':'Publicar…'}</button></div>
     <p class="note">Tendrá un código propio, como COM-7F3K, para compartirlo, y saldrá en «Casos de la comunidad» para que cualquiera lo juegue y lo valore.</p></div>`}
 function comPubBind(){const c=ED;if(!c)return;
   const cp=$('#edPane [data-cpy]');if(cp)cp.onclick=()=>comCopy(cp.dataset.cpy);
   const go=$('#cpGo');if(go)go.onclick=()=>comPubSheet(c);
   const up=$('#cpUp');if(up)up.onclick=()=>comPublish(c,c.pub.au||comSt().au||detName()||'',up);
   const sh=$('#cpShare');if(sh)sh.onclick=()=>comShare(c.pub.code,c.title);
-  const dl=$('#cpDel');if(dl)dl.onclick=()=>confirmBox('¿Retirar el caso de la comunidad?',`Nadie más podrá abrir ${c.pub.code}. Tu caso sigue en el creador y podrás volver a publicarlo (con otro código).`,'Retirar','Cancelar',async()=>{
-    try{await comDel(c.pub.code);comApplyRet([]);delete c.pub;edSave();COM=null;edPane();say('Caso retirado de la comunidad.')}catch(e){say(comMsg(e),true)}})}
+  const dl=$('#cpDel');if(dl)dl.onclick=()=>confirmBox('¿Despublicar el caso?',`Dejará de salir en la comunidad y nadie podrá abrir ${c.pub.code}, salvo quien ya lo tenga en favoritos. Tu caso sigue en «Tus casos» y, si lo vuelves a publicar, recuperará el mismo código.`,'Despublicar','Cancelar',async()=>{
+    try{await comDel(c.pub.code);comApplyRet([]);c.unpub={code:c.pub.code,au:c.pub.au};delete c.pub;edSave();COM=null;edPane();say('Caso despublicado: ahora solo lo ves tú.')}catch(e){say(comMsg(e),true)}})}
 function comPubSheet(c){sheetStack=[];const au=comSt().au||detName()||'';
   sheet('Publicar el caso',`<p>«<b>${esc(c.title.trim())}</b>» · ${c.N}×${c.N} · ${c.out?'exterior':'interior'} · dificultad ${ED_LV[(edChk.est||{level:2}).level-1].toLowerCase()}</p>
     <div class="edrow"><span>Autor</span><input id="cpAu" class="edin" maxlength="24" value="${esc(au)}" placeholder="Tu nombre de detective"></div>
@@ -4730,7 +4756,7 @@ async function comPublish(c,au,btn){const err=m=>{const e=$('#cpErr');if(e)e.tex
   au=comTxt(au,24).trim()||'Anónimo';const bad=comCheckWords(c,au);if(bad){err(`Revisa ${bad}: hay una palabra que no se admite.`);return}
   if(!edChk||edChk.state!=='ok'){err('El caso tiene que tener una única solución.');return}
   btn.disabled=true;const t0=btn.textContent;btn.textContent='Publicando…';
-  try{const e=comEntry(c,au),code=await comPut(e,c.pub&&c.pub.code);c.pub={code,d:Date.now(),sig:comSig(c),tt:c.title.trim(),au};edSave();
+  try{const e=comEntry(c,au),code=await comPut(e,c.pub?c.pub.code:c.unpub&&c.unpub.code,!c.pub);c.pub={code,d:Date.now(),sig:comSig(c),tt:c.title.trim(),au};delete c.unpub;edSave();
     comSet(s=>{s.au=au;s.cases[code]={...e,code,_at:Date.now()}});COM=null;
     sheetStack=[];sheet('¡Publicado!',`<p class="cbig"><button class="ccode big" data-cpy="${code}">${code}</button></p><p>Este es el código de tu caso. Cualquiera puede abrirlo en «Casos de la comunidad» o en «Nuevo caso › Introducir código».</p><p id="cpMsg" class="note"></p>
       <div class="tools"><button class="btn pri" id="cpSh">Compartir</button><button class="btn" id="cpSee">Ver la comunidad</button><button class="btn" id="cpX">Volver al editor</button></div>`);
@@ -4807,15 +4833,15 @@ function comInfo(code){const x=COM&&COM.list.find(y=>y.code===code);if(!x){comOp
     <div class="cmeta"><span class="lvb ${COM_LVC[x.lv]}">${ED_LV[x.lv-1]}</span><span>${x.N}×${x.N} · ${x.out?'exterior':'interior'} · ${x.N-1} sospechosos · ${x.n} declaraciones</span>${comMecTags(x.mc)}<span>${comStarsTxt(x)}</span><span>▶ ${x.partidas} partida${x.partidas===1?'':'s'}</span>${solved?'<span class="ok">✓ resuelto</span>':''}</div>
     <div class="tools"><button class="btn pri big" id="ciPlay">${solved?'Jugar de nuevo ▶':'Jugar ▶'}</button></div>
     <div class="tools"><button class="btn" id="ciFav">${comFav(code)?'★ Quitar de favoritos':'☆ Añadir a favoritos'}</button><button class="btn" id="ciBook" ${comBook(code).length?'disabled':''}>${comBook(code).length?'En tu cuaderno':'Guardar en el cuaderno'}</button><button class="ccode" data-cpy="${code}">${code}</button><button class="btn" id="ciSh">Compartir</button></div>
-    ${x.mio?`<h3 class="sec">Es tu caso</h3><p class="note">No puedes valorarlo tú. Para cambiarlo, ábrelo en el creador y actualiza la publicación.</p><div class="tools"><button class="btn" id="ciDel">Retirarlo de la comunidad</button></div>`
+    ${x.mio?`<h3 class="sec">Es tu caso</h3><p class="note">No puedes valorarlo tú. Para cambiarlo, ábrelo en el creador y actualiza la publicación.</p><div class="tools"><button class="btn" id="ciDel">Despublicarlo</button></div>`
       :`<h3 class="sec">Tu valoración</h3>${solved||vote?comStars(vote,'ciR')+`<p class="note" id="ciRm">${vote?'Puedes cambiarla cuando quieras.':'Toca las estrellas para valorarlo.'}</p>`:'<p class="note">Resuélvelo para poder valorarlo.</p>'}`}
     <p class="note" id="ciMsg"></p>`);
     $('#ciPlay').onclick=()=>{closeSheet();comOpen(code)};
     comThumbs($('#mbox'));
     $('#ciFav').onclick=()=>{comKeep(code,x.t,!comFav(code));draw();comList()};const bk=$('#ciBook');if(bk)bk.onclick=()=>{comKeep(code,x.t);draw()};
     $('#mbox [data-cpy]').onclick=()=>comCopy(code,'#ciMsg');$('#ciSh').onclick=()=>comShare(code,x.t,'#ciMsg');comBindStars('ciR',code,'#ciRm');
-    const dl=$('#ciDel');if(dl)dl.onclick=()=>confirmBox('¿Retirar el caso?',`Nadie más podrá abrir ${code}.`,'Retirar','Cancelar',async()=>{try{await comDel(code);COM.list=COM.list.filter(y=>y.code!==code);
-      const s=edLoad();let ch=false;s.list.forEach(y=>{if(y.pub&&y.pub.code===code){delete y.pub;ch=true}});if(ch)store.set(ED_K,s);comList();say('Caso retirado.')}catch(e){say(comMsg(e),true)}})};draw()}
+    const dl=$('#ciDel');if(dl)dl.onclick=()=>confirmBox('¿Despublicar el caso?',`Dejará de salir en la comunidad y nadie podrá abrir ${code}, salvo quien ya lo tenga en favoritos. Si lo tienes en «Tus casos» del creador, sigue ahí y, al volver a publicarlo, recuperará el mismo código.`,'Despublicar','Cancelar',async()=>{try{await comDel(code);COM.list=COM.list.filter(y=>y.code!==code);
+      const s=edLoad();let ch=false;s.list.forEach(y=>{if(y.pub&&y.pub.code===code){y.unpub={code,au:y.pub.au};delete y.pub;ch=true}});if(ch)store.set(ED_K,s);comList();say('Caso despublicado.')}catch(e){say(comMsg(e),true)}})};draw()}
 // moderación en la versión de claude.ai (en GitHub se hace desde la hoja de Google)
 function comModSheet(){sheetStack=[];const draw=()=>{const R=(COM&&COM.ret)||[];
   sheet('Moderación',`<p>Solo el creador del juego puede retirar casos y piezas. Lo retirado deja de salir en la lista y en la galería, y no se puede volver a publicar con el mismo código.</p>
@@ -4831,10 +4857,14 @@ async function comOpen0(code){S=null;G=null;clearInterval(window.__mt);closeShee
   $('#app').innerHTML=`<p class="loading">Buscando el caso ${code}…</p>`;
   const fail=m=>{$('#app').innerHTML=`<div class="top"><div><h1>${code}</h1><div class="case">Caso de la comunidad</div></div></div><div class="story"><p>${esc(m)}</p></div><div class="tools"><button class="btn pri" id="coCom">Casos de la comunidad</button><button class="btn" id="coHome">Volver al inicio</button></div>`;
     $('#coCom').onclick=comHome;$('#coHome').onclick=start};
-  let e=null,cached=comSt().cases[code];
-  try{e=await comFetch(code)}catch(err){if(!cached){fail(comMsg(err));return}e=cached}
-  if(e&&e.ret){comSet(s=>{delete s.cases[code]});fail('Este caso se ha retirado de la comunidad.');return}
+  let e=null,gone=false;const cached=comSt().cases[code],fv=comFavCodes().has(code)?comSt().fav[code]:null;
+  try{e=await comFetch(code)}catch(err){if(!cached&&!fv){fail(comMsg(err));return}e=cached||fv;gone=!!(fv&&fv.gone)}
+  if(e&&e.ret){comSet(s=>{delete s.cases[code];delete s.fav[code]});fail('Este caso se ha retirado de la comunidad.');return}
+  if(!e&&fv){e=fv;gone=true;comSet(s=>{s.fav[code]={...fv,gone:1}})}
   if(!e){fail(`No hay ningún caso publicado con el código ${code}. Revisa que esté bien escrito.`);return}
+  if(gone){const ok=await new Promise(r=>{$('#app').innerHTML=`<div class="top"><div><h1>${esc(comTxt(e.t,60)||code)}</h1><div class="case">${code} · Caso de la comunidad</div></div></div><div class="story"><p class="comgone">⚠ ${esc(COM_GONE_TXT)}</p></div><div class="tools"><button class="btn pri" id="coPlay">Jugarlo</button><button class="btn" id="coBook">Volver al cuaderno</button></div>`;
+    $('#coPlay').onclick=()=>r(true);$('#coBook').onclick=()=>r(false)});if(!ok){notebookScreen();return}}
+  else if(fv)comSet(s=>{s.fav[code]={...e,code}});
   // piezas: primero las que trae el caso; las que falten, de la galería; si aun así falta alguna, una caja con interrogación
   const raw=e.c&&typeof e.c==='object'?e.c:{},used={obj:(Array.isArray(raw.obj)?raw.obj:[]).filter(k=>typeof k==='string'&&/^u_p[0-9a-z]{4,16}$/.test(k)),rooms:(Array.isArray(raw.rooms)?raw.rooms:[]).filter(r=>r&&typeof r==='object'&&typeof r.tile==='string'&&/^p[0-9a-z]{4,16}$/.test(r.tile)).map(r=>({tile:r.tile})),outO:(Array.isArray(raw.outO)?raw.outO:[]).filter(k=>typeof k==='string'&&/^u_p[0-9a-z]{4,16}$/.test(k)),outT:(Array.isArray(raw.outT)?raw.outT:[]).filter(k=>typeof k==='string'&&/^t:p[0-9a-z]{4,16}$/.test(k))};
   comPieces(e.pz);if(pzUsed(used).some(id=>!pzGet(id)&&!OB[pzKey(id)]&&!TILES[id]))await galLoad(true).catch(()=>{});
@@ -4861,7 +4891,8 @@ function comWin(p){const s=Math.floor((Date.now()-S.t0)/1000),hh=S.hints+S.dd,co
   <div class="tools"><button class="btn pri" id="mAgain">Más casos de la comunidad</button><button class="btn" id="mFav">${comFav(code)?'★ En favoritos':'☆ Añadir a favoritos'}</button><button class="btn" id="mMenu">Volver al inicio</button></div>`;
   $('#modal').classList.add('open');$('#mbox').scrollTop=0;comBindStars('cwR',code,'#cwRm');
   $('#mCode').onclick=()=>comCopy(code,'#mCodeOk');
-  $('#mFav').onclick=()=>{const on=!comFav(code);comKeep(code,G.ctitle,on);$('#mFav').textContent=on?'★ En favoritos':'☆ Añadir a favoritos'};
+  $('#mFav').onclick=()=>{const on=!comFav(code),b=$('#mFav');if(!on&&comGone(code)&&!b.dataset.sure){b.dataset.sure=1;b.textContent='Quitar igualmente';b.insertAdjacentHTML('afterend',`<p class="note comgone" id="mGone">⚠ ${esc(COM_GONE_TXT)}</p>`);return}
+    const g=$('#mGone');if(g)g.remove();delete b.dataset.sure;comKeep(code,G.ctitle,on);b.textContent=on?'★ En favoritos':'☆ Añadir a favoritos'};
   $('#mAgain').onclick=()=>{$('#modal').classList.remove('open');comHome()};$('#mMenu').onclick=()=>{$('#modal').classList.remove('open');start()}}
 
 start();
