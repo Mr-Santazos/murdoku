@@ -10,7 +10,7 @@ const rid=()=>Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toStrin
 function rkIds(){let id=store.get('murdoku-player',''),key=store.get('murdoku-key','');
   if(!id){id=rid();store.set('murdoku-player',id)}if(!key){key=rid()+rid();store.set('murdoku-key',key)}return{id,key}}
 async function rkApi(a,extra={}){const{id,key}=rkIds();
-  const r=await withTimeout(fetch(SHEETS_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({a,id,key,...extra})}),15000);
+  const r=await withTimeout(fetch(SHEETS_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({a,id,key,...(detName()?{nombre:detName()}:{}),...extra})}),15000);
   const j=await r.json();if(!j.ok){const e=new Error(j.error||'error');e.code=j.error==='clave'||j.error==='bloqueado'?'invalid_argument':'error';throw e}return j}
 /* Acceso genérico a la nube, para futuras funciones (casos de la comunidad, valoraciones...):
    nube.put('casos',{titulo,...}) · nube.list('casos') · nube.get('casos',id) · nube.del('casos',id)

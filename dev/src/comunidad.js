@@ -142,7 +142,7 @@ function comApplyRet(ret){if(!Array.isArray(ret))return;const R=new Set(ret.filt
   if(galCache)galCache=galCache.filter(d=>!R.has(d.id))}
 // caso publicado completo; {ret:true} si está retirado
 async function comFetch(code){const env=await comEnv();
-  if(env.gh){const j=await rkApi('get',{col:'casos',doc:code});if(j.retirado)return{ret:true};return j.doc&&j.doc.data?{...j.doc.data,code,owner:j.doc.owner}:null}
+  if(env.gh){const j=await rkApi('get',{col:'casos',doc:code});if(j.retirado)return{ret:true};return j.doc&&j.doc.data?{...j.doc.data,code,owner:j.doc.owner,...(j.borrado?{borrado:true}:{})}:null}
   const r=await comLoad(true);if(r.ret.includes(code))return{ret:true};return r.full[code]||null}
 async function comPut(entry,code,soft){const env=await comEnv();
   if(env.gh){for(let k=0;k<8;k++){const cd=code||comCode();try{await nube.put('casos',{...entry,code:cd},{doc:cd,public:true});return cd}catch(e){if(String(e.message)==='ajeno'&&(!code||soft)){code=null;continue}throw e}}throw comFail('error')}
@@ -178,7 +178,7 @@ async function comFavTidy(){const F=comFavCodes();
   comSet(s=>{Object.keys(s.fav).forEach(k=>{if(!F.has(k))delete s.fav[k]});F.forEach(k=>{if(s.fav[k])return;const e=s.cases[k]||(COM&&COM.full&&COM.full[k]);if(e&&e.c&&!e.ret)s.fav[k]={...e,code:k}})});
   if(!F.size||comFavBusy)return;comFavBusy=true;
   try{const env=await comEnv(),miss=[...F].filter(k=>!comSt().fav[k]&&!comFavTried.has(k));miss.forEach(k=>comFavTried.add(k));
-    const put=(k,e)=>{if(e&&e.c&&!e.ret)comSet(s=>{if(comFavCodes().has(k)&&!s.fav[k])s.fav[k]={...e,code:k}})};
+    const put=(k,e)=>{if(e&&e.c&&!e.ret)comSet(s=>{if(comFavCodes().has(k)&&!s.fav[k])s.fav[k]={...e,code:k,...(e.borrado?{gone:1}:{})}})};
     if(env.gh){for(const k of miss)put(k,await comFetch(k))}else if(miss.length){const r=await comLoad(true);miss.forEach(k=>put(k,r.full[k]))}
     // los que ya no salen en la lista de la comunidad (y no están retirados por moderación) los ha borrado su autor
     // (la lista se pide de nuevo como mucho cada 30 s; la marca solo se quita al abrir el caso y encontrarlo publicado)
@@ -330,6 +330,8 @@ async function comOpen0(code){S=null;G=null;clearInterval(window.__mt);closeShee
   let e=null,gone=false;const cached=comSt().cases[code],fv=comFavCodes().has(code)?comSt().fav[code]:null;
   try{e=await comFetch(code)}catch(err){if(!cached&&!fv){fail(comMsg(err));return}e=cached||fv;gone=!!(fv&&fv.gone)}
   if(e&&e.ret){comSet(s=>{delete s.cases[code];delete s.fav[code]});fail('Este caso se ha retirado de la comunidad.');return}
+  // script v4: el caso borrado por su autor sigue en la hoja y solo se devuelve a quien lo tiene en favoritos
+  if(e&&e.borrado){if(comFavCodes().has(code)){const x=e;gone=true;comSet(s=>{s.fav[code]={...x,code,gone:1}})}else e=null}
   if(!e&&fv){e=fv;gone=true;comSet(s=>{s.fav[code]={...fv,gone:1}})}
   if(!e){fail(`No hay ningún caso publicado con el código ${code}. Revisa que esté bien escrito.`);return}
   if(gone){const ok=await new Promise(r=>{$('#app').innerHTML=`<div class="top"><div><h1>${esc(comTxt(e.t,60)||code)}</h1><div class="case">${code} · Caso de la comunidad</div></div></div><div class="story"><p class="comgone">⚠ ${esc(COM_GONE_TXT)}</p></div><div class="tools"><button class="btn pri" id="coPlay">Jugarlo</button><button class="btn" id="coBook">Volver al cuaderno</button></div>`;

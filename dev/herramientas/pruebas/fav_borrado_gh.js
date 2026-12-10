@@ -2,7 +2,7 @@
 // Ana publica dos casos; Bruno guarda uno en favoritos y abre el otro sin guardarlo; Ana borra los dos.
 // Bruno puede seguir jugando el favorito (con aviso), el otro ya no; al quitarlo de favoritos se avisa.
 const p=require('/tmp/pp/node_modules/puppeteer-core'),W=ms=>new Promise(r=>setTimeout(r,ms));
-const S=require('/tmp/pp/gas.js')('/home/claude/murdoku/dev/gh/Codigo.gs'),PF=process.argv[2]||'f';
+const S=require('/tmp/pp/gas.js')(process.env.GS||'/home/claude/murdoku/dev/gh/Codigo.gs'),PF=process.argv[2]||'f';
 (async()=>{const b=await p.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--allow-file-access-from-files']});
 const errs=[];
 async function player(name){const ctx=await b.createBrowserContext();const pg=await ctx.newPage();
@@ -32,11 +32,20 @@ await B.evaluate(c=>{__dbg.ev(`comOpen('${c}')`)},c2);await W(1500);console.log(
 // cuaderno con aviso
 await B.evaluate(()=>start());await W(31000);await click(B,'[data-go="book"]');await W(1500);await sb('01-cuaderno',true);
 console.log('aviso cuaderno:',await B.evaluate(()=>(document.querySelector('.nbm.comgone')||{}).textContent));
-await click(B,`[data-play="${c1}"]`);await W(900);await sb('02-aviso');console.log('aviso al abrir:',await B.evaluate(()=>document.querySelector('.comgone').textContent));
+await click(B,`[data-play="${c1}"]`);await W(900);await sb('02-aviso');console.log('DBG',await B.evaluate(()=>document.querySelector('#app').textContent.slice(0,300)));console.log('aviso al abrir:',await B.evaluate(()=>document.querySelector('.comgone').textContent));
 await click(B,'#coPlay');await W(600);await sb('03-partida');console.log('partida:',await B.evaluate(()=>document.querySelector('h1').textContent));
 await B.evaluate(()=>__dbg.win());await W(500);const m=await B.evaluate(()=>__dbg.g().murderer);await click(B,`#mbox .acc [data-p="${m}"]`);await W(500);
 await click(B,'#mFav');await W(300);await sb('04-ganado-quitar');console.log('primer toque:',await B.evaluate(()=>[document.querySelector('#mFav').textContent,!!document.querySelector('#mGone')]),'sigue fav',await B.evaluate(c=>__dbg.ev(`comFav('${c}')`),c1));
-await click(B,'#mMenu');await click(B,'[data-go="book"]');await W(400);
+await click(B,'#mMenu');
+// otro móvil de Bruno: recupera sus favoritos con el código de recuperación (con el script v4 el caso borrado sigue en la hoja)
+{const rec=await B.evaluate(()=>__dbg.ev('cloudFavs.code()'));const B2=await player('Bruno');
+  await B2.evaluate(r=>__dbg.ev(`cloudFavs.restore('${r}')`),rec);await B2.evaluate(()=>__dbg.ev('favPull()'));await W(500);
+  await B2.evaluate(()=>__dbg.ev('notebookScreen()'));await W(2500);
+  console.log('otro móvil, copia:',await B2.evaluate(c=>JSON.stringify((JSON.parse(localStorage.getItem('murdoku-comunidad')||'{}').fav||{})[c]?'sí':'no'),c1));
+  await B2.evaluate(c=>{__dbg.ev(`comOpen('${c}')`)},c1);await W(1500);console.log('otro móvil abre:',await B2.evaluate(()=>(document.querySelector('.comgone')||document.querySelector('.story')||{}).textContent));
+  await B2.screenshot({path:`/tmp/shots/${PF}06-otro-movil.png`});}
+console.log('nombres en jugadores:',JSON.stringify(S.sheets.jugadores.rows.map(r=>r[5])));
+await click(B,'[data-go="book"]');await W(400);
 await click(B,`.nbc [data-fav]`);await W(300);await sb('05-confirmar');console.log('confirmación:',await B.evaluate(()=>document.querySelector('#mbox').textContent.slice(0,160)));
 await click(B,'#cNo');await W(300);console.log('tras mantener, fav',await B.evaluate(()=>document.querySelectorAll('.star.on').length));
 await click(B,`.nbc .star.on`);await click(B,'#cYes');await W(400);console.log('tras quitar, fav',await B.evaluate(()=>document.querySelectorAll('.star.on').length),'copia',await B.evaluate(c=>!!(JSON.parse(localStorage.getItem('murdoku-comunidad')).fav||{})[c],c1));

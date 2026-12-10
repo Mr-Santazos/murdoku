@@ -57,6 +57,28 @@ Gestionar implementaciones > lápiz > Versión: "Nueva versión" > Implementar.
 Así la URL no cambia.
 
 
+ACTUALIZAR EL SCRIPT A UNA VERSIÓN NUEVA (por ejemplo, a la versión 4)
+-----------------------------------------------------------------------
+El código más reciente está en el repositorio: dev/gh/Codigo.gs
+(en bruto: https://raw.githubusercontent.com/Mr-Santazos/murdoku/main/dev/gh/Codigo.gs).
+1. Abre la hoja > Extensiones > Apps Script.
+2. Selecciona todo el código del editor, bórralo y pega el nuevo. Guarda (disquete).
+3. Implementar > Gestionar implementaciones > lápiz (editar) >
+   Versión: "Nueva versión" > Implementar. La URL no cambia.
+4. Comprueba la URL /exec en el navegador: debe decir "v":4.
+No hay que ejecutar nada a mano: las columnas nuevas aparecen solas.
+Lo que añade la versión 4:
+- "jugadores": columna "nombre" con el último nombre de detective que ha
+  usado cada dispositivo (se rellena cuando ese jugador vuelve a abrir el juego).
+- Casos de la comunidad: cuando su autor los despublica ya no se borran de
+  "datos": se quedan con "borrado" en la columna "publico". Solo los ven su
+  autor y quien los tenga en favoritos (también desde otro móvil). En
+  "casos publicados" la columna "borrado por su autor" lleva la fecha; si el
+  autor lo vuelve a publicar, se queda en blanco. Para borrarlo de verdad,
+  borra su fila de "datos".
+El juego funciona con la versión 3 y con la 4: da igual qué actualices antes.
+
+
 PASO 2 · Publicar en GitHub Pages
 ---------------------------------
 1. Entra en github.com (crea una cuenta si no tienes).

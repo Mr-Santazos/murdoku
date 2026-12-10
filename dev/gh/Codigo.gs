@@ -1,5 +1,5 @@
 /**
- * MURDOKU · Servidor de datos en Google Sheets (versión 3: genérica + casos de la comunidad)
+ * MURDOKU · Servidor de datos en Google Sheets (versión 4: genérica + casos de la comunidad)
  * ------------------------------------------------------------------
  * Pega este código en Extensiones > Apps Script de tu hoja y publícalo como
  * aplicación web (lee INSTRUCCIONES.txt). Está pensado para NO tener que
@@ -7,8 +7,8 @@
  * "colecciones" con nombre libre (ranking, casos, valoraciones, partidas...).
  *
  * Pestañas que crea solo:
- *   jugadores        una fila por dispositivo (id público + clave secreta).
- *                    Pon "si" en la columna "bloqueado" para impedir que alguien escriba.
+ *   jugadores        una fila por dispositivo (id público + clave secreta) y el último nombre
+ *                    de detective que ha usado. Pon "si" en "bloqueado" para impedir que alguien escriba.
  *   datos            todos los documentos: colección, id, dueño, público, contenido (JSON).
  *                    Para borrar algo (un caso inapropiado, por ejemplo), borra su fila.
  *   eventos          registro de sucesos (caso resuelto, valoración, etc.), solo se añaden filas.
@@ -17,6 +17,8 @@
  *                    (las columnas nuevas aparecen solas cuando el juego envía campos nuevos).
  *   casos publicados   los casos de la comunidad: código, título, autor, valoración, partidas...
  *                      MODERACIÓN: escribe "si" en la columna "retirado" para retirar un caso.
+ *                      "borrado por su autor": fecha en que el autor lo despublicó (el caso se queda en
+ *                      "datos" con publico = "borrado"; solo lo ven su autor y quien lo tenga en favoritos).
  *   piezas publicadas  los muebles y suelos pintados por los autores. "si" en "retirada" la retira.
  *   palabras           (opcional) palabras prohibidas además de las de serie, una por fila en la columna A.
  *
@@ -25,14 +27,14 @@
  *   get    {col, doc}                      -> un documento
  *   list   {col, owner?, mine?, after?, limit?, offset?}  -> documentos
  *   put    {col, doc?, data, public?, merge?}             -> crea o modifica (solo su dueño)
- *   del    {col, doc}                      -> borra (solo su dueño)
+ *   del    {col, doc}                      -> borra (solo su dueño); los casos no se borran, se marcan como borrados
  *   log    {col, ref?, data}               -> añade un evento
  *   events {col, ref?, owner?, after?, limit?, offset?}   -> eventos
  *   comunidad                              -> resumen de los casos publicados (sin los retirados)
  * Los documentos privados (public:false) solo los ve su dueño.
  */
 
-const VERSION = 3;
+const VERSION = 4;
 const LIM = {
   json: 45000,          // caracteres por documento o evento (una celda admite 50.000)
   list: 500,            // máximo de resultados por consulta
@@ -41,11 +43,11 @@ const LIM = {
   eventosDia: 300       // eventos por jugador y día
 };
 const H = {
-  jugadores: ['id', 'clave', 'creado', 'visto', 'bloqueado'],
+  jugadores: ['id', 'clave', 'creado', 'visto', 'bloqueado', 'nombre'],
   datos: ['col', 'doc', 'dueño', 'publico', 'json', 'creado', 'actualizado'],
   eventos: ['col', 'ref', 'jugador', 'json', 'fecha'],
   resultados: ['fecha del caso', 'detective', 'tiempo (s)', 'pistas', 'acusaciones fallidas', 'puntos (s)', 'enviado'],
-  'casos publicados': ['código', 'título', 'autor', 'dificultad', 'tamaño', 'valoración', 'votos', 'partidas', 'publicado', 'actualizado', 'retirado'],
+  'casos publicados': ['código', 'título', 'autor', 'dificultad', 'tamaño', 'valoración', 'votos', 'partidas', 'publicado', 'actualizado', 'retirado', 'borrado por su autor'],
   'piezas publicadas': ['id', 'tipo', 'nombre', 'autor', 'subida', 'retirada'],
   palabras: ['palabra']
 };
@@ -167,15 +169,18 @@ function auth_(b, escritura) {
   const ctx = { id: null };
   if (!/^[0-9a-f]{24}$/.test(id) || !/^[0-9a-f]{48}$/.test(key)) { if (escritura) throw 'id'; return ctx; }
   const sh = hoja_('jugadores'), v = sh.getDataRange().getValues();
+  const nombre = String(b.nombre || '').replace(/[<>]/g, '').trim().slice(0, 24);
+  if (!v[0][5]) sh.getRange(1, 6).setValue('nombre').setFontWeight('bold'); // hojas de la versión 3
   let n = -1;
   for (let i = 1; i < v.length; i++) if (String(v[i][0]) === id) { n = i; break; }
   if (n < 0) {
     if (!escritura) return ctx;
-    sh.appendRow([id, key, new Date(), new Date(), '']);
+    sh.appendRow([id, key, new Date(), new Date(), '', nombre]);
   } else {
     if (String(v[n][1]) !== key) { if (escritura) throw 'clave'; return ctx; }
     if (escritura && /^(s|si|sí|x|1|true)$/i.test(String(v[n][4]).trim())) throw 'bloqueado';
     if (escritura) sh.getRange(n + 1, 4).setValue(new Date());
+    if (nombre && String(v[n][5] || '') !== nombre) sh.getRange(n + 1, 6).setValue(nombre); // el último nombre que ha usado
   }
   ctx.id = id;
   if (escritura) limite_('w' + id, LIM.escriturasMin, 600);
@@ -190,8 +195,10 @@ function limite_(k, max, seg) {
 /* ---------- documentos ---------- */
 function filasDatos_() { const sh = hoja_('datos'); return { sh, v: sh.getDataRange().getValues() }; }
 function aDoc_(f) {
-  return { col: String(f[0]), doc: String(f[1]), owner: String(f[2]), public: f[3] === true || /^(true|si|sí)$/i.test(String(f[3])),
+  const d = { col: String(f[0]), doc: String(f[1]), owner: String(f[2]), public: f[3] === true || /^(true|si|sí)$/i.test(String(f[3])),
     data: parse_(f[4], null), created: +new Date(f[5]) || 0, updated: +new Date(f[6]) || 0 };
+  if (String(f[3]) === 'borrado') d.borrado = true;
+  return d;
 }
 function visible_(ctx, d) { return d.public || (ctx.id && d.owner === ctx.id); }
 function nombreCol_(c) { c = String(c || ''); if (!/^[a-z0-9_-]{1,32}$/.test(c)) throw 'col'; return c; }
@@ -201,9 +208,20 @@ function get_(ctx, b) {
   const col = nombreCol_(b.col), doc = nombreDoc_(b.doc), { v } = filasDatos_();
   if ((col === 'casos' || col === 'piezas') && retirados_().has(doc)) return { doc: null, retirado: true };
   for (let i = 1; i < v.length; i++) if (v[i][0] === col && String(v[i][1]) === doc) {
-    const d = aDoc_(v[i]); return { doc: visible_(ctx, d) ? d : null };
+    const d = aDoc_(v[i]);
+    if (d.borrado) return { doc: visible_(ctx, d) || enFavoritos_(ctx, doc, v) ? d : null, borrado: true };
+    return { doc: visible_(ctx, d) ? d : null };
   }
   return { doc: null };
+}
+// un caso borrado por su autor solo lo puede abrir quien lo tenga en sus favoritos (guardados en la nube)
+function enFavoritos_(ctx, code, v) {
+  if (!ctx.id) return false;
+  for (let i = 1; i < v.length; i++) if (v[i][0] === 'favoritos' && String(v[i][1]) === ctx.id && String(v[i][2]) === ctx.id) {
+    const f = parse_(v[i][4], {}) || {};
+    return Array.isArray(f.favs) && f.favs.some(x => x && x.code === code);
+  }
+  return false;
 }
 function list_(ctx, b) {
   const col = nombreCol_(b.col), { v } = filasDatos_();
@@ -212,7 +230,7 @@ function list_(ctx, b) {
   for (let i = 1; i < v.length; i++) {
     if (v[i][0] !== col) continue;
     const d = aDoc_(v[i]);
-    if (!visible_(ctx, d) || (owner && d.owner !== owner) || d.updated <= after) continue;
+    if (!visible_(ctx, d) || d.borrado || (owner && d.owner !== owner) || d.updated <= after) continue;
     if ((col === 'casos' || col === 'piezas') && retirados_().has(d.doc)) continue;
     out.push(d);
   }
@@ -247,6 +265,11 @@ function del_(ctx, b) {
   const col = nombreCol_(b.col), doc = nombreDoc_(b.doc), { sh, v } = filasDatos_();
   for (let i = 1; i < v.length; i++) if (v[i][0] === col && String(v[i][1]) === doc) {
     if (String(v[i][2]) !== ctx.id) throw 'ajeno';
+    if (col === 'casos') { // los casos no se borran: se quedan para quien los tenga en favoritos y su autor puede volver a publicarlos
+      sh.getRange(i + 1, 4).setValue('borrado'); sh.getRange(i + 1, 7).setValue(new Date());
+      ctx.despues = () => { const { sh: vs, n } = fila_('casos publicados', doc); if (n > 0) { cabBorrado_(vs); vs.getRange(n, 12).setValue(new Date()); } };
+      return { deleted: true, kept: true };
+    }
     sh.deleteRow(i + 1); return { deleted: true };
   }
   return { deleted: false };
@@ -342,9 +365,12 @@ function fila_(nombre, id) {
 function vistaCaso_(code, e, creado) {
   const { sh, n, f } = fila_('casos publicados', code);
   const fila = [code, String(e.t || ''), String(e.au || ''), NIVELES[(Number(e.lv) || 2) - 1] || '', (e.N || '?') + '×' + (e.N || '?') + (e.out ? ' exterior' : ' interior'),
-    f ? f[5] : '', f ? f[6] : 0, f ? f[7] : 0, f ? f[8] : new Date(creado), new Date(), f ? f[10] : ''];
+    f ? f[5] : '', f ? f[6] : 0, f ? f[7] : 0, f ? f[8] : new Date(creado), new Date(), f ? f[10] : '', ''];
+  cabBorrado_(sh);
   if (n > 0) sh.getRange(n, 1, 1, fila.length).setValues([fila]); else sh.appendRow(fila);
 }
+// las hojas de la versión 3 no tienen la columna "borrado por su autor": se añade al usarla
+function cabBorrado_(sh) { if (!sh.getRange(1, 12, 1, 1).getValues()[0][0]) sh.getRange(1, 12).setValue('borrado por su autor').setFontWeight('bold'); }
 function vistaPieza_(id, d) {
   const { sh, n } = fila_('piezas publicadas', id);
   if (n < 0) sh.appendRow([id, d && d.k === 's' ? 'suelo' : 'mueble', String(d && d.n || ''), String(d && d.au || ''), new Date(), '']);
@@ -366,7 +392,10 @@ function rehacerVistas() {
   const v = hoja_('datos').getDataRange().getValues();
   for (let i = 1; i < v.length; i++) {
     const d = aDoc_(v[i]);
-    if (d.col === 'casos' && d.data) { vistaCaso_(d.doc, d.data, d.created); statsCaso_(d.doc); }
+    if (d.col === 'casos' && d.data) {
+      vistaCaso_(d.doc, d.data, d.created); statsCaso_(d.doc);
+      if (d.borrado) { const { sh, n } = fila_('casos publicados', d.doc); if (n > 0) sh.getRange(n, 12).setValue(new Date(d.updated)); }
+    }
     if (d.col === 'piezas' && d.data) vistaPieza_(d.doc, d.data);
   }
 }
