@@ -212,7 +212,7 @@ const DET_SETS={pixel:['Coleta, casaca y aros','Tricornio, parche y loro','Salac
   noir:['Gabardina y fedora','Gabardina y boina','Inspector con placa','Inspectora con cazadora y gafas de sol'],
   cozy:['Detective con gorra y lupa','Detective de pelo largo y gafas rojas','Detective con barba','Detective veterana con chal']};
 const detLabels=()=>DET_SETS[window.MTHEME]||DET_SETS.clasico;
-function detAvatar(k,cust,t=window.MTHEME){if(k===4)return customAvatar(cust||getCustom());if(t==='cyber')return detCyber(k);if(t==='retro')return detRetro(k);if(t==='pixel')return detPixel(k);return t==='noir'?detNoir(k):t==='cozy'?detCozy(k):detClassic(k)}
+function detAvatar(k,cust,t=window.MTHEME){if(k===4)return customAvatar(cust||getCustom(),1);if(t==='cyber')return detCyber(k);if(t==='retro')return detRetro(k);if(t==='pixel')return detPixel(k);return t==='noir'?detNoir(k):t==='cozy'?detCozy(k):detClassic(k)}
 function detClassic(k){
   const o=`stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"`,o2=`stroke="${INK}" stroke-width="1.6"`,skin='#f1c7a5';
   const bg=['#2f4a3a','#6e2a2e','#2f3d5a','#4a2f4a'][k]||'#2f4a3a';
@@ -301,23 +301,26 @@ function sanitizeCustom(c){c=c&&typeof c==='object'?c:{};const out={};
     if(k==='acc')out.acc=Array.isArray(c.acc)?c.acc.filter(x=>ids.includes(x)).slice(0,5):[];else out[k]=ids.includes(c[k])?c[k]:CUST_DEF[k]}
   return out}
 const getCustom=()=>sanitizeCustom(store.get(CUSTOM_K,CUST_DEF));
-function customAvatar(c){c=sanitizeCustom(c);return avatarSVG({bg:c.bg,av:{cy:1,st:c.hair,skin:c.skin,hair:c.hairColor,shirt:c.outfitColor,face:c.face,o:{body:c.outfit,col:c.outfitColor,hat:c.hat==='none'?null:c.hat,hatCol:c.hatColor,hcAll:true,tie:'tie',tieCol:c.accent,acc:c.acc,facial:c.facial}}})}
+// ord=1: los complementos se dibujan en el orden en que se eligieron (solo el avatar propio; los detectives de cada estilo siguen igual)
+function customAvatar(c,ord){c=sanitizeCustom(c);return avatarSVG({bg:c.bg,av:{cy:1,st:c.hair,skin:c.skin,hair:c.hairColor,shirt:c.outfitColor,face:c.face,o:{body:c.outfit,col:c.outfitColor,hat:c.hat==='none'?null:c.hat,hatCol:c.hatColor,hcAll:true,tie:'tie',tieCol:c.accent,acc:c.acc,facial:c.facial,...(ord?{ord:1}:{})}}})}
 function avatarEditor(){
   let cur=getCustom(),tab='hair';
-  const draw=()=>{const opts=AVO[tab],isCol=typeof opts[0]==='string';
+  // keep=true: al elegir una opción se conservan los desplazamientos (lista de opciones, ventana, pestañas y página); antes se reconstruía todo y en el móvil la lista volvía arriba
+  const draw=keep=>{const opts=AVO[tab],isCol=typeof opts[0]==='string',mb=$('#mbox'),o0=$('#mbox .avopts'),t0=$('#mbox .avtabs'),sv=keep&&o0?{o:o0.scrollTop,m:mb.scrollTop,t:t0?t0.scrollLeft:0,y:scrollY}:null;
     const body=isCol?opts.map(col=>`<button data-v="${col}" class="sw2${cur[tab]===col?' on':''}" aria-label="Color ${col}" style="background:${col}"></button>`).join('')
       :opts.map(([id,lab])=>{const on=tab==='acc'?cur.acc.includes(id):cur[tab]===id;const prev=tab==='acc'?{...cur,acc:on?cur.acc:[...cur.acc,id]}:{...cur,[tab]:id};if(tab==='hair'||tab==='face')prev.hat='none';
-        return`<button data-v="${id}" class="${on?'on':''}">${customAvatar(prev)}<small>${lab}</small></button>`}).join('');
-    $('#mbox').innerHTML=`<h2>Tu detective</h2><div class="aved"><div class="prev">${customAvatar(cur)}</div>
+        return`<button data-v="${id}" class="${on?'on':''}">${customAvatar(prev,1)}<small>${lab}</small></button>`}).join('');
+    $('#mbox').innerHTML=`<h2>Tu detective</h2><div class="aved"><div class="prev">${customAvatar(cur,1)}</div>
       <div class="avtabs" role="tablist">${AVTABS.map(([k,l])=>`<button data-t="${k}" class="${tab===k?'on':''}" role="tab" aria-selected="${tab===k}">${l}</button>`).join('')}</div>
-      <div class="avopts${isCol?' cols':''}">${body}</div>${tab==='acc'?'<p class="note">Puedes combinar hasta cinco complementos.</p>':''}</div>
+      <div class="avopts${isCol?' cols':''}">${body}</div>${tab==='acc'?'<p class="note">Puedes combinar hasta cinco complementos. El último que elijas queda encima.</p>':''}</div>
       <div class="tools"><button class="btn pri" id="aeOk">Guardar</button><button class="btn" id="aeRnd">Al azar</button><button class="btn" id="aeC">Cancelar</button></div>`;
-    const tb=$('#mbox .avtabs .on');if(tb)tb.scrollIntoView({block:'nearest',inline:'center'});
+    if(sv){$('#mbox .avopts').scrollTop=sv.o;mb.scrollTop=sv.m;$('#mbox .avtabs').scrollLeft=sv.t;if(scrollY!==sv.y)scrollTo(scrollX,sv.y)}
+    else{const tr=$('#mbox .avtabs'),tb=$('#mbox .avtabs .on');if(tr&&tb){const a=tr.getBoundingClientRect(),b=tb.getBoundingClientRect();tr.scrollLeft+=b.left-a.left-(a.width-b.width)/2}}
     $('#mbox .avtabs').onclick=e=>{const b=e.target.closest('[data-t]');if(b){tab=b.dataset.t;draw()}};
     $('#mbox .avopts').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;const v=b.dataset.v;
-      if(tab==='acc'){cur.acc=cur.acc.includes(v)?cur.acc.filter(x=>x!==v):cur.acc.concat(v).slice(-5)}else cur[tab]=v;draw()};
+      if(tab==='acc'){cur.acc=cur.acc.includes(v)?cur.acc.filter(x=>x!==v):cur.acc.concat(v).slice(-5)}else cur[tab]=v;draw(true)};
     $('#aeRnd').onclick=()=>{const r=a=>a[Math.floor(Math.random()*a.length)],id=a=>typeof a[0]==='string'?r(a):r(a)[0];
-      cur={face:id(AVO.face),skin:id(AVO.skin),hair:id(AVO.hair),hairColor:id(AVO.hairColor),facial:Math.random()<.5?'none':id(AVO.facial),outfit:id(AVO.outfit),outfitColor:id(AVO.outfitColor),accent:id(AVO.accent),hat:Math.random()<.35?'none':id(AVO.hat),hatColor:id(AVO.hatColor),acc:AVO.acc.map(x=>x[0]).filter(()=>Math.random()<.12).slice(0,3),bg:id(AVO.bg)};draw()};
+      cur={face:id(AVO.face),skin:id(AVO.skin),hair:id(AVO.hair),hairColor:id(AVO.hairColor),facial:Math.random()<.5?'none':id(AVO.facial),outfit:id(AVO.outfit),outfitColor:id(AVO.outfitColor),accent:id(AVO.accent),hat:Math.random()<.35?'none':id(AVO.hat),hatColor:id(AVO.hatColor),acc:AVO.acc.map(x=>x[0]).filter(()=>Math.random()<.12).slice(0,3),bg:id(AVO.bg)};draw(true)};
     $('#aeC').onclick=()=>$('#modal').classList.remove('open');
     $('#aeOk').onclick=()=>{store.set(CUSTOM_K,sanitizeCustom(cur));store.set(AV_K,4);$('#modal').classList.remove('open');rkSetProfile();refreshChip()}};
   draw();$('#modal').classList.add('open');

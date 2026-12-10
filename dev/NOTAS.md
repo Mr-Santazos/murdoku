@@ -318,6 +318,13 @@ Coartadas, «una hora antes» y contrarreloj, en `mecanicas.js` (última parte, 
 - Arreglo de paso: resolver una prueba del creador (o el tutorial) ya no borra el caso que hubiera a medias (`clearSave` en `accuse`).
 - Prueba: Playwright con Pixel 7 recorriendo todos los pasos (clásico, pixel, pastel en modo oscuro, cyberpunk y la versión de GitHub con acuarela), sin errores de consola.
 
+## Editor de avatar propio (10-12-2026)
+
+- `avatarEditor` (ui.js, bloque «editor de avatar propio»). Al elegir una opción ya no se pierde el desplazamiento: `draw(true)` guarda y restaura el `scrollTop` de la lista `.avopts` (que tiene su propio scroll), el de `#mbox`, el horizontal de `.avtabs` y el de la página. Solo al cambiar de pestaña se centra la pestaña activa, a mano (antes `scrollIntoView`, que en el móvil podía mover la página).
+- **Orden de los complementos:** `customAvatar(c,ord)` con `ord=1` pone `o.ord=1` y `avatarSVG` (render.js) dibuja los complementos en el orden de `acc` (el último elegido, encima), todos en la capa de la cara, después del vello facial (los de cuello no tocan la cabeza). Sin `ord` (sospechosos, detectives de cada estilo, Daniel y Lucía) todo sale exactamente igual que antes: cada complemento pasa por `ac(id,capa,svg)`, que en ese caso lo añade en el sitio de siempre. Lo usan el editor y `detAvatar(4)` (chip y ranking). Quitar y volver a poner un complemento lo lleva arriba.
+- **Parche en el ojo:** el cordel va ahora de la sien izquierda a la derecha pasando por el parche (`M32.5 46.5L67.5 35.5`, dibujado antes que el parche). Cambia en todos los que lo llevan (sospechosos piratas, detective pixel), solo el dibujo.
+- No toca el motor (el primer `<script>` sale idéntico; `version1_igual.js`: 0 distintos).
+
 ## Ideas y decisiones pendientes
 
 - **Semana de prueba:** desde el 8-12-2026 el usuario prueba el juego una semana para ver si le falta algo. Hasta entonces, solo arreglos y mejoras que pida.
