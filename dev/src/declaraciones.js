@@ -6,7 +6,7 @@
 const edAutoTxt=x=>txt({...x,tx:''});
 const edKey=x=>[x.t,x.p,x.q,x.R,x.o,x.v,x.d,x.k,!!x.neg].join('|');
 const edHab=c=>c.out?'zona':'habitación'; // en español: se compara y se pasa a los textos (que lo traducen)
-const edObjs=c=>[...new Set(c.obj.filter(o=>o&&o!=='testigo'&&o!=='sangre'&&OB[o]))].sort((a,b)=>OB[a][0].localeCompare(OB[b][0],'es'));
+const edObjs=c=>[...new Set(c.obj.filter(o=>o&&o!=='testigo'&&o!=='sangre'&&OB[o]))].sort((a,b)=>obNm(a).localeCompare(obNm(b),'es'));
 // lo que se puede decir del arma: lo mismo que usa el generador
 const ED_WTYPES=['on','adj','edge','north','west'];
 function edTypes(c,w){const H=edHab(c);if(w)return[['on',_t('dc2'),_t('dc3')],['adj',_t('dc4'),_t('dc3')],['edge',c.out?_t('dc6'):_t('dc7'),_t('dc3')],
@@ -37,7 +37,7 @@ function edDefaults(c,g,t,p){const N=c.N;if(p<0)return{t:'count',p:-1,R:0,k:rang
 
 /* ---- pestaña ---- */
 function edDecl(p){const c=ED,r=edChk||edCheck();G=edGame(c);c.amb=c.amb||[];
-  const P=G.people,fal=new Set(r.false),groups=[[-1,_t('dc44')]].concat(P.map((x,k)=>[k,k?x.name:_t('dc45')]),G.weapon?[[c.N,cap(G.weapon.name)+' '+_t('dc46')+'']]:[]),busy=edBusy,liar=edM(c).liar;
+  const P=G.people,fal=new Set(r.false),groups=[[-1,_t('dc44')]].concat(P.map((x,k)=>[k,k?x.name:_t('dc45')]),G.weapon?[[c.N,cap(wpnT(G.weapon.name))+' '+_t('dc46')+'']]:[]),busy=edBusy,liar=edM(c).liar;
   let head='';
   if(r.state==='err')head=`<div class="edcard err"><b>${_t('dc47')}</b><ul>${r.iss.filter(x=>x[0]==='err').map(x=>`<li>${esc(x[1])}</li>`).join('')}</ul></div>`;
   else if(r.state==='ok'){const e=r.est;head=`<div class="edcard ok"><b>${_t('dc48')}</b><p>${_t('dc49')} <b>${ED_LV[e.level-1]}</b>${_t('dc50',e.rounds,e.rounds===1?'':'s',e.trials?` ${_t('dc51',e.trials)}`:' '+_t('dc52')+'',e.stuck?_t('ed.stuck'):'')}</p></div>`}
@@ -58,7 +58,7 @@ function edDecl(p){const c=ED,r=edChk||edCheck();G=edGame(c);c.amb=c.amb||[];
   let list=groups.map(([k,t])=>{const cl=c.clues.map((x,ci)=>({x,ci})).filter(({x})=>x.p===k&&!sp(x)),am=k>=0?ambOf(k):'';if(!cl.length&&!am)return'';
     return`<div class="pc edpc">${k===c.N?weaponCard(G):k>=0?polaroid(P[k],k):'<div class="fx">?</div>'}<div><small>${esc(t)}</small><ul>${cl.map(item).join('')}${am}</ul></div></div>`}).join('');
   {const wl=c.clues.map((x,ci)=>({x,ci})).filter(({x})=>x.t==='wit'),el=c.clues.map((x,ci)=>({x,ci})).filter(({x})=>x.t==='ev').sort((a,b)=>a.x.n-b.x.n);
-    if(wl.length&&G.witness)list+=`<div class="pc edpc wit">${polaroid(edWitP(G.witness),3)}<div><small>${_t('dc85',esc(cap(G.witness.name)),G.witness.cell>=0?_t('ed.from',cellTxt(G.witness.cell)):'')}</small><ul>${wl.map(item).join('')}</ul></div></div>`;
+    if(wl.length&&G.witness)list+=`<div class="pc edpc wit">${polaroid(edWitP(G.witness),3)}<div><small>${_t('dc85',esc(cap(witT(G.witness.name))),G.witness.cell>=0?_t('ed.from',cellTxt(G.witness.cell)):'')}</small><ul>${wl.map(item).join('')}</ul></div></div>`;
     const hl=c.clues.map((x,ci)=>({x,ci})).filter(({x})=>x.t==='was'),al=c.clues.map((x,ci)=>({x,ci})).filter(({x})=>x.alibi);
     if(hl.length)list+=`<div class="pc edpc hrc"><div class="fx hr">22:00</div><div><small>${_t('dc86')}</small><ul>${hl.map(item).join('')}</ul></div></div>`;
     if(al.length)list+=`<div class="pc edpc alc"><div class="fx">⇄</div><div><small>${_t('dc87')}</small><ul>${al.map(item).join('')}</ul></div></div>`;
@@ -95,7 +95,7 @@ function edClueSheet(ci,o={}){const c=ED,N=c.N,edit=ci!=null&&c.clues[ci];G=edGa
   const objs=edObjs(c),vr=g.room[c.pos[0]],nmW=cap(hasW?g.weapon.name:'');
   const sel=(k,opts,val)=>`<select class="edin" data-k="${k}">${opts.map(([v,l])=>`<option value="${v}"${String(v)===String(val)?' selected':''}>${esc(l)}</option>`).join('')}</select>`;
   const yn=(a,b)=>`<div class="edseg sm" data-k="neg"><button class="tab${x.neg?'':' on'}" data-v="0">${a}</button><button class="tab${x.neg?' on':''}" data-v="1">${b}</button></div>`;
-  const roomsO=c.rooms.map((rm,R)=>[R,cap(rm.n[0]+' '+rm.n[1])]),objO=l=>l.map(o=>[o,cap(OB[o][0])]);
+  const roomsO=c.rooms.map((rm,R)=>[R,cap(rmDef(rm))]),objO=l=>l.map(o=>[o,cap(obNm(o))]);
   const whoO=()=>range(N).filter(q=>q!==x.p&&(x.p<N||q)).map(q=>[q,q?P[q].name:_t('dc45')]).concat(hasW&&x.p<N&&(x.t==='north'||x.t==='west')?[[N,nmW+' '+_t('dc114')+'']]:[]);
   const params=()=>{switch(x.t){
     case'room':return`<div class="edrow"><span>${_t('ed.habCap',H)}</span>${sel('R',roomsO,x.R)}</div>${yn(_t('dc115'),_t('dc116'))}`;
@@ -116,7 +116,7 @@ function edClueSheet(ci,o={}){const c=ED,N=c.N,edit=ci!=null&&c.clues[ci];G=edGa
     sheet(lie?(edit?_t('dc159'):_t('dc160')):edit?_t('dc81'):_t('dc162'),`<h3 class="sec">${_t('dc163')}</h3><div class="edchips ppl" id="ecP">${range(N).slice(1).map(q=>`<button class="edchip${q===x.p&&!wm?' on':''}" data-p="${q}"><span class="mi">${avatarSVG(P[q])}</span><b>${esc(P[q].tag)}</b>${q===M.liar?'<small>'+_t('ed.liar')+'</small>':''}</button>`).join('')}${hasW?`<button class="edchip${x.p===N?' on':''}" data-p="${N}"><span class="mi wp"><svg viewBox="0 0 60 60">${WICON[g.weapon.icon]||WICON.hoja}</svg></span><b>${_t('dc164')}</b></button>`:''}${hasWit?`<button class="edchip${wm?' on':''}" data-p="W"><span class="mi">${avatarSVG(edWitP(g.witness))}</span><b>${_t('dc165')}</b></button>`:''}<button class="edchip${x.p<0?' on':''}" data-p="-1"><b>${_t('dc166')}</b></button></div>
       ${x.p<0?'<p class="note">'+_t('dc167',H)+'</p>':x.p===N?`<p class="note">${_t('dc168',esc(g.weapon.name))}</p>`:''}
       ${isLiar?`<div class="edseg" id="ecL"><button class="tab${lie?'':' on'}" data-l="0">${_t('dc169')}</button><button class="tab${lie?' on':''}" data-l="1">${_t('dc170')}</button></div><p class="note">${_t('dc171',esc(P[x.p].name))}</p>`:''}
-      ${wm?`<p class="note">${_t('dc172',esc(cap(g.witness.name)),g.witness.g==='f'?'a':'o',cellTxt(g.witness.cell))}</p>
+      ${wm?`<p class="note">${_t('dc172',esc(cap(witT(g.witness.name))),g.witness.g==='f'?'a':'o',cellTxt(g.witness.cell))}</p>
       <h3 class="sec">${_t('dc173')}</h3><div class="edchips ppl" id="ecWq">${range(N).slice(1).map(q=>`<button class="edchip${q===x.p?' on':''}" data-q="${q}"><span class="mi">${avatarSVG(P[q])}</span><b>${esc(P[q].tag)}</b></button>`).join('')}</div>
       <h3 class="sec">${_t('dc174')}</h3><select class="edin" id="ecWk">${ED_WITK.map(([k,f])=>`<option value="${k}"${k===x.k?' selected':''}>${esc(f(H))}</option>`).join('')}</select>
       ${'nswe'.includes(x.k)?'':`<div class="edseg sm" id="ecWn"><button class="tab${x.neg?'':' on'}" data-v="0">${_t('dc175')}</button><button class="tab${x.neg?' on':''}" data-v="1">${_t('dc176')}</button></div>`}`:x.p<0?'':`<h3 class="sec">${_t('dc174')}</h3><select class="edin" id="ecT">${[...new Set(T.map(t=>t[2]))].map(gr=>`<optgroup label="${gr}">${T.filter(t=>t[2]===gr).map(([k,l])=>`<option value="${k}"${k===x.t?' selected':''}>${esc(l)}</option>`).join('')}</optgroup>`).join('')}</select>`}

@@ -10,8 +10,8 @@ const edM=c=>c.mech||{};
 // la solución completa: personas y, si hay arma, su casilla al final (como G.pos en una partida)
 const edSol=c=>{const W=edM(c).weapon;return W?c.pos.concat([W.cell]):c.pos.slice()};
 // texto corto de las mecánicas del caso: «arma (el candelabro), mentiroso (Ana)»
-const edMechTxt=c=>{const M=edM(c),L=[];if(M.weapon)L.push(`arma (${M.weapon.name})`);if(M.liar!=null&&c.ppl[M.liar-1])L.push(`mentiroso (${edPeople(c)[M.liar].name})`);if(M.wit)L.push(`testigo (${String(M.wit.name||'').trim()||'sin nombre'})`);if(M.ev)L.push(M.ev.length===1?_t('mc2'):`${_t('mc3',M.ev.length)}`);
-  if(M.alibi){const n=c.clues.filter(x=>x.alibi).length;L.push(n===1?'coartadas (1)':`coartadas (${n})`)}if(M.hora){const n=M.hora.at.filter((x,q)=>q>0&&x>=0).length;L.push(`${_t('mc4',n,n===1?'':'s')}`)}if(M.reloj)L.push(`${_t('mc5',clock(M.reloj.kiv||edKivDef(c.N)))}`);return L.join(', ')};
+const edMechTxt=c=>{const M=edM(c),L=[];if(M.weapon)L.push(_t('ed.mWeapon',wpnT(M.weapon.name)));if(M.liar!=null&&c.ppl[M.liar-1])L.push(_t('ed.mLiar',edPeople(c)[M.liar].name));if(M.wit)L.push(_t('ed.mWit',witT(String(M.wit.name||'').trim())||_t('ed.noName')));if(M.ev)L.push(M.ev.length===1?_t('mc2'):`${_t('mc3',M.ev.length)}`);
+  if(M.alibi){const n=c.clues.filter(x=>x.alibi).length;L.push(_t('ed.mAlibi',n))}if(M.hora){const n=M.hora.at.filter((x,q)=>q>0&&x>=0).length;L.push(`${_t('mc4',n,n===1?'':'s')}`)}if(M.reloj)L.push(`${_t('mc5',clock(M.reloj.kiv||edKivDef(c.N)))}`);return L.join(', ')};
 function edMechTidy(c){if(c.mech&&!c.mech.weapon&&c.mech.liar==null&&!c.mech.wit&&!c.mech.ev&&!c.mech.alibi&&!c.mech.hora&&!c.mech.reloj)delete c.mech}
 const edMurd=c=>{if(c.pos[0]<0)return-1;const vr=c.room[c.pos[0]],m=range(c.N).filter(p=>p&&c.pos[p]>=0&&c.room[c.pos[p]]===vr);return m.length===1?m[0]:-1};
 // casillas donde puede estar el arma: sala del cadáver, libres y pegadas al asesino (no en diagonal)
@@ -173,7 +173,7 @@ function edMecWitHTML(c){const M=edM(c),W=M.wit,N=c.N,H=edHab(c),tg=(k,on,l,d)=>
   h+=`<div class="edp" id="emWp"><button class="edav" id="emWa" title="${_t('mc115')}" aria-label="${_t('mc115')}">${avatarSVG(edWitP(W))}<i>🎲</i></button><div class="edpf">
     <input class="edin" id="emWname" value="${esc(W.name||'')}" maxlength="34" placeholder="${_t('mc117')}" aria-label="${_t('mc118')}">
     <div class="edseg sm" id="emWg"><button class="tab${W.g!=='f'?' on':''}" data-wg="m">${_t('mc119')}</button><button class="tab${W.g==='f'?' on':''}" data-wg="f">${_t('mc120')}</button></div></div></div>
-    <div class="edchips" id="emWs">${edWitNames(c).slice(0,8).map(([n,g])=>`<button class="edchip add" data-wn="${esc(n)}" data-wg2="${g}"><b>${esc(n)}</b></button>`).join('')}</div>
+    <div class="edchips" id="emWs">${edWitNames(c).slice(0,8).map(([n,g])=>`<button class="edchip add" data-wn="${esc(n)}" data-wg2="${g}"><b>${esc(witT(n))}</b></button>`).join('')}</div>
     <p class="note">${_t('mc121',esc(cap(W.name||'la doncella')))}</p>
     <h3 class="sec">${_t('mc22')}</h3><p class="tipb">${W.cell>=0?`${_t('mc23',esc(cap(W.name||'El testigo')))} <b>${cellTxt(W.cell)}</b>. `:''}${cells.length?`${_t('mc126',H)}`:`${_t('mc127',H)}`}</p>
     <div class="board edboard" id="emWB">${edBoardHTML(c,edSol(c),new Set(cells),'#1f8a4c')}</div>
@@ -235,7 +235,7 @@ function edEvAddSheet(p){const c=ED,M=edM(c),E=M.ev,P=edPeople(c);sheetStack=[];
 const ED_ALMAX=3;
 let edHour=0,edWho2=1;
 const edRadj=c=>{const N=c.N,a=c.rooms.map(()=>[]);for(let i=0;i<N*N;i++)if(c.mask[i]&&a[c.room[i]])for(const j of nbs(N,i))if(c.mask[j]&&c.room[j]!==c.room[i]&&!a[c.room[i]].includes(c.room[j]))a[c.room[i]].push(c.room[j]);return a};
-const edRmTxt=(c,R)=>c.rooms[R]?c.rooms[R].n[0]+' '+c.rooms[R].n[1]:'?';
+const edRmTxt=(c,R)=>c.rooms[R]?rmDef(c.rooms[R]):'?';
 const edKivDef=N=>Math.round(10*N+30);
 const edInn=c=>{const m=edMurd(c);return range(c.N).filter(p=>p>0&&p!==m)};
 const edSp=x=>x.t==='wit'||x.t==='ev'||x.t==='was'||x.alibi||x.t==='given';

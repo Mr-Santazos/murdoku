@@ -4,9 +4,11 @@ let G,S,worker=null;
 const store={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+// textos con un lugar dentro («en la cocina»): contracciones en portugués e italiano
+const esContr=s=>s.replace(/\b(de|a) el /g,(m,w)=>w==='de'?'del ':'al '),tc=(...a)=>LANG==='es'?esContr(t(...a)):gContr(t(...a));
 const WI=()=>G.weapon?G.N:-1;
-const nm=(p,c)=>p===WI()?(c?cap(G.weapon.name):G.weapon.name):c?G.people[p].name:G.people[p].low;
-const roomTxt=R=>G.rooms[R].n[0]+' '+G.rooms[R].n[1];
+const nm=(p,c)=>p===WI()?(c?cap(wpnT(G.weapon.name)):wpnT(G.weapon.name)):pnT(c?G.people[p].name:G.people[p].low);
+const roomTxt=R=>rmDef(G.rooms[R]); // «la cocina», en el idioma actual (generador_tr.js)
 const isOut=g=>!!(g&&g.scen&&SCEN[g.scen]&&SCEN[g.scen].out);
 const HAB=()=>isOut(G)?'zona':'habitación';
 const colL=k=>'ABCDEFGHIJKL'[k],cellTxt=i=>colL(i%G.N)+(Math.floor(i/G.N)+1);
@@ -14,6 +16,7 @@ const yE=n=>/^(i|hi)(?![aeiouáéó])/i.test(n)?'e':'y';
 const PLUR={'mesa de billar':'mesas de billar','caja fuerte':'cajas fuertes','globo terráqueo':'globos terráqueos','mesita de noche':'mesitas de noche','reloj de pie':'relojes de pie','barra de bar':'barras de bar','cuadro de mandos':'cuadros de mandos','banco de trabajo':'bancos de trabajo','rollo de cuerda':'rollos de cuerda','mesa de macetas':'mesas de macetas','mesa de muestras':'mesas de muestras','mesa de juego':'mesas de juego','salvavidas':'salvavidas'};
 function plural(w){if(PLUR[w])return PLUR[w];if(/í$/.test(w))return w+'es';if(/[aeiouáéó]$/.test(w))return w+'s';const nb=/[ns]$/.test(w)?w.replace(/[áéíóú](?=[^aeiouáéíóú]*$)/,m=>({á:'a',é:'e',í:'i',ó:'o',ú:'u'})[m]):w;return nb+'es'}
 function txt(c){if(c.tx)return c.tx; // redacción propia del autor (creador de casos); la lógica sigue en los demás campos
+  if(LANG!=='es')return gContr(txtTr(c,{G,nm,WI,cellTxt,colL,out:isOut(G)})); // otros idiomas: generador_tr.js
   return txt0(c).replace(/\b(de|a) el /g,(m,w)=>w==='de'?'del ':'al ')}
 function txt0(c){const n=c.p>=0?nm(c.p,true):'',ng=c.neg,sc=G.scen?SCEN[G.scen]:null;switch(c.t){
   case'room':return`${n} ${ng?'no ':''}estaba en ${roomTxt(c.R)}.`;
@@ -40,9 +43,9 @@ function txt0(c){const n=c.p>=0?nm(c.p,true):'',ng=c.neg,sc=G.scen?SCEN[G.scen]:
   case'colobj':return`En la columna de ${nm(c.p)} ${ng?'no había '+OB[c.o][2]:'había '+OB[c.o][1]}.`;
   case'diag':return`${n} estaba en diagonal junto a ${nm(c.q)}, tocándose por una esquina.`;
   case'count':{const w=['no había nadie','había una sola persona','había exactamente dos personas','había exactamente tres personas','había exactamente cuatro personas','había exactamente cinco personas','había exactamente seis personas'][c.k]||`había exactamente ${c.k} personas`;return`En ${roomTxt(c.R)} ${w}.`}}}
-const standList=()=>{const o=[...new Set(G.obj.filter(x=>x&&OB[x][3]))].map(x=>OB[x][1]);return o.length?o.slice(0,-1).join(', ')+(o.length>1?t('rules.or'):'')+o[o.length-1]:t('rules.nothing')};
+const standList=()=>{const o=[...new Set(G.obj.filter(x=>x&&OB[x][3]))].map(x=>obA(x));return o.length?o.slice(0,-1).join(', ')+(o.length>1?t('rules.or'):'')+o[o.length-1]:t('rules.nothing')};
 // reglas del caso en juego (o generales si no hay caso): el texto, por idiomas, está en rules.list (textos.js)
-const rulesHTML=()=>t('rules.list',{out:isOut(G),stand:isOut(G)?standList():'',edge:G&&G.scen?SCEN[G.scen].edgeRule:'',weapon:G&&G.weapon?G.weapon.name:'',liar:!!(G&&G.opts.liar)});
+const rulesHTML=()=>t('rules.list',{out:isOut(G),stand:isOut(G)?standList():'',edge:G&&G.scen?edgeT(G.scen)[2]:'',weapon:G&&G.weapon?wpnT(G.weapon.name):'',liar:!!(G&&G.opts.liar)});
 
 /* ---------- estadísticas (en este navegador) ---------- */
 let cloudFavs={save:list=>nube.put('favoritos',{favs:list},{doc:rkIds().id,public:false}),load:()=>nube.get('favoritos',rkIds().id).then(d=>(d&&d.data&&d.data.favs)||[]),code:()=>{const{id,key}=rkIds();return(id+key).match(/.{1,6}/g).join('-')},restore:c=>{const h=String(c||'').toLowerCase().replace(/[^0-9a-f]/g,'');if(h.length!==72)return false;store.set('murdoku-player',h.slice(0,24));store.set('murdoku-key',h.slice(24));return true}};
@@ -59,7 +62,7 @@ const SK='murdoku-stats-v1';
 function loadStats(){const s=store.get(SK,null);if(s&&Array.isArray(s.solved)&&s.started){s.daily=s.daily||{};return s}return{started:{},solved:[],daily:{}}}
 const saveStats=s=>store.set(SK,s);
 const lvKey=g=>g.com?'comunidad':g.chapter?'capitulos':g.daily?'diario':g.diff==='agatha'?'agatha-'+g.scen:g.diff;
-const LV=()=>['facil','medio','dificil','diario','capitulos','comunidad'].map(k=>[k,t('lv.'+k)]).concat(AUTHORS.flatMap(([a,ks])=>ks.map(k=>['agatha-'+k,SCEN[k].title,a])));
+const LV=()=>['facil','medio','dificil','diario','capitulos','comunidad'].map(k=>[k,t('lv.'+k)]).concat(AUTHORS.flatMap(([a,ks])=>ks.map(k=>['agatha-'+k,scTitle(k),a])));
 const lvName=k=>(LV().find(x=>x[0]===k)||[k,k])[1];
 // nombre de una dificultad (CFG[d].label está en el motor, en español)
 const cfgLabel=d=>I18N.ui.es['lv.'+d]?t('lv.'+d):(CFG[d]||{}).label||d,caseLv=d=>I18N.ui.es['caseLv.'+d]?t('caseLv.'+d):'Caso '+cfgLabel(d).toLowerCase();
@@ -127,7 +130,7 @@ const getSave=()=>{const s=store.get(SAVE_K,null);return s&&s.G&&s.S?s:null};
 function resume(){const sv=getSave();if(!sv){start();return}G=sv.G;eeTint(G.people);if(G.comc)comRestore(G);if(G.forceTheme&&window.MTHEME!==G.forceTheme)applyTheme(G.forceTheme,false);const s=sv.S;if(G.chapter&&!G.chapter.nights)delete G.chapter;
   S={place:s.place,marks:new Set(s.marks),notes:new Map(s.notes),struck:new Set(s.struck.map(i=>G.clues[i])),hist:[],cell:-1,hints:s.hints,dd:s.dd,wrong:s.wrong,t0:Date.now()-s.el*1000,done:false,flag:s.flag??-1,dead:s.dead||[],paused:!!s.paused};
   layout();tick();clearInterval(window.__mt);window.__mt=setInterval(tick,1000)}
-const saveTitle=g=>g.com?t('save.com')+' · '+(g.ctitle||g.code):g.chapter?t('save.chap',g.chapter.k,g.chapter.n):g.daily?t('lv.diario')+' · '+g.daily.label:g.scen?SCEN[g.scen].title:caseLv(g.diff)+(g.code?' · '+g.code:'');
+const saveTitle=g=>g.com?t('save.com')+' · '+(g.ctitle||g.code):g.chapter?t('save.chap',g.chapter.k,g.chapter.n):g.daily?t('lv.diario')+' · '+g.daily.label:g.scen?scTitle(g.scen):caseLv(g.diff)+(g.code?' · '+g.code:'');
 addEventListener('pagehide',saveGame);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveGame()});
 function confirmBox(title,text,yes,no,onYes){
   $('#mbox').innerHTML=`<h2>${title}</h2><p>${text}</p><div class="tools"><button class="btn pri" id="cYes">${yes}</button><button class="btn" id="cNo">${no}</button></div>`;
@@ -414,7 +417,7 @@ function statsScreen(){
   ${st.solved.length?sec(t('pg.title'),t('st.pgSub'),progressBlock(st).replace(/<h2 class="sec">[^<]*<\/h2>/,'')):''}
   ${sec(t('lv.diario'),t('st.streakSub',D.cur,D.best),`<div class="kpis">${kpi(D.n,t('st.daysSolved'))}${kpi(D.cur,t('st.streak'),t('st.days',D.cur))}${kpi(D.best,t('st.bestStreak'),t('st.days',D.best))}</div>`)}
   ${sec(t('st.levels'),t('st.levelsSub'),`<div class="sdls">${LV().slice(0,6).map(card).join('')}</div>`)}
-  ${sec(t('st.special'),t('st.specialSub',espN,espT),AUTHORS.map(([a,ks])=>`<h3 class="sda">${a}</h3><div class="sdls">${ks.map(k=>card(['agatha-'+k,SCEN[k].title])).join('')}</div>`).join(''))}
+  ${sec(t('st.special'),t('st.specialSub',espN,espT),AUTHORS.map(([a,ks])=>`<h3 class="sda">${a}</h3><div class="sdls">${ks.map(k=>card(['agatha-'+k,scTitle(k)])).join('')}</div>`).join(''))}
   ${recent.length?sec(t('st.recent'),t('st.recentSub'),`<table class="rec"><thead><tr><th>${t('st.date')}</th><th>${t('st.level')}</th><th class="n">${t('rk.time')}</th><th class="n">${t('st.hints')}</th></tr></thead><tbody>${recent.map(r=>`<tr><td>${new Date(r.d).toLocaleDateString(langLoc(),{day:'numeric',month:'short'})} ${new Date(r.d).toLocaleTimeString(langLoc(),{hour:'2-digit',minute:'2-digit'})}</td><td>${esc(lvName(r.l))}</td><td class="n">${fmt(r.t)}</td><td class="n">${r.h+(r.dd||0)}</td></tr>`).join('')}</tbody></table>`):''}
   <div class="tools" style="margin-top:26px"><button class="btn" id="bReset">${t('st.reset')}</button></div><div id="rst"></div>`
   :`<div class="story"><p>${t('st.empty')}</p></div>`}`;
@@ -460,11 +463,11 @@ function go(view,arg,push=true){if(push)sheetStack.push([view,arg]);const back=s
     <button class="hm" data-go="comunidad"><b>${t('lv.comunidad')} ›</b><span>${t('new.comSub')}</span></button>
     <button class="hm" data-go="creador"><b>${t('home.cre')} ›</b><span>${t('new.creSub')}</span></button>
     <button class="hm" data-go="special"><b>${t('new.special')} ›</b><span>${t('new.specialSub')}</span></button></div>`,back);
-  else if(view==='special')sheet(t('new.special'),`<p>${t('sp.pick')}</p><div class="menu">${AUTHORS.map(([a,ks])=>`<button class="hm" data-go="author" data-arg="${esc(a)}"><b>${esc(a)} ›</b><span>${ks.map(k=>esc(SCEN[k].title)).join(' · ')}</span></button>`).join('')}
+  else if(view==='special')sheet(t('new.special'),`<p>${t('sp.pick')}</p><div class="menu">${AUTHORS.map(([a,ks])=>`<button class="hm" data-go="author" data-arg="${esc(a)}"><b>${esc(a)} ›</b><span>${ks.map(k=>esc(scTitle(k))).join(' · ')}</span></button>`).join('')}
     <button class="hm az" data-go="scen" data-arg="azar"><b>${t('sp.rand')} ›</b><span>${t('sp.randSub',AUTHORS.reduce((a,x)=>a+x[1].length,0))}</span></button></div>`,back);
-  else if(view==='author'){const ks=(AUTHORS.find(x=>x[0]===arg)||[,[]])[1];sheet(esc(arg),`<div class="menu">${ks.map(k=>`<button class="hm${SCEN[k].reloj?' rl':''}" data-go="scen" data-arg="${k}"><b>${esc(SCEN[k].title)} ›</b><span>${SCEN[k].reloj?t('sp.relojMust'):''}${esc(cap(SCEN[k].short||''))}</span></button>`).join('')}</div>`,back)}
+  else if(view==='author'){const ks=(AUTHORS.find(x=>x[0]===arg)||[,[]])[1];sheet(esc(arg),`<div class="menu">${ks.map(k=>`<button class="hm${SCEN[k].reloj?' rl':''}" data-go="scen" data-arg="${k}"><b>${esc(scTitle(k))} ›</b><span>${SCEN[k].reloj?t('sp.relojMust'):''}${esc(cap(scShort(k)))}</span></button>`).join('')}</div>`,back)}
   else if(view==='scen'){const sc=arg==='azar'?null:SCEN[arg];
-    sheet(sc?esc(sc.title):t('sp.rand'),`${sc?`<p class="note">${esc(sc.author||'')}</p>`:`<p class="note">${t('sp.randNote')}</p>`}<h3 class="sec">${t('mechs')}</h3><div class="menu">${MECHS().map(([k,l,d])=>tgH(k,l,d,k==='reloj'&&sc&&sc.reloj)).join('')}${tgH('relax',t('relax'),t('relaxD3'))}</div>
+    sheet(sc?esc(scTitle(arg)):t('sp.rand'),`${sc?`<p class="note">${esc(sc.author||'')}</p>`:`<p class="note">${t('sp.randNote')}</p>`}<h3 class="sec">${t('mechs')}</h3><div class="menu">${MECHS().map(([k,l,d])=>tgH(k,l,d,k==='reloj'&&sc&&sc.reloj)).join('')}${tgH('relax',t('relax'),t('relaxD3'))}</div>
     <div class="tools"><button class="btn pri big" data-start="${arg}">${t('startBtn')}</button></div>`,back)}
   else if(view==='code')sheet(t('code.title'),`<p>${t('code.help')}</p>
     <input id="codeIn" class="codein" placeholder="HOM-ME-1947-00014" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="24"><p class="cerr" id="codeErr" role="alert"></p>
@@ -549,7 +552,7 @@ function parseCode(str){if(/^\s*daniel\s*$/i.test(String(str||'')))str=EE_CODE;e
 async function newGame(diff,sc,opts={},daily=null){
   if(sc==='azar'){const ks=Object.keys(SCEN).filter(k=>!SCEN[k].out);sc=ks[Math.floor(Math.random()*ks.length)]}
   
-  $('#app').innerHTML=`<p class="loading">${t('loading',sc?SCEN[sc].title:'')}</p>`;
+  $('#app').innerHTML=`<p class="loading">${t('loading',sc?scTitle(sc):'')}</p>`;
   const seed=daily?daily.seed:opts.seed||1+Math.floor(Math.random()*99999);if(!daily&&!opts.seed&&!opts.layout&&!opts.chap&&!opts.chapter)opts={...opts,v:genV()};
   G=await genAsync([diff,seed,sc||undefined,{weapon:!!opts.weapon,liar:!!opts.liar,wit:!!opts.wit,ev:!!opts.ev,alibi:!!opts.alibi,hora:!!opts.hora,...(opts.v>=2?{v:opts.v}:{}),...(opts.dani?{dani:true}:{}),...(opts.lucia?{lucia:true}:{}),...(opts.layout?{layout:opts.layout,people:opts.people,victim:opts.victim,doors:opts.doors,obj:opts.obj}:{}),...(opts.chap?{extras:4}:{})}]);G.daily=daily;eeTint(G.people);
   {const rel=!!(opts.reloj||(sc&&SCEN[sc]&&SCEN[sc].reloj));G.opts={...G.opts,reloj:rel,relax:!rel&&!daily&&!!opts.relax,...(opts.amor?{amor:true}:{})};delete G.opts.layout;delete G.opts.people;if(rel)setupReloj()}
@@ -586,7 +589,7 @@ function killNext(){
   const pp=G.people[p],R=G.room[G.pos[p]];
   draw();
   if(S.dead.length>=G.kill.length){lostReloj();return}
-  say(t('rj.dead',pp.name,pp.g,roomTxt(R),KILL_PEN(k)),true);
+  say(tc('rj.dead',pnT(pp.name),pp.g,roomTxt(R),KILL_PEN(k)),true);
   const c=$('#crono');if(c){c.classList.remove('hit');void c.offsetWidth;c.classList.add('hit')}}
 function cronoHTML(s){const kiv=G.kiv,left=kiv-(s%kiv),alive=G.kill.length-S.dead.length+1,nt=G.night&&left<=G.night;
   return`<div class="cr1"><span class="crt">${nt?t('rj.night'):G.night?t('rj.dusk'):t('rj.next')} <b>${clock(nt||!G.night?left:left-G.night)}</b></span><span class="crp">${t('rj.pts',relojPts())}</span></div>
@@ -602,7 +605,7 @@ function lostReloj(){
   if(!G.test){bookMark('lost');const st=loadStats(),k=lvKey(G);st.lost=st.lost||{};st.lost[k]=(st.lost[k]||0)+1;saveStats(st);
   try{onSolved({nivel:k,codigo:G.code||'',dificultad:G.diff,escenario:G.scen||'',semilla:G.seed,t:Math.floor((Date.now()-S.t0)/1000),resultado:'perdido',muertes:S.dead.length,mecanicas:Object.keys(G.opts||{}).filter(x=>G.opts[x]).join(',')})}catch(e){}}
   const m=G.murderer;
-  $('#mbox').innerHTML=`<h2>${t('rj.fled')}</h2><div style="width:130px;margin:12px auto">${polaroid(G.people[m],1)}</div><p>${t('rj.fledT',esc(G.people[m].name),esc(G.victim),esc(roomTxt(G.room[G.pos[0]])))}</p>
+  $('#mbox').innerHTML=`<h2>${t('rj.fled')}</h2><div style="width:130px;margin:12px auto">${polaroid(G.people[m],1)}</div><p>${tc('rj.fledT',esc(pnT(G.people[m].name)),esc(vicT(G.victim)),esc(roomTxt(G.room[G.pos[0]])))}</p>
   <div class="tools"><button class="btn pri" id="mAgain">${G.test||G.com?t('rj.again'):t('rj.other')}</button><button class="btn" id="mMenu">${G.test?t('rj.editor'):G.com?t('rj.com'):t('win.home')}</button></div>`;
   $('#modal').classList.add('open');
   $('#mAgain').onclick=()=>{$('#modal').classList.remove('open');if(G.test)edPlay();else if(G.com)comOpen0(G.com);else newGame(G.diff,G.scen,G.opts)};
@@ -610,24 +613,29 @@ function lostReloj(){
 function startPlay(){if(!S||!S.paused)return;S.paused=false;S.t0=Date.now();const pb=$('#playbox');if(pb)pb.remove();say('');draw();tick();clearInterval(window.__mt);window.__mt=setInterval(tick,1000)}
 function tick(){if(!S||S.done||S.paused)return;const s=Math.floor((Date.now()-S.t0)/1000),e=$('#time');if(e&&!G.opts.relax)e.textContent=clock(s);relojTick(s);if(!S.done&&s%5===0)saveGame()}
 const isFixed=p=>(p===0&&CFG[G.diff].given)||!!(S&&S.dead&&S.dead.includes(p));
-function outStory(dead){const sc=SCEN[G.scen],h=k=>(Math.imul(G.seed+k*7919,2654435761)>>>0)%1e6,ppl=G.people.slice(1).map(p=>p.job?`${p.low}, ${p.job}`:p.low);
+function outStory(dead){if(nrP())return outStoryTr(dead);const sc=SCEN[G.scen],h=k=>(Math.imul(G.seed+k*7919,2654435761)>>>0)%1e6,ppl=G.people.slice(1).map(p=>p.job?`${p.low}, ${p.job}`:p.low);
   const list=ppl.slice(0,-1).join('; ')+' '+yE(ppl[ppl.length-1])+' '+ppl[ppl.length-1];
   const I=amorOn(G)?AMOR.intro:sc.intro,C=amorOn(G)?AMOR.close:sc.close;
   return`${I[h(1)%I.length]} encontraron ${dead}. ${C[h(2)%C.length]}. ${cap(sc.en)} estaban ${list}. Sitúa a cada cual en el mapa y descubre quién ${G.vg==='f'?'la':'lo'} mató.`}
-function listNames(){const n=G.people.slice(1).map(p=>p.low);return n.slice(0,-1).join(', ')+' '+yE(n[n.length-1])+' '+n[n.length-1]}
+function outStoryTr(dead){const P=nrP(),h=k=>(Math.imul(G.seed+k*7919,2654435761)>>>0)%1e6,ppl=G.people.slice(1).map(p=>p.job?P.job(pnT(p.low),jobT(p.job)):pnT(p.low));
+  const list=ppl.slice(0,-1).join('; ')+P.and(ppl[ppl.length-1])+ppl[ppl.length-1];
+  const I=amorOn(G)?P.AMOR.intro:P.intro[G.scen],C=amorOn(G)?P.AMOR.close:P.close[G.scen];
+  return P.outStory(I[h(1)%I.length],dead,C[h(2)%C.length],P.en[G.scen],list,G.vg)}
+function listNames(){const P=nrP();if(P){const n=G.people.slice(1).map(p=>pnT(p.low));return n.slice(0,-1).join(', ')+P.and(n[n.length-1])+n[n.length-1]}const n=G.people.slice(1).map(p=>p.low);return n.slice(0,-1).join(', ')+' '+yE(n[n.length-1])+' '+n[n.length-1]}
 function layout(){
   
   const cfg=CFG[G.diff],present=[...new Set(G.obj.filter(o=>o&&o!=='testigo'))],sc=G.scen?SCEN[G.scen]:null;
-  const leg=f=>present.filter(f).map(o=>`<span><svg viewBox="0 0 60 60">${OB[o][4]}</svg>${OB[o][0]}</span>`).join('');
-  const dead=(G.vg==='f'?'muerta ':'muerto ')+(/^(el|la) /.test(G.victim)?G.victim.replace(/^el /,'al ').replace(/^la /,'a la '):'a '+G.victim);
+  const leg=f=>present.filter(f).map(o=>`<span><svg viewBox="0 0 60 60">${OB[o][4]}</svg>${esc(obNm(o))}</span>`).join('');
+  const NP=nrP(),dead=NP?NP.dead(vicT(G.victim),G.vg):(G.vg==='f'?'muerta ':'muerto ')+(/^(el|la) /.test(G.victim)?G.victim.replace(/^el /,'al ').replace(/^la /,'a la '):'a '+G.victim);
   const CH=G.chapter,ord=['Primera','Segunda','Tercera','Cuarta'];
-  const story=CH&&CH.k>1?`${ord[CH.k-1]} noche. ${CH.k===2?'La tormenta no amaina y el puente sigue cortado.':'Es la última noche antes de que baje el río; mañana llegará la policía.'} Al amanecer, la puerta del cuarto donde habían encerrado a ${CH.prev} estaba entornada. Han encontrado ${dead}. Alguien temía lo que ${CH.prevG==='f'?'ella':'él'} pudiera contar. Por la tarde había llegado ${CH.newcomer}, empapad${CH.newG==='f'?'a':'o'} y sin saber nada. En la casa estaban ${listNames()}.`
+  const story=NP?(CH&&CH.k>1?NP.chapN(CH.k,pnT(CH.prev),CH.prevG,pnT(CH.newcomer),CH.newG,dead,listNames()):CH?NP.chap1(dead,listNames()):sc&&sc.custom?sc.story(dead,listNames()):sc&&sc.out?outStory(dead):sc?(NP.story[G.scen]||sc.story)(dead,listNames()):NP.genStory(dead,listNames(),G.vg))
+    :CH&&CH.k>1?`${ord[CH.k-1]} noche. ${CH.k===2?'La tormenta no amaina y el puente sigue cortado.':'Es la última noche antes de que baje el río; mañana llegará la policía.'} Al amanecer, la puerta del cuarto donde habían encerrado ${esContr('a '+CH.prev+' ').trim()} estaba entornada. Han encontrado ${dead}. Alguien temía lo que ${CH.prevG==='f'?'ella':'él'} pudiera contar. Por la tarde había llegado ${CH.newcomer}, empapad${CH.newG==='f'?'a':'o'} y sin saber nada. En la casa estaban ${listNames()}.`
     :CH?`Una tormenta ha cortado el único puente de Blackwood Hall y nadie podrá entrar ni salir en tres días. Esta noche, en plena cena, han encontrado ${dead}. En la casa estaban ${listNames()}. Algo te dice que no será el último crimen.`
     :sc&&sc.custom?sc.story(dead,listNames()):sc&&sc.out?outStory(dead):sc?sc.story(dead,listNames()):`Han encontrado ${dead}. En la casa estaban ${listNames()}. Sitúa a cada uno en el plano a partir de las declaraciones y descubre quién ${G.vg==='f'?'la':'lo'} mató.`;
-  const badges=[G.daily?t('lv.diario'):'',G.weapon?t('badge.weapon',G.weapon.name):'',G.opts.liar?t('badge.liar'):'',G.opts.reloj?t('mech.reloj'):'',G.witness?t('mech.wit'):'',G.evidence?t('mech.ev'):'',G.opts.alibi?t('mech.alibi'):'',G.opts.hora?t('mech.hora'):'',G.chapter?t('badge.chap',G.chapter.k,G.chapter.n):'',G.opts.relax&&!G.tut?t('relax'):'',G.tut?TUT_TXT.badge:''].filter(Boolean);
+  const badges=[G.daily?t('lv.diario'):'',G.weapon?t('badge.weapon',wpnT(G.weapon.name)):'',G.opts.liar?t('badge.liar'):'',G.opts.reloj?t('mech.reloj'):'',G.witness?t('mech.wit'):'',G.evidence?t('mech.ev'):'',G.opts.alibi?t('mech.alibi'):'',G.opts.hora?t('mech.hora'):'',G.chapter?t('badge.chap',G.chapter.k,G.chapter.n):'',G.opts.relax&&!G.tut?t('relax'):'',G.tut?TUT_TXT.badge:''].filter(Boolean);
   const num=G.code?`<button class="ccode" id="bCode" title="${t('g.copyCode')}">${t('g.exp')} ${G.code}</button>`:'';
-  $('#app').innerHTML=`<div class="top"><div><h1>${G.chapter?t('g.night',G.chapter.k,G.chapter.n):G.daily&&sc?t('lv.diario')+': '+sc.short:sc?sc.title:G.daily?t('lv.diario'):caseLv(G.diff)}</h1><div class="case">${G.chapter?sc.title:sc&&sc.author?sc.author+(num?' · ':''):''}${G.chapter?'':G.daily?G.daily.label+' · '+num:num}${G.opts.relax?' · '+t('g.noClock'):' · <span id="time">0:00</span>'}</div></div><button class="btn" id="bNew">${t('g.exit')}</button></div>
-  <div class="story">${CH&&CH.k>1?recapHTML():''}<p>${esc(story)}</p>${CH&&CH.k>1?`<p>${t('g.blood')}</p>`:''}${G.weapon?`<p>${t('g.weaponMissing',esc(G.weapon.name))}</p>`:''}${G.opts.liar?`<p>${t('g.liarNote')}</p>`:''}${G.witness?`<p>${t('g.witNote',esc(cap(G.witness.name)),cellTxt(G.witness.cell))}</p>`:''}${G.opts.hora?`<p>${t('g.horaNote')}</p>`:''}${G.evidence?`<p>${t('g.evNote')}</p>`:''}${G.opts.reloj&&G.night?`<p>${t('g.nightNote')}</p>`:''}${G.opts.reloj&&!G.night?`<p>${t('g.relojNote',fmt(G.kiv))}</p>`:''}${badges.length?`<div class="badges">${badges.map(b=>`<span>${esc(b)}</span>`).join('')}</div>`:''}</div>
+  $('#app').innerHTML=`<div class="top"><div><h1>${G.chapter?t('g.night',G.chapter.k,G.chapter.n):G.daily&&sc?t('lv.diario')+': '+scShort(G.scen):sc?scTitle(G.scen):G.daily?t('lv.diario'):caseLv(G.diff)}</h1><div class="case">${G.chapter?scTitle(G.scen):sc&&sc.author?sc.author+(num?' · ':''):''}${G.chapter?'':G.daily?G.daily.label+' · '+num:num}${G.opts.relax?' · '+t('g.noClock'):' · <span id="time">0:00</span>'}</div></div><button class="btn" id="bNew">${t('g.exit')}</button></div>
+  <div class="story">${CH&&CH.k>1?recapHTML():''}<p>${esc(story)}</p>${CH&&CH.k>1?`<p>${t('g.blood')}</p>`:''}${G.weapon?`<p>${t('g.weaponMissing',esc(wpnT(G.weapon.name)))}</p>`:''}${G.opts.liar?`<p>${t('g.liarNote')}</p>`:''}${G.witness?`<p>${t('g.witNote',esc(cap(witT(G.witness.name))),cellTxt(G.witness.cell))}</p>`:''}${G.opts.hora?`<p>${t('g.horaNote')}</p>`:''}${G.evidence?`<p>${t('g.evNote')}</p>`:''}${G.opts.reloj&&G.night?`<p>${t('g.nightNote')}</p>`:''}${G.opts.reloj&&!G.night?`<p>${t('g.relojNote',fmt(G.kiv))}</p>`:''}${badges.length?`<div class="badges">${badges.map(b=>`<span>${esc(b)}</span>`).join('')}</div>`:''}</div>
   ${S.paused?`<div class="playbox" id="playbox"><button class="btn pri play" id="bPlay">${t('g.play')}</button><p>${t('g.playNote')}</p></div>`:''}
   ${G.opts.reloj?'<div class="crono" id="crono" role="status" aria-live="polite"></div>':''}
   <div class="game"><div><button class="vclean" id="bClean" aria-pressed="false" title="${t('g.cleanT')}">${t('g.hide')}</button><div class="bz"><div class="board" id="board"></div><button class="zr" id="zr" hidden>${t('g.whole')}</button></div>
@@ -684,13 +692,13 @@ function draw(){
   let html=facts.length?`<div class="pc facts"><div class="fx">?</div><div><small>${t('g.facts')}</small><ul>${list(-1)}</ul></div></div>`:'';
   if(S.paused)html=`<button class="btn pri play" data-play>${t('g.playSee')}</button>`+html.replace(/<ul>[\s\S]*?<\/ul>/g,`<ul><li class="none hid">${t('g.hidden2')}</li></ul>`);
   const wl=S.paused?[]:items.filter(x=>x.c.t==='wit'),el=S.paused?[]:items.filter(x=>x.c.t==='ev').sort((a,b)=>a.c.n-b.c.n),al=S.paused?[]:items.filter(x=>x.c.alibi);
-  if(G.witness&&wl.length)html+=`<div class="pc wit">${polaroid({name:G.witness.name,tag:t('g.witTag'),color:'#6c7a89',bg:'#c9ccd5',av:G.witness.av},3)}<div><small>${t('g.witFrom',cap(G.witness.name),cellTxt(G.witness.cell))}</small><ul>${li(wl)}</ul></div></div>`;
+  if(G.witness&&wl.length)html+=`<div class="pc wit">${polaroid({name:witT(G.witness.name),tag:t('g.witTag'),color:'#6c7a89',bg:'#c9ccd5',av:G.witness.av},3)}<div><small>${t('g.witFrom',cap(witT(G.witness.name)),cellTxt(G.witness.cell))}</small><ul>${li(wl)}</ul></div></div>`;
   if(el.length)html+=`<div class="pc evc"><div class="fx evx"><svg viewBox="0 0 60 60">${evMarker('?')}</svg></div><div><small>${t('g.evHead')}</small><ul>${li(el)}</ul></div></div>`;
   const hl=S.paused?[]:items.filter(x=>x.c.t==='was');if(hl.length)html+=`<div class="pc hrc"><div class="fx hr">22:00</div><div><small>${t('g.horaHead')}</small><ul>${li(hl)}</ul></div></div>`;
   if(al.length)html+=`<div class="pc alc"><div class="fx">⇄</div><div><small>${t('mech.alibi')}</small><ul>${li(al)}</ul></div></div>`;
   html+=G.people.map((pp,p)=>{const dd=S.dead&&S.dead.includes(p),role=p===0?t('role.victim'):dd?t('role.dead',pp.g):t('role.sus',pp.g);
-    return`<div class="pc${dd?' dead':''}" data-p="${p}">${polaroid(pp,p)}<div><small>${role}${pp.job?' · '+esc(pp.job.replace(/^(el|la) /,'')):''} · ${who(p)}</small>${quoteOf(p)}<ul>${list(p)}</ul></div></div>`}).join('');
-  if(G.weapon)html+=`<div class="pc" data-p="${N}">${weaponCard(G)}<div><small>${esc(cap(G.weapon.name))} · ${who(N)}</small><ul>${list(N)}</ul></div></div>`;
+    return`<div class="pc${dd?' dead':''}" data-p="${p}">${polaroid(pp,p)}<div><small>${role}${pp.job?' · '+esc(jobBare(pp.job)):''} · ${who(p)}</small>${quoteOf(p)}<ul>${list(p)}</ul></div></div>`}).join('');
+  if(G.weapon)html+=`<div class="pc" data-p="${N}">${weaponCard(G)}<div><small>${esc(cap(wpnT(G.weapon.name)))} · ${who(N)}</small><ul>${list(N)}</ul></div></div>`;
   $('#people').innerHTML=html;
   saveGame();
 }
@@ -720,7 +728,7 @@ const rcClues=who=>G.clues.filter(c=>c.p===who&&!c.q&&c.q!==0&&c.t!=='ev'&&(who=
 function cellMenu(i){
   if(S.clean){S.clean=false;const b=$('#bClean');if(b){b.textContent=t('g.hide');b.classList.remove('on');b.setAttribute('aria-pressed','false')}draw()}
   const who=S.place.indexOf(i),notes=S.notes.get(i)||[],R=G.room[i];
-  const head=`<div class="ph"><b>${cellTxt(i)}</b><span>${esc(G.rooms[R].n[2])}${G.obj[i]?' · '+OB[G.obj[i]][0]:''}</span><button class="px" aria-label="${t('closeAria')}">✕</button></div>`;
+  const head=`<div class="ph"><b>${cellTxt(i)}</b><span>${esc(rmShort(G.rooms[R]))}${G.obj[i]?' · '+esc(obNm(G.obj[i])):''}</span><button class="px" aria-label="${t('closeAria')}">✕</button></div>`;
   let opts='';
   if(who>=0&&isFixed(who))opts=`<p class="pinfo">${who===0?t('g.bodyHere'):t('g.diedHere',esc(nm(who)),G.people[who].g)}</p>`;
   const rcAll=who>=0&&rcCells(i).every(j=>S.marks.has(j)),rcAny=who>=0&&rcCells(i).some(j=>S.marks.has(j)),URC=`<button data-a="urc"><span class="ic">↺</span><span><b>${t('g.urc')}</b><small>${t('g.urcSub',Math.floor(i/G.N)+1,'ABCDEFGHIJKL'[i%G.N],who)}</small></span></button>`;
@@ -823,7 +831,7 @@ const AMOR={intro:['En plena fiesta de compromiso de Lucía y Daniel, entre brin
 const amorOn=g=>!!(g&&g.opts&&g.opts.amor&&g.people&&['Daniel','Lucía'].every(n=>g.people.some((x,i)=>i&&x.name===n)));
 const amorMot=g=>{const n=g.people[g.murderer]&&g.people[g.murderer].name;return n==='Daniel'?AMOR.motD:n==='Lucía'?AMOR.motL:AMOR.mot};
 const MOTIVES=['no podía permitirse perder una herencia','llevaba años pagando un chantaje','tenía una deuda de juego imposible de saldar','no supo contener unos celos antiguos','arrastraba una vieja venganza','temía que saliera a la luz un secreto'];
-function narrative(){
+function narrative(){if(nrP())return narrTr();
   const N=G.N,sc=SCEN[G.scen],mur=G.murderer,lie=G.clues.find(c=>c.lie),rnd2=k=>Math.abs(Math.imul(G.seed+k*7919,2654435761))%1e6;
   const used=new Set(),pk=(arr,k)=>{const s=rnd2(k)%arr.length;for(let j=0;j<arr.length;j++){const v=arr[(s+j)%arr.length];if(!used.has(v)){used.add(v);return v}}return arr[s]};
   const act=p=>{const i=G.pos[p],o=G.obj[i];if(o&&ACT_ON[o]&&ACT_ON[o].some(v=>!used.has(v)))return pk(ACT_ON[o],p);
@@ -842,6 +850,25 @@ function narrative(){
   if(G.weapon)end+=`<p>${esc(`${cap(G.weapon.name)} apareció a un paso, en ${cellTxt(G.pos[N])}, justo al alcance de ${nm(mur)}.`)}</p>`;
   end+=`<p>${esc(`${cap(nm(mur))} ${pk(amorOn(G)?amorMot(G):MOTIVES,2)}. Cuando el detective pronunció su nombre, ${pk(CLOSE,3)}.`)}</p>`;
   return`<div class="narr"><p><i>${esc(`El detective reunió a todos en ${sc.short}. «Cada uno de ustedes estaba en algún lugar», comenzó, «y cada lugar cuenta una historia».`)}</i></p>${paras.join('')}${end}</div>`}
+function narrTr(){
+  const P=nrP(),N=G.N,mur=G.murderer,lie=G.clues.find(c=>c.lie),rnd2=k=>Math.abs(Math.imul(G.seed+k*7919,2654435761))%1e6,gp=p=>G.people[p].g;
+  const used=new Set(),pk=(arr,k)=>{const s=rnd2(k)%arr.length;for(let j=0;j<arr.length;j++){const v=arr[(s+j)%arr.length];if(!used.has(v)){used.add(v);return v}}return arr[s]};
+  const act=p=>{const i=G.pos[p],o=G.obj[i];if(o&&P.ACT_ON[o]&&P.ACT_ON[o].some(v=>!used.has(v)))return gx(pk(P.ACT_ON[o],p),gp(p));
+    if(G.scen==='tren'&&edgeCell(G,i)&&rnd2(p)%3===0)return P.snow;
+    const near=nbs(N,i).map(j=>G.obj[j]).filter(o=>o&&P.ACT_NEAR[o]&&!used.has(P.ACT_NEAR[o]));if(near.length){const v=P.ACT_NEAR[near[rnd2(p+3)%near.length]];used.add(v);return gx(v,gp(p))}return gx(pk(SCEN[G.scen].dress==='monk'?P.ACT_MONK:P.ACT_ANY,p),gp(p))};
+  const vr=G.room[G.pos[0]],rooms=new Map();
+  for(let p=1;p<N;p++){if(p===mur)continue;const R=G.room[G.pos[p]];if(!rooms.has(R))rooms.set(R,[]);rooms.get(R).push(p)}
+  const order=[...rooms.entries()].sort((a,b)=>Math.min(...a[1].map(p=>G.pos[p]))-Math.min(...b[1].map(p=>G.pos[p])));
+  const clueFor=ps=>G.clues.find(c=>!c.lie&&ps.includes(c.p)&&!c.neg&&c.t!=='given'&&!/north|west/.test(c.t))||G.clues.find(c=>!c.lie&&ps.includes(c.p));
+  let k=0;const paras=order.map(([R,ps])=>{k++;const w=rmIn(G.rooms[R]);
+    let t=ps.length===1?P.p1(w,nm(ps[0]),act(ps[0])):P.pN(w,`${nm(ps[0])} ${act(ps[0])}`,ps.slice(1).map(p=>`${nm(p)} ${act(p)}`).join(P.and('')),pk(P.ENDS2,k));
+    const c=clueFor(ps);if(c&&rnd2(k+11)%3!==0)t+=` ${pk(P.LINKS,k+5)} ${P.q(txt(c))}`;return'<p>'+esc(gContr(t))+'</p>'});
+  const A=P.AMOR,mn=G.people[mur]&&G.people[mur].name,amM=mn==='Daniel'?A.motD:mn==='Lucía'?A.motL:A.mot;
+  let end=`<p>${esc(gContr(P.vp(rmIn(G.rooms[vr]),vicT(G.victim),pk(amorOn(G)?A.vict:P.VICT,1),G.vg,nm(mur))))}</p>`;
+  if(lie)end+=`<p>${esc(gContr(P.lieP(txt(lie),nm(lie.p),rmIn(G.rooms[G.room[G.pos[lie.p]]]))))}</p>`;
+  if(G.weapon)end+=`<p>${esc(gContr(P.wpP(wpnT(G.weapon.name),cellTxt(G.pos[N]),nm(mur))))}</p>`;
+  end+=`<p>${esc(gContr(P.motP(nm(mur),pk(amorOn(G)?amM:P.MOTIVES,2),pk(P.CLOSE,3))))}</p>`;
+  return`<div class="narr"><p><i>${esc(gContr(P.gather(scShort(G.scen))))}</i></p>${paras.join('')}${end}</div>`}
 function accuse(){
   $('#mbox').innerHTML=`<h2>${t('acc.title')}</h2><p>${t('acc.sub',isOut(G))}</p><div class="acc">${G.people.slice(1).map((pp,k)=>S.dead&&S.dead.includes(k+1)?'':`<button data-p="${k+1}" aria-label="${t('acc.aria',esc(pp.name))}">${polaroid(pp,k)}</button>`).join('')}</div><button class="btn" id="mClose">${t('acc.back')}</button>`;
   $('#modal').classList.add('open');$('#mClose').onclick=()=>$('#modal').classList.remove('open');
@@ -858,7 +885,7 @@ function accuse(){
     let rkPend=false;if(G.daily){const dd=st.daily[G.daily.key];if(!dd.r)dd.r=rkE;rkE=dd.r;rkPend=!dd.sent}saveStats(st);
     const share=G.daily?t('win.share',G.daily.label,G.daily.what,clock(s),hh,S.wrong):'';
     const showNarr=!!G.scen;
-    $('#mbox').innerHTML=`<h2>${t('win.title')}</h2>${G.code?`<p class="wcode"><button class="ccode" id="mCode" title="${t('g.copyCode')}">${t('g.exp')} ${G.code}</button><span id="mCodeOk"></span></p>`:''}<div style="width:130px;margin:12px auto">${polaroid(G.people[p],1)}</div><p>${t('win.alone',esc(G.people[p].name),esc(G.victim),esc(roomTxt(G.room[G.pos[0]])))} ${G.opts.relax?t('win.relax'):G.chapter?t('win.nights',fmt(s)):t('win.in',fmt(s))}${t('win.withHints',hh)}</p>${G.chapter?`<p>${t('win.three',esc(G.chapter.culprits.concat([G.people[p].name]).join(', ')))}</p>`:''}${G.opts.reloj?`<p class="crres">${t('win.pts',pts,S.dead.length)}</p>`:''}
+    $('#mbox').innerHTML=`<h2>${t('win.title')}</h2>${G.code?`<p class="wcode"><button class="ccode" id="mCode" title="${t('g.copyCode')}">${t('g.exp')} ${G.code}</button><span id="mCodeOk"></span></p>`:''}<div style="width:130px;margin:12px auto">${polaroid(G.people[p],1)}</div><p>${tc('win.alone',esc(pnT(G.people[p].name)),esc(vicT(G.victim)),esc(roomTxt(G.room[G.pos[0]])))} ${G.opts.relax?t('win.relax'):G.chapter?t('win.nights',fmt(s)):t('win.in',fmt(s))}${t('win.withHints',hh)}</p>${G.chapter?`<p>${t('win.three',esc(G.chapter.culprits.concat([G.people[p].name]).join(', ')))}</p>`:''}${G.opts.reloj?`<p class="crres">${t('win.pts',pts,S.dead.length)}</p>`:''}
     ${showNarr?narrative():''}
     ${G.daily?`<div class="share"><b>${first?t('win.shareT'):t('win.already')}</b><pre id="shTxt">${esc(share)}</pre><button class="btn" id="bCopy">${t('copy')}</button><span id="cpOk"></span></div>`:''}
     ${G.daily&&rkPend?'<div class="rkwin" id="rkWin"></div>':''}
@@ -876,11 +903,11 @@ const QUOTES=['Desde lo de anoche no he pegado ojo.','Solo quiero que baje el r�
 // frases de ambiente de los casos creados: no son pistas y se muestran aparte
 function quoteOf(p){const am=(G.amb||[]).filter(a=>a.p===p).map(a=>`<p class="quote amb"><span class="ambt">${t('amb')}</span>«${esc(a.tx)}»</p>`).join('');return am+quoteOf0(p)}
 function quoteOf0(p){const CH=G.chapter;if(!CH||CH.k<2||p<1)return'';const pp=G.people[p];
-  const q=CH.newcomers.includes(pp.tag)&&CH.newcomers[CH.newcomers.length-1]===pp.tag?'Acabo de llegar: apenas conozco la casa, y a nadie de aquí.':QUOTES[(Math.abs(Math.imul(G.seed+p*31,2654435761))>>>3)%QUOTES.length];
-  return`<p class="quote">«${esc(q)}»</p>`}
+  const NP=nrP(),q=CH.newcomers.includes(pp.tag)&&CH.newcomers[CH.newcomers.length-1]===pp.tag?(NP?NP.newQ(pp.g):'Acabo de llegar: apenas conozco la casa, y a nadie de aquí.'):(NP?NP.QUOTES:QUOTES)[(Math.abs(Math.imul(G.seed+p*31,2654435761))>>>3)%QUOTES.length];
+  return`<p class="quote">${esc(NP?NP.q(q):'«'+q+'»')}</p>`}
 function recapHTML(){const CH=G.chapter;
   return`<div class="recap"><small>${t('chap.before')}</small><div class="rcp">${CH.nights.map((n,k)=>{const m=n.people[n.murderer];
-    return`<div class="rcn"><div class="rcpol">${polaroid({...m,tag:m.tag},k)}<i class="x"></i></div><span>${t('chap.recap',k+1,esc(m.name),esc(n.victim),esc(n.place))}</span></div>`}).join('')}</div></div>`}
+    return`<div class="rcn"><div class="rcpol">${polaroid({...m,tag:m.tag},k)}<i class="x"></i></div><span>${tc('chap.recap',k+1,esc(pnT(m.name)),esc(vicT(n.victim)),esc(n.place))}</span></div>`}).join('')}</div></div>`}
 function snapNight(p){const pl=roomTxt(G.room[G.pos[0]]);
   return{N:G.N,mask:G.mask,room:G.room,rooms:G.rooms,ov:G.ov,hulls:G.hulls,obj:G.obj,people:G.people,doors:G.doors,scen:G.scen,diff:G.diff,pos:G.pos,murderer:p,victim:G.victim,vg:G.vg,place:pl,mplace:roomTxt(G.room[G.pos[p]]),motive:motiveOf(G),seed:G.seed}}
 function chapterWin(p){
@@ -894,11 +921,11 @@ function chapterWin(p){
   const inn=G.people.slice(1).filter((_,k)=>k+1!==p).concat([newc]);for(let i=inn.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[inn[i],inn[j]]=[inn[j],inn[i]]}
   const obj=G.obj.slice();CH.nights.forEach(n=>{obj[n.pos[0]]='sangre'});
   const next={...CH,k:CH.k+1,prev:pm.low,prevG:pm.g,newcomer:newc.low,newG:newc.g,newcomers:CH.newcomers.concat([newc.tag])};
-  const lines=CH.k===1?[`${pm.name} confesó a medias: ${motiveOf(G)}. Pero cuando le preguntaste si había actuado ${pm.g==='f'?'sola':'solo'}, bajó la mirada y no dijo nada más.`,
+  const NP=nrP(),lines=NP?(CH.k===1?NP.chW1(pnT(pm.name),motiveOf(G),pm.g):NP.chW2(pnT(pm.name),motiveOf(G),inn.length,pm.g)):CH.k===1?[`${pm.name} confesó a medias: ${motiveOf(G)}. Pero cuando le preguntaste si había actuado ${pm.g==='f'?'sola':'solo'}, bajó la mirada y no dijo nada más.`,
       `${pm.g==='f'?'La':'Lo'} encerrasteis en su cuarto hasta que llegue la policía. Antes de irte a dormir, oíste cómo susurraba a través de la puerta: «Si yo caigo, no caeré ${pm.g==='f'?'sola':'solo'}».`]
     :[`${pm.name} lo negó todo hasta el final. Solo admitió que ${motiveOf(G)}, y que alguien le había convencido de que era la única salida.`,
       `Otra puerta cerrada con llave. Otra noche sin dormir. Ya solo quedan ${inn.length} personas libres en Blackwood Hall… y una de ellas sigue sin dar la cara.`];
-  $('#mbox').innerHTML=`<h2>${t('chap.end',CH.k)}</h2><div style="width:130px;margin:12px auto">${polaroid(pm,1)}</div><p>${t('win.alone',esc(pm.name),esc(G.victim),esc(roomTxt(G.room[G.pos[0]])))}</p>${lines.map(l=>`<p>${esc(l)}</p>`).join('')}
+  $('#mbox').innerHTML=`<h2>${t('chap.end',CH.k)}</h2><div style="width:130px;margin:12px auto">${polaroid(pm,1)}</div><p>${tc('win.alone',esc(pnT(pm.name)),esc(vicT(G.victim)),esc(roomTxt(G.room[G.pos[0]])))}</p>${lines.map(l=>`<p>${esc(l)}</p>`).join('')}
   <div class="tools"><button class="btn pri" id="mNext">${t('chap.next',CH.k+1)}</button><button class="btn" id="mMenu">${t('win.home')}</button></div>`;
   $('#modal').classList.add('open');
   $('#mNext').onclick=()=>{$('#modal').classList.remove('open');newGame(G.diff,G.scen,{relax:G.opts.relax,chapter:next,layout:CH.layout,people:[vict].concat(inn),victim:[pm.low,pm.g],doors:CH.doors,obj})};
@@ -909,19 +936,19 @@ function mastermind(CH){
   let c=[...tagsIn(CH.nights[0])].filter(t=>CH.nights.every(n=>tagsIn(n).has(t))&&!cul.has(t));
   if(c.length<2)return null;
   const seed=CH.nights[0].seed>>>0,M=c[seed%c.length];
-  const rn=(n,R)=>n.rooms[R].n[0]+' '+n.rooms[R].n[1],pos=(n,t)=>n.pos[n.people.findIndex(x=>x.tag===t)];
+  const NP=nrP(),rn=(n,R)=>n.rooms[R].n[0]+' '+n.rooms[R].n[1],pos=(n,t)=>n.pos[n.people.findIndex(x=>x.tag===t)];
   const preds=n=>{const N=n.N,L=[],third=Math.ceil(N/3);
-    n.rooms.forEach((_,R)=>L.push([`estaba en ${rn(n,R)}`,i=>n.room[i]===R]));
-    L.push([`estaba en las filas 1 a ${third}`,i=>Math.floor(i/N)<third],[`estaba en las filas ${N-third+1} a ${N}`,i=>Math.floor(i/N)>=N-third]);
-    L.push([`estaba en las columnas A a ${'ABCDEFGHIJK'[third-1]}`,i=>i%N<third],[`estaba en las columnas ${'ABCDEFGHIJK'[N-third]} a ${'ABCDEFGHIJK'[N-1]}`,i=>i%N>=N-third]);
-    const occ=n.pos;L.push(['compartía habitación con alguien más',i=>occ.filter(j=>n.room[j]===n.room[i]).length>1],['estaba sin nadie más en su habitación',i=>occ.filter(j=>n.room[j]===n.room[i]).length===1]);
-    [...new Set(n.obj.filter(o=>o&&o!=='sangre'&&o!=='testigo'))].forEach(o=>L.push([`estaba en una habitación con ${OB[o][1]}`,i=>n.obj.some((x,j)=>x===o&&n.room[j]===n.room[i])]));
+    n.rooms.forEach((_,R)=>L.push([`estaba en ${rn(n,R)}`,i=>n.room[i]===R,NP&&NP.mm.room(gContr(rmIn(n.rooms[R])))]));
+    L.push([`estaba en las filas 1 a ${third}`,i=>Math.floor(i/N)<third,NP&&NP.mm.rows(1,third)],[`estaba en las filas ${N-third+1} a ${N}`,i=>Math.floor(i/N)>=N-third,NP&&NP.mm.rows(N-third+1,N)]);
+    L.push([`estaba en las columnas A a ${'ABCDEFGHIJK'[third-1]}`,i=>i%N<third,NP&&NP.mm.cols('A','ABCDEFGHIJK'[third-1])],[`estaba en las columnas ${'ABCDEFGHIJK'[N-third]} a ${'ABCDEFGHIJK'[N-1]}`,i=>i%N>=N-third,NP&&NP.mm.cols('ABCDEFGHIJK'[N-third],'ABCDEFGHIJK'[N-1])]);
+    const occ=n.pos;L.push(['compartía habitación con alguien más',i=>occ.filter(j=>n.room[j]===n.room[i]).length>1,NP&&NP.mm.shared],['estaba sin nadie más en su habitación',i=>occ.filter(j=>n.room[j]===n.room[i]).length===1,NP&&NP.mm.alone]);
+    [...new Set(n.obj.filter(o=>o&&o!=='sangre'&&o!=='testigo'))].forEach(o=>L.push([`estaba en una habitación con ${OB[o][1]}`,i=>n.obj.some((x,j)=>x===o&&n.room[j]===n.room[i]),NP&&NP.mm.obj(obA(o))]));
     return L};
   let rem=c.slice();const facts=[];
   for(let round=0;round<2&&(round===0||rem.length>1);round++)CH.nights.forEach((n,k)=>{if(round&&rem.length<=1)return;
     const ok=preds(n).filter(([,f])=>f(pos(n,M)));let best=null,bs=1e9;
     ok.forEach(pr=>{const r=rem.filter(t=>pr[1](pos(n,t))).length;const sc=r+(Math.abs(Math.imul(seed+facts.length*7+pr[0].length,2654435761))%1000)/1e4;if(sc<bs){bs=sc;best=pr}});
-    if(best){rem=rem.filter(t=>best[1](pos(n,t)));facts.push({k,txt:best[0]})}});
+    if(best){rem=rem.filter(t=>best[1](pos(n,t)));facts.push({k,txt:best[2]||best[0]})}});
   if(rem.length!==1)return null;
   facts.sort((a,b)=>a.k-b.k);
   return{M,cands:c,facts}}
@@ -933,7 +960,7 @@ function chapterFinal(){
     return{tot,h}};
   const epilogue=(found)=>{const{tot,h}=stats();const[A,B,C]=ns.map(n=>n.people[n.murderer]),M=MM?P(MM.M):null,o=x=>x.g==='f'?'a':'o',lo=x=>x.g==='f'?'la':'lo';
     const b=store.get(BOOK_K,[]);if(b.length&&M){b[b.length-1].brain=M.name;b[b.length-1].found=!!found;store.set(BOOK_K,b)}
-    const ps=[`Todo empezó con ${ns[0].victim}. ${A.name} ${lo(ns[0].people[0])} mató en ${ns[0].place} porque ${ns[0].motive}.`,
+    const NP=nrP(),ps=NP?NP.epi({v0:vicT(ns[0].victim),v0g:ns[0].people[0].g,An:pnT(A.name),Al:pnT(A.low),Bl:pnT(B.low),Cl:pnT(C.low),Ml:M&&pnT(M.low),Ag:A.g,Bg:B.g,Cg:C.g,Mg:M&&M.g,pl0:ns[0].place,pl1:ns[1].place,pl2:ns[2].place,mo0:ns[0].motive,mo1:ns[1].motive,M:!!M,found}).map(gContr):[`Todo empezó con ${ns[0].victim}. ${A.name} ${lo(ns[0].people[0])} mató en ${ns[0].place} porque ${ns[0].motive}.`,
       M?`Pero ${A.low} no había actuado ${A.g==='f'?'sola':'solo'}. Desde la sombra, ${M.low} llevaba meses preparándolo todo, y necesitaba manos ajenas para no mancharse las suyas.`:`Pero ${A.low} no había actuado ${A.g==='f'?'sola':'solo'}, y lo sabía demasiada gente.`,
       `Encerrad${o(A)} en su cuarto, ${A.low} amenazó con contarlo todo. La segunda noche, ${B.low} ${lo(A)} silenció en ${ns[1].place}. Tenía sus motivos (${ns[1].motive})${M?`, y además le debía demasiado a ${M.low}`:''}.`,
       `La tercera noche, ${C.low} cerró el círculo en ${ns[2].place}. Con ${B.low} muert${o(B)}, ya nadie podría señalar ${M?`a ${M.low}`:'a nadie más'}. O eso creía.`,
@@ -949,7 +976,7 @@ function chapterFinal(){
     $('#mMenu').onclick=()=>{$('#modal').classList.remove('open');start()}};
   const pm=ns[2].people[ns[2].murderer];
   if(!MM){epilogue(false);return}
-  $('#mbox').innerHTML=`<h2>${t('chap.lastQ')}</h2><p>${t('chap.lastT',esc(pm.name),esc(ns[2].victim),esc(ns[2].place),pm.g)}</p>
+  $('#mbox').innerHTML=`<h2>${t('chap.lastQ')}</h2><p>${tc('chap.lastT',esc(pnT(pm.name)),esc(vicT(ns[2].victim)),esc(ns[2].place),pm.g)}</p>
   <p>${t('chap.review')}</p><ul class="mmf">${MM.facts.map(f=>`<li><b>${t('chap.nightN',f.k+1)}:</b> ${esc(f.txt)}.</li>`).join('')}</ul>
   <div class="mmb">${ns.map((n,k)=>`<figure><figcaption>${t('chap.nightN',k+1)}</figcaption>${boardSVG(n,n.pos,{})}</figure>`).join('')}</div>
   <p><b>${t('chap.who')}</b></p><div class="acc">${MM.cands.map((tg,k)=>`<button data-t="${esc(tg)}" aria-label="${t('chap.point',esc(P(tg).name))}">${polaroid(P(tg),k)}</button>`).join('')}</div>`;
@@ -957,14 +984,17 @@ function chapterFinal(){
   $('#mbox .acc').onclick=e=>{const b=e.target.closest('[data-t]');if(b)epilogue(b.dataset.t===MM.M)}}
 /* ---------- cuaderno del detective (en este navegador) ---------- */
 const BOOK_K='murdoku-cuaderno';
-const motiveOf=g=>{const L=amorOn(g)?amorMot(g):MOTIVES;return L[(Math.abs(Math.imul(g.seed+2*7919,2654435761))%1e6)%L.length]};
+const motiveOf=g=>{const L=amorOn(g)?amorMot(g):MOTIVES,i=(Math.abs(Math.imul(g.seed+2*7919,2654435761))%1e6)%L.length,P=nrP();if(!P)return L[i];
+  const A=P.AMOR;return(L===MOTIVES?P.MOTIVES:L===AMOR.mot?A.mot:L===AMOR.motD?A.motD:A.motL)[i]};
+// móvil guardado en el cuaderno (en español en las entradas antiguas) → idioma activo
+const motT=s=>{const P=nrP();if(!P||!s)return s;for(const[a,b]of[[MOTIVES,P.MOTIVES],[AMOR.mot,P.AMOR.mot],[AMOR.motD,P.AMOR.motD],[AMOR.motL,P.AMOR.motL]]){const i=a.indexOf(s);if(i>=0)return b[i]}return s};
 function addNotebook(t,pts){const b=store.get(BOOK_K,[]),m=G.murderer,pm=G.people[m],ix=G.bookId?b.findIndex(x=>x.id===G.bookId):-1,prev=ix>=0?b.splice(ix,1)[0]:{};
   b.push({...prev,id:G.bookId||prev.id||Date.now().toString(36),st:'closed',code:G.code||'',d:Date.now(),sc:G.com?'':G.scen||'',lv:lvKey(G),title:bookTitle(G),...(G.com?{com:1,mec:G.comMec||''}:{}),
     diff:G.com?'Comunidad':CFG[G.diff].label,who:{name:pm.name,tag:pm.tag,ini:pm.ini,color:pm.color,bg:pm.bg,g:pm.g,av:pm.av},victim:G.victim,place:roomTxt(G.room[G.pos[0]]),
     weapon:G.weapon?G.weapon.name:'',motive:motiveOf(G),t,relax:!!G.opts.relax,pts,h:S.hints+S.dd});
   store.set(BOOK_K,b.slice(-300))}
 // el título se guarda en el idioma del momento; el tipo de caso sale de lv (lvKey), no del título
-const bookTitle=g=>g.com?(g.ctitle||t('lv.comunidad')):g.chapter?t('lv.capitulos')+' · '+t('chap.nightN',g.chapter.k).toLowerCase():g.daily?t('lv.diario')+' · '+g.daily.label:g.scen?SCEN[g.scen].title:caseLv(g.diff);
+const bookTitle=g=>g.com?(g.ctitle||t('lv.comunidad')):g.chapter?t('lv.capitulos')+' · '+t('chap.nightN',g.chapter.k).toLowerCase():g.daily?t('lv.diario')+' · '+g.daily.label:g.scen?scTitle(g.scen):caseLv(g.diff);
 function bookOpen(){const b=store.get(BOOK_K,[]);let e=G.code?b.filter(x=>x.code===G.code).pop():null;
   // si el caso ya está en el cuaderno (abierto, resuelto o perdido) no se vuelve a añadir
   if(e){if(e.st==='saved')e.st='open';if(e.st==='open')e.d=Date.now();G.bookId=e.id;store.set(BOOK_K,b);return}
@@ -1018,9 +1048,9 @@ function notebookScreen(){comFavTidy();
       const tools=`${x.fav&&x.code&&comGone(x.code)?`<p class="nbm comgone">${t('nb.gone')}</p>`:''}<div class="nbtools">${x.code?`<button class="ccode" data-cp="${esc(x.code)}" title="${t('g.copyCode')}">${t('g.exp')} ${esc(x.code)}</button>`:''}<button class="star${x.fav?' on':''}" data-fav="${esc(x.id)}" ${x.code?'':'disabled'} aria-label="${t('nb.favAria')}" title="${x.code?t('nb.favT'):t('nb.noCode')}">${x.fav?'★':'☆'}</button>${st!=='closed'&&cur===x.id?`<button class="btn" data-cont>${t('home.continue')}</button>`:x.code?`<button class="btn" data-play="${esc(x.code)}">${closed?t('nb.replay'):t('nb.reopen')}</button>`:''}</div>`;
       if(!closed)return`<article class="nbc open"><div class="nbp"><div class="nbq">?</div><span class="stamp">${st==='lost'?t('nb.fled'):st==='saved'?t('nb.saved'):t('nb.open')}</span></div><div class="nbt"><small>${dt}${x.diff?' · '+esc(nbDiff(x)):''}</small><h3>${esc(x.title)}</h3><p>${st==='lost'?t('nb.lost'):st==='saved'?(x.com||/^COM-/.test(x.code)?t('nb.savedCom'):t('nb.savedFav')):t('nb.openCase')}</p>${tools}</div></article>`;
       return`<article class="nbc"><div class="nbp">${polaroid({...x.who,tag:x.who.tag,av:x.who.av},k)}<span class="stamp">${t('nb.guilty')}</span></div><div class="nbt"><small>${dt} · ${esc(nbDiff(x))}</small><h3>${esc(x.title)}</h3>
-    <p>${t('nb.killed',esc(x.who.name),esc(x.victim),esc(x.place),x.weapon?esc(x.weapon):'')}</p><p class="mot">${t('nb.motive',esc(x.motive))}</p>${x.brain?`<p class="nbm">${t('nb.brain',esc(x.brain),x.found)}</p>`:''}
+    <p>${tc('nb.killed',esc(pnT(x.who.name)),esc(vicT(x.victim)),esc(x.place),x.weapon?esc(wpnT(x.weapon)):'')}</p><p class="mot">${t('nb.motive',esc(motT(x.motive)))}</p>${x.brain?`<p class="nbm">${t('nb.brain',esc(x.brain),x.found)}</p>`:''}
     <p class="nbm">${x.relax?t('nb.noClock'):fmt(x.t)}${x.h?` · ${t('nHints',x.h)}`:t('nb.noHints')}${x.pts!=null?t('nb.pts',x.pts):''}</p>${tools}</div></article>`}).join('')})()}</div></div>`;
-  $('#bCol').onclick=()=>{$('#mbox').innerHTML=`<h2>${t('nb.colTitle')}</h2><p class="note">${t('nb.colNote',done.size,all.length)}</p>${AUTHORS.map(([a,ks])=>`<h3 class="sec">${esc(a)}</h3><div class="nbcol">${ks.map(k=>`<span class="${done.has(k)?'on':''}">${done.has(k)?'✓ ':''}${esc(SCEN[k].title)}</span>`).join('')}</div>`).join('')}<div class="tools"><button class="btn" id="colX">${t('close')}</button></div>`;$('#modal').classList.add('open');$('#colX').onclick=()=>$('#modal').classList.remove('open')};
+  $('#bCol').onclick=()=>{$('#mbox').innerHTML=`<h2>${t('nb.colTitle')}</h2><p class="note">${t('nb.colNote',done.size,all.length)}</p>${AUTHORS.map(([a,ks])=>`<h3 class="sec">${esc(a)}</h3><div class="nbcol">${ks.map(k=>`<span class="${done.has(k)?'on':''}">${done.has(k)?'✓ ':''}${esc(scTitle(k))}</span>`).join('')}</div>`).join('')}<div class="tools"><button class="btn" id="colX">${t('close')}</button></div>`;$('#modal').classList.add('open');$('#colX').onclick=()=>$('#modal').classList.remove('open')};
   $('#nbw').onchange=e=>{const q=e.target.closest('[data-nbq]');if(q){nbQ[q.dataset.nbq]=q.value;notebookScreen()}};
   $('#nbw').onclick=e=>{const tg=e.target;if(tg.closest('[data-nbclr]')){nbQ={tipo:'',dif:'',mec:'',est:''};notebookScreen();return}
     const f=tg.closest('[data-nbf]');if(f){nbF=f.dataset.nbf;notebookScreen();return}
@@ -1062,7 +1092,7 @@ const edTag=n=>String(n||'').trim().replace(/^(el|la|los|las|don|doña|fray|sor)
 const edVTag=n=>{const w=edTag(n).split(/\s+/);return w[w.length-1]||'Víctima'};
 const edIni=n=>(edTag(n)[0]||'?').toUpperCase();
 const edLow=n=>String(n||'').trim().replace(/^(El|La|Los|Las|Don|Doña|Fray|Sor) /,m=>m.toLowerCase());
-const edPlace=c=>c.place||(c.out?(ED_OUT.find(x=>x[0]===c.bg)||ED_OUT[0])[2]:'la casa');
+const edPlace=c=>{if(c.place)return c.place;const P=nrP(),k=c.out?(ED_OUT.find(x=>x[0]===c.bg)||ED_OUT[0])[0]:'casa';return P?P.edPlace[k]:c.out?(ED_OUT.find(x=>x[0]===c.bg)||ED_OUT[0])[2]:'la casa'};
 function edAv(g,name,dress){const pk=a=>a[Math.floor(Math.random()*a.length)];const a={st:g==='f'?pk(['long','bun','bob']):pk(['short','beard','curly']),skin:pk(SKIN),hair:pk(HAIR),shirt:pk(SHIRT)};
   if(dress){SCEN.creador=SCEN.creador||{};const old=SCEN.creador.dress;SCEN.creador.dress=dress;edSeedRnd();a.o=dressFor('creador',name,g);SCEN.creador.dress=old}return a}
 /* ---------- del caso guardado al objeto de partida ---------- */
@@ -1070,9 +1100,9 @@ function edScen(c){const out=!!c.out,place=edPlace(c);
   SCEN.creador={custom:true,title:c.title.trim()||_t('cr45'),author:c.test?_t('cr46'):'',short:place,en:'en '+place,bg:out?c.bg:(c.bg||null),out,dress:c.dress||'',
     edge:out?OUT_EDGE('del mapa'):DEF_EDGE,edgeRule:out?OUT_RULE('del mapa'):'Una pared exterior es cualquier casilla en el borde del plano o junto a una casilla de fuera.',
     story:(dead,names)=>c.story.trim()||edStory(c,dead,names)};return SCEN.creador}
-function edStory(c,dead,names){return`Han encontrado ${dead}. ${cap(c.out?'en '+edPlace(c):'en '+edPlace(c))} estaban ${names}. Sitúa a cada uno en el plano a partir de las declaraciones y descubre quién ${c.vic.g==='f'?'la':'lo'} mató.`}
+function edStory(c,dead,names){const P=nrP();if(P)return P.edStory(dead,edPlace(c),names,c.vic.g);return`Han encontrado ${dead}. ${cap(c.out?'en '+edPlace(c):'en '+edPlace(c))} estaban ${names}. Sitúa a cada uno en el plano a partir de las declaraciones y descubre quién ${c.vic.g==='f'?'la':'lo'} mató.`}
 function edPeople(c){return eeTint([{name:'La víctima',low:'la víctima',tag:cap(edVTag(c.vic.name)),g:c.vic.g,color:'#ece6df',bg:'#bdb4ae',av:c.vic.av}]
-  .concat(c.ppl.map((x,k)=>({name:cap(x.name.trim()||'Sin nombre'),low:edLow(x.name)||'sin nombre',tag:cap(edTag(x.name)||'?'),g:x.g,ini:edIni(x.name),job:x.job.trim()||undefined,color:COLORS[k],bg:COLORS[k],av:x.av}))))}
+  .concat(c.ppl.map((x,k)=>({name:cap(x.name.trim()||_t('ed.noName')),low:edLow(x.name)||_t('ed.noName'),tag:cap(edTag(x.name)||'?'),g:x.g,ini:edIni(x.name),job:x.job.trim()||undefined,color:COLORS[k],bg:COLORS[k],av:x.av}))))}
 function edGame(c){const N=c.N,g={N,mask:c.mask.map(Boolean),room:c.room.slice(),rooms:c.rooms.map(r=>({th:r.th,n:r.n.slice(),...(r.tile?{tile:r.tile}:{})})),ov:{},hulls:[],doors:[],outT:c.outT?c.outT.slice():null,outO:c.outO?c.outO.slice():null,obj:c.obj.slice(),diff:'creador',scen:'creador',seed:c.seed||1,opts:{},custom:true};
   g.cells=range(N*N).filter(i=>g.mask[i]);g.people=edPeople(c);g.victim=c.vic.name.trim()||'la víctima';g.vg=c.vic.g;g.pos=c.pos.slice();
   g.radj=g.rooms.map(()=>[]);for(const i of g.cells)for(const j of nbs(N,i))if(g.mask[j]&&g.room[j]!==g.room[i]&&g.radj[g.room[i]]&&!g.radj[g.room[i]].includes(g.room[j]))g.radj[g.room[i]].push(g.room[j]);
@@ -1091,9 +1121,9 @@ function edBlank(N,out){edSeedRnd();const th=out?'claro':'salon',ppl=NAME_POOL(N
     vic:{name:v[0],g:v[2],av:null},ppl,pos:Array(N).fill(-1),clues:[],reserve:[],target:'medio',seed:edRand(),d:Date.now()};
   c.vic.av=edAv(c.vic.g,c.vic.name,'');c.ppl.forEach(x=>x.av=edAv(x.g,x.name,''));return c}
 function edFromGame(g,kind){const N=g.N,sc=g.scen?SCEN[g.scen]:null,out=!!(sc&&sc.out);
-  const c={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),v:1,est:store.get(THEME_K,'clasico'),title:sc?sc.title:_t('cr57'),story:'',place:sc?sc.short:'',N,out,bg:out?sc.bg:'',dress:sc&&sc.dress||'',
+  const c={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),v:1,est:store.get(THEME_K,'clasico'),title:sc?scTitle(g.scen):_t('cr57'),story:'',place:sc?scShort(g.scen):'',N,out,bg:out?sc.bg:'',dress:sc&&sc.dress||'',
     mask:g.mask.map(x=>x?1:0),room:g.room.slice(),rooms:g.rooms.map(r=>({th:r.th,n:r.n.slice()})),obj:g.obj.map(o=>o==='testigo'||o==='sangre'?null:o),
-    vic:{name:g.victim,g:g.vg,av:g.people[0].av},ppl:g.people.slice(1).map(x=>({name:x.name,g:x.g,job:x.job||'',av:x.av})),pos:g.pos.slice(0,N),
+    vic:{name:vicT(g.victim),g:g.vg,av:g.people[0].av},ppl:g.people.slice(1).map(x=>({name:pnT(x.name),g:x.g,job:jobT(x.job)||'',av:x.av})),pos:g.pos.slice(0,N),
     clues:g.clues.filter(x=>x.t!=='was'&&(g.witness||x.t!=='wit')).map(strip),reserve:(g.reserve||[]).filter(x=>x.t!=='was'&&x.t!=='ev'&&(g.witness||x.t!=='wit')).map(strip),target:CFG[kind]?kind:'medio',seed:g.seed,from:kind,d:Date.now()};
   if(!c.clues.some(x=>x.t==='given'))c.clues.unshift({t:'given',p:0,cell:c.pos[0]});
   // mecánicas que ya sabe hacer el creador: arma, mentiroso, testigo y pistas físicas
@@ -1289,11 +1319,11 @@ function edPlano(p){const c=ED,hh=!!edM(c).hora;if(!hh)edHour=0;
   p.querySelector('.edtools').onclick=e=>{const b=e.target.closest('[data-tool]');if(!b)return;edTool=b.dataset.tool;say('');edPlano(p)};
   const rs=d=>{const n=c.N+d;if(n<ED_MIN||n>ED_MAX)return;const go=()=>{edResize(n);edScreen()};if(c.clues.length>1)confirmBox(_t('cr186'),_t('cr187'),_t('cr188'),_t('cr133'),go);else go()};
   $('#edNm').onclick=()=>rs(-1);$('#edNp').onclick=()=>rs(1);
-  $('#edOut').onclick=e=>{const b=e.target.closest('[data-o]');if(!b)return;const o=b.dataset.o==='1';if(o===c.out)return;c.out=o;c.bg=o?'bosqueBg':'';if(c.place&&/^(la casa|el bosque|la aldea|la manzana|el puerto|el cementerio|la feria)$/.test(c.place))c.place='';edRecheck(true);edScreen()};
+  $('#edOut').onclick=e=>{const b=e.target.closest('[data-o]');if(!b)return;const o=b.dataset.o==='1';if(o===c.out)return;c.out=o;c.bg=o?'bosqueBg':'';if(c.place&&edDefPlaces().includes(c.place))c.place='';edRecheck(true);edScreen()};
   $('#edBg').onchange=e=>{c.bg=e.target.value;edSave();edDrawBoard()}}
 function edPanel(){const c=ED,p=$('#edPanel');if(!p)return;if(edHour&&edM(c).hora){edHoraPanel(p);return}
   if(edTool==='rooms'){p.innerHTML=`<p class="tipb">${_t('cr190',c.out?_t('cr191'):_t('cr192'))}</p>
-    <div class="edchips">${c.rooms.map((rm,R)=>{const n=c.room.filter((x,i)=>c.mask[i]&&x===R).length;return`<button class="edchip${R===edSel?' on':''}" data-r="${R}">${rm.tile&&TILES[rm.tile]?`<i class="tl">${pzIcon({k:'s',id:rm.tile})}</i>`:`<i style="background:linear-gradient(135deg,${THEMES[rm.th].c[0]} 50%,${THEMES[rm.th].c[1]} 50%)"></i>`}<b>${esc(rm.n[2])}</b><small>${n}</small></button>`}).join('')}<button class="edchip add" id="edRadd">+ ${_t('ed.newRoom')}</button></div>
+    <div class="edchips">${c.rooms.map((rm,R)=>{const n=c.room.filter((x,i)=>c.mask[i]&&x===R).length;return`<button class="edchip${R===edSel?' on':''}" data-r="${R}">${rm.tile&&TILES[rm.tile]?`<i class="tl">${pzIcon({k:'s',id:rm.tile})}</i>`:`<i style="background:linear-gradient(135deg,${THEMES[rm.th].c[0]} 50%,${THEMES[rm.th].c[1]} 50%)"></i>`}<b>${esc(rmShort(rm))}</b><small>${n}</small></button>`}).join('')}<button class="edchip add" id="edRadd">+ ${_t('ed.newRoom')}</button></div>
     <div class="tools"><button class="btn" id="edRed">${_t('cr193',esc(c.rooms[edSel].n[2]))}</button>${c.rooms.length>1?`<button class="btn" id="edRdel">${_t('cr125')}</button>`:''}</div>`;
     p.querySelector('.edchips').onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;const R=+b.dataset.r;if(R===edSel){edRoomSheet(R);return}edSel=R;edCleanRooms();edDrawBoard();edPanel()};
     $('#edRadd').onclick=()=>{const used=new Set(c.rooms.map(r=>r.th)),list=c.out?ED_OUTZ.filter(k=>!THEMES[k].wet):ED_HOUSE,th=list.find(k=>!used.has(k))||list[0];
@@ -1303,8 +1333,8 @@ function edPanel(){const c=ED,p=$('#edPanel');if(!p)return;if(edHour&&edM(c).hor
   else if(edTool==='obj'){const th=THEMES[c.rooms[edSel]?c.rooms[edSel].th:'salon'],sug=[...new Set((th.must||[]).concat(Object.keys(th.b||{}),Object.keys(th.s||{}),Object.keys(c.obj.reduce((a,o)=>(o&&(a[o]=1),a),{}))))].filter(o=>OB[o]&&o!=='testigo'&&o!=='sangre');
     const own=pzStore().mine.map(pzKey).filter(k=>OB[k]&&!sug.includes(k));const usedU=c.obj.filter((o,i,a)=>o&&o.startsWith('u_')&&a.indexOf(o)===i);for(const o of usedU){const j=sug.indexOf(o);if(j>=0)sug.splice(j,1)}sug.splice(0,0,...usedU);sug.push(...own.slice(0,6));
     if(!sug.includes(edObj))sug.unshift(edObj);
-    p.innerHTML=`<p class="tipb">${edErase?_t('cr200'):`${_t('cr201')} <b>${esc(OB[edObj][1])}</b> ${_t('cr202',OB[edObj][3]?_t('cr203'):_t('cr204'))}`}</p>
-    <div class="edobjs"><button class="edo${edErase?' on':''}" data-oe="1"><span class="ic">⌫</span><small>${_t('cr205')}</small></button>${sug.slice(0,20).map(o=>`<button class="edo${!edErase&&o===edObj?' on':''}" data-o="${o}" title="${esc(OB[o][0])}"><svg viewBox="0 0 60 60">${OB[o][4]}</svg><small>${esc(OB[o][0])}</small>${OB[o][3]?'<i class="st">'+_t('ed.walk')+'</i>':''}</button>`).join('')}<button class="edo more" id="edOall"><span class="ic">…</span><small>${_t('cr206')}</small></button><button class="edo more" id="edOpaint"><span class="ic">🎨</span><small>${_t('cr207')}</small></button></div>`;
+    p.innerHTML=`<p class="tipb">${edErase?_t('cr200'):`${_t('cr201')} <b>${esc(obA(edObj))}</b> ${_t('cr202',OB[edObj][3]?_t('cr203'):_t('cr204'))}`}</p>
+    <div class="edobjs"><button class="edo${edErase?' on':''}" data-oe="1"><span class="ic">⌫</span><small>${_t('cr205')}</small></button>${sug.slice(0,20).map(o=>`<button class="edo${!edErase&&o===edObj?' on':''}" data-o="${o}" title="${esc(obNm(o))}"><svg viewBox="0 0 60 60">${OB[o][4]}</svg><small>${esc(obNm(o))}</small>${OB[o][3]?'<i class="st">'+_t('ed.walk')+'</i>':''}</button>`).join('')}<button class="edo more" id="edOall"><span class="ic">…</span><small>${_t('cr206')}</small></button><button class="edo more" id="edOpaint"><span class="ic">🎨</span><small>${_t('cr207')}</small></button></div>`;
     p.querySelector('.edobjs').onclick=e=>{const b=e.target.closest('[data-o],[data-oe]');if(!b)return;if(b.dataset.oe){edErase=!edErase}else{edObj=b.dataset.o;edErase=false}edPanel()};
     $('#edOall').onclick=()=>edObjSheet();$('#edOpaint').onclick=()=>edPaintObj(null)}
   else if(edTool==='mask'){const own=[...new Set(pzStore().mine.filter(d=>d.k==='s').map(d=>d.id).concat((c.outT||[]).filter(k=>k&&k.startsWith('t:')).map(k=>k.slice(2))))].filter(id=>TILES[id]);
@@ -1312,11 +1342,11 @@ function edPanel(){const c=ED,p=$('#edPanel');if(!p)return;if(edHour&&edM(c).hor
     const blk=o=>OB[o]&&!OB[o][3],usedO=[...new Set((c.outO||[]).filter(o=>o&&blk(o)))],ownO=pzStore().mine.filter(d=>d.k==='m'&&!d.st).map(pzKey).filter(blk);
     const sugO=[...new Set(usedO.concat(edOutK&&edOutK.startsWith('o:')&&blk(edOutK.slice(2))?[edOutK.slice(2)]:[],ED_OUTOB.filter(blk),ownO.slice(0,6)))];
     const curO=edOutK&&edOutK.startsWith('o:')&&edOutK!=='o:-'?edOutK.slice(2):null;
-    const tip=!edOutK?_t('cr208'):edOutK==='-'?_t('cr209'):edOutK==='o:-'?_t('cr210'):curO?`${_t('cr211')} <b>${esc(OB[curO][0])}</b>${_t('cr212')}`:`${_t('cr213')} <b>${esc((OUT_CAT.find(x=>x[0]===edOutK)||[0,_t('cr214')])[1])}</b>.`;
+    const tip=!edOutK?_t('cr208'):edOutK==='-'?_t('cr209'):edOutK==='o:-'?_t('cr210'):curO?`${_t('cr211')} <b>${esc(obNm(curO))}</b>${_t('cr212')}`:`${_t('cr213')} <b>${esc((OUT_CAT.find(x=>x[0]===edOutK)||[0,_t('cr214')])[1])}</b>.`;
     p.innerHTML=`<p class="tipb">${tip}</p><h3 class="sec">${_t('cr215')}</h3>
     <div class="edobjs"><button class="edo${!edOutK?' on':''}" data-ok=""><span class="ic">✂</span><small>${_t('cr216')}</small></button><button class="edo${edOutK==='-'?' on':''}" data-ok="-"><span class="ic">↺</span><small>${_t('cr217')}</small></button>${OUT_CAT.map(([k,l])=>`<button class="edo${edOutK===k?' on':''}" data-ok="${k}">${sw(k)}<small>${l}</small></button>`).join('')}${own.map(id=>`<button class="edo${edOutK==='t:'+id?' on':''}" data-ok="t:${id}">${sw('t:'+id)}<small>${esc((pzGet(id)||{}).n||_t('cr218'))}</small></button>`).join('')}<button class="edo more" id="edOutPaint"><span class="ic">🎨</span><small>${_t('cr219')}</small></button></div>
     <h3 class="sec">${_t('cr220')}</h3>
-    <div class="edobjs"><button class="edo${edOutK==='o:-'?' on':''}" data-ok="o:-"><span class="ic">⌫</span><small>${_t('cr205')}</small></button>${sugO.map(o=>`<button class="edo${curO===o?' on':''}" data-ok="o:${o}" title="${esc(OB[o][0])}"><svg viewBox="0 0 60 60">${OB[o][4]}</svg><small>${esc(OB[o][0])}</small></button>`).join('')}<button class="edo more" id="edOutAll"><span class="ic">…</span><small>${_t('cr206')}</small></button><button class="edo more" id="edOutPaintO"><span class="ic">🎨</span><small>${_t('cr207')}</small></button></div>`;
+    <div class="edobjs"><button class="edo${edOutK==='o:-'?' on':''}" data-ok="o:-"><span class="ic">⌫</span><small>${_t('cr205')}</small></button>${sugO.map(o=>`<button class="edo${curO===o?' on':''}" data-ok="o:${o}" title="${esc(obNm(o))}"><svg viewBox="0 0 60 60">${OB[o][4]}</svg><small>${esc(obNm(o))}</small></button>`).join('')}<button class="edo more" id="edOutAll"><span class="ic">…</span><small>${_t('cr206')}</small></button><button class="edo more" id="edOutPaintO"><span class="ic">🎨</span><small>${_t('cr207')}</small></button></div>`;
     p.querySelectorAll('.edobjs').forEach(x=>x.onclick=e=>{const b=e.target.closest('[data-ok]');if(!b)return;edOutK=b.dataset.ok||null;edPanel()});
     const back=k=>{if(k)edOutK=k;edTab='plano';edTool='mask';edScreen()};
     $('#edOutPaint').onclick=()=>pzPaint(pzNew('s'),d=>back(d&&d.k==='s'&&d.id?'t:'+d.id:null));
@@ -1362,11 +1392,11 @@ function edRoomSheet(R){const c=ED,rm=c.rooms[R];sheetStack=[];
     if(!touched){$('#erA').value=THEMES[k].n[0];$('#erN').value=THEMES[k].n[1];$('#erL').value=THEMES[k].n[2]}else if($('#erL').value.trim()===old[2])$('#erL').value=THEMES[k].n[2];
     $('#mbox').querySelectorAll('[data-th]').forEach(x=>x.classList.toggle('on',x===b));upd();edDrawBoard()});
   $('#erOk').onclick=()=>{upd();closeSheet();edPlano($('#edPane'));edRecheck(true)}}
-function edObjSheet(pick){sheetStack=[];const all=Object.keys(OB).filter(o=>o!=='testigo'&&o!=='sangre'&&!o.startsWith('u_')).sort((a,b)=>OB[a][0].localeCompare(OB[b][0],'es'));
+function edObjSheet(pick){sheetStack=[];const all=Object.keys(OB).filter(o=>o!=='testigo'&&o!=='sangre'&&!o.startsWith('u_')).sort((a,b)=>obNm(a).localeCompare(obNm(b),'es'));
   const pzs=()=>{const t=pzStore(),ids=new Set(t.mine.concat((galCache||[]).map(d=>d.id)).concat(Object.keys(t.all)));return[...ids].map(id=>t.all[id]).filter(d=>d&&d.k==='m'&&OB[pzKey(d.id)]&&!(pick&&d.st))};
-  const card=o=>`<button data-ob="${o}" class="${o===edObj?'on':''}"><svg viewBox="0 0 60 60">${OB[o][4]}</svg><small>${esc(OB[o][0])}</small></button>`;
+  const card=o=>`<button data-ob="${o}" class="${o===edObj?'on':''}"><svg viewBox="0 0 60 60">${OB[o][4]}</svg><small>${esc(obNm(o))}</small></button>`;
   sheet(pick?_t('cr252'):_t('cr253'),`<input id="eoQ" class="edin" placeholder="${_t('cr254')}" autocomplete="off"><div class="tools"><button class="btn sm" id="eoPaint">${_t('cr255')}</button></div><div id="eoL">${''}</div>`);
-  const draw=q=>{q=(q||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');const f=all.filter(o=>!q||OB[o][0].toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').includes(q));
+  const draw=q=>{q=(q||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');const f=all.filter(o=>!q||obNm(o).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').includes(q));
     const nq=x=>x.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''),gp=pzs().filter(d=>!q||nq(d.n).includes(q)),gcard=d=>card(pzKey(d.id)).replace('</small>',`</small><i class="st">${d.st?_t('ed.walk'):_t('cr256')}</i>`);
     $('#eoL').innerHTML=`<h3 class="sec">${_t('cr257')}</h3>${gp.length?`<div class="edfl obj">${gp.map(gcard).join('')}</div>`:`<p class="note">${galBusy?_t('cr258'):galErr?_t('cr259'):_t('cr260')}</p>`}${pick?'':`<h3 class="sec">${_t('cr261')}</h3><div class="edfl obj">${f.filter(o=>OB[o][3]).map(card).join('')||'<p class="note">'+_t('cr260')+'</p>'}</div>`}<h3 class="sec">${_t('cr263')}</h3><div class="edfl obj">${f.filter(o=>!OB[o][3]).map(card).join('')||'<p class="note">'+_t('cr260')+'</p>'}</div>`};
   draw('');$('#eoQ').oninput=e=>draw(e.target.value);$('#eoPaint').onclick=()=>{closeSheet();if(pick)$('#edOutPaintO').click();else edPaintObj(null)};
@@ -1392,16 +1422,17 @@ function edGente(p){const c=ED,P=edPeople(c);
 function edHistoria(p){const c=ED;
   p.innerHTML=`<h3 class="sec">${_t('cr283')}</h3><input id="ehT" class="edin" value="${esc(c.title)}" maxlength="60" placeholder="${_t('cr284')}">
   <h3 class="sec">${_t('cr161')}</h3><p class="note">${_t('cr286')}</p>
-  <textarea id="ehS" class="edin ta" rows="7" maxlength="900" placeholder="${esc(edStory(c,'muert'+(c.vic.g==='f'?'a ':'o ')+edVicTo(c),listNames2(c)))}">${esc(c.story)}</textarea>
+  <textarea id="ehS" class="edin ta" rows="7" maxlength="900" placeholder="${esc(edStory(c,edDead(c),listNames2(c)))}">${esc(c.story)}</textarea>
   <div class="tools"><button class="btn" id="ehAuto">${_t('cr287')}</button></div>
   <h3 class="sec">${_t('cr288')}</h3><p class="note">${_t('cr289')}</p><div class="edseg wrap" id="ehE"><button class="tab${edStyleOk(c.est)?'':' on'}" data-est="">${_t('cr290')}</button>${ED_STYLES().map(k=>`<button class="tab${c.est===k?' on':''}" data-est="${k}">${esc(nbStyleName(k))}</button>`).join('')}</div>
   <h3 class="sec">${_t('cr291')}</h3><input id="ehP" class="edin" value="${esc(c.place)}" maxlength="30" placeholder="${esc(edPlace({...c,place:''}))}"><p class="note">${_t('cr292',esc(edPlace(c)))}</p>`;
   $('#ehT').oninput=e=>{c.title=e.target.value;const h=$('.edh1');if(h)h.textContent=c.title.trim()||_t('cr45');edRecheck()};
   $('#ehE').onclick=e=>{const b=e.target.closest('[data-est]');if(!b)return;c.est=b.dataset.est;edSave();const y=scrollY;edScreen();scrollTo(0,y)};
   $('#ehS').oninput=e=>{c.story=e.target.value;edRecheck()};$('#ehP').oninput=e=>{c.place=e.target.value.trim();edRecheck()};
-  $('#ehAuto').onclick=()=>{const t=$('#ehS');t.value=edStory(c,'muert'+(c.vic.g==='f'?'a ':'o ')+edVicTo(c),listNames2(c));c.story=t.value;t.focus();edRecheck()}}
+  $('#ehAuto').onclick=()=>{const t=$('#ehS');t.value=edStory(c,edDead(c),listNames2(c));c.story=t.value;t.focus();edRecheck()}}
+const edDead=c=>{const P=nrP();return P?P.dead(vicT(c.vic.name.trim())||P.victim,c.vic.g):'muert'+(c.vic.g==='f'?'a ':'o ')+edVicTo(c)};
 const edVicTo=c=>{const v=c.vic.name.trim()||'la víctima';return/^(el|la) /i.test(v)?v.replace(/^el /i,'al ').replace(/^la /i,'a la '):'a '+v};
-function listNames2(c){const n=edPeople(c).slice(1).map(p=>p.low);return n.slice(0,-1).join(', ')+' '+yE(n[n.length-1])+' '+n[n.length-1]}
+function listNames2(c){const P=nrP();if(P){const n=edPeople(c).slice(1).map(p=>p.low);return n.slice(0,-1).join(', ')+P.and(n[n.length-1])+n[n.length-1]}const n=edPeople(c).slice(1).map(p=>p.low);return n.slice(0,-1).join(', ')+' '+yE(n[n.length-1])+' '+n[n.length-1]}
 /* ---- pestaña Declaraciones ---- */
 /* (la pestaña Declaraciones está en declaraciones.js) */
 async function edAuto(keepAll){const c=ED;if(edBusy)return;const iss=edIssues(c).filter(x=>x[0]==='err');if(iss.length){say(iss[0][1],true);return}
@@ -1590,8 +1621,8 @@ function pzFromSheet(){const P=PZ,mu=P.d.k==='m';sheetStack=[];
   const btn=(key,svg,lbl)=>`<button data-fr="${esc(key)}"><svg viewBox="0 0 60 60">${svg}</svg><small>${esc(lbl)}</small></button>`;
   let body='<p>'+_t('pz46')+'</p>';
   if(mine.length)body+=`<h3 class="sec">${_t('pz47')}</h3><div class="edfl obj">${mine.map(d=>btn('g:'+d.id,mu?pxSvg(pxDecode(d.px)):`<defs>${tilePat('fr'+d.id,d.id,BT.pixel)}</defs><rect width="60" height="60" fill="url(#fr${d.id})"/>`,d.n)).join('')}</div>`;
-  if(mu){const ks=Object.keys(PXS).filter(k=>k.startsWith('OB.')&&!k.startsWith('OB.u_')&&OB[k.slice(3)]&&k!=='OB.testigo'&&k!=='OB.sangre').sort((a,b)=>OB[a.slice(3)][0].localeCompare(OB[b.slice(3)][0],'es'));
-    body+=`<h3 class="sec">${_t('pz48')}</h3><div class="edfl obj">${ks.map(k=>btn('o:'+k,pxSvg(pxDecode(PXS[k])),OB[k.slice(3)][0])).join('')}</div>`}
+  if(mu){const ks=Object.keys(PXS).filter(k=>k.startsWith('OB.')&&!k.startsWith('OB.u_')&&OB[k.slice(3)]&&k!=='OB.testigo'&&k!=='OB.sangre').sort((a,b)=>obNm(a.slice(3)).localeCompare(obNm(b.slice(3)),'es'));
+    body+=`<h3 class="sec">${_t('pz48')}</h3><div class="edfl obj">${ks.map(k=>btn('o:'+k,pxSvg(pxDecode(PXS[k])),obNm(k.slice(3)))).join('')}</div>`}
   else{const ks=[...new Set(Object.keys(THEMES).map(k=>THEMES[k].f+'|'+THEMES[k].c.join()))].map(x=>Object.keys(THEMES).find(k=>THEMES[k].f+'|'+THEMES[k].c.join()===x));
     body+=`<h3 class="sec">${_t('pz49')}</h3><div class="edfl">${ks.map(th=>btn('t:'+th,patPx('fs'+th,THEMES[th].f,pxPair(THEMES[th].c)).replace('<pattern','<defs><pattern').replace(/<\/pattern>$/,'</pattern></defs>')+`<rect width="60" height="60" fill="url(#fs${th})"/>`,THEMES[th].n[2])).join('')}</div>`}
   sheet(_t('pz50'),body);
@@ -1640,7 +1671,7 @@ pzRegAll();
 const edAutoTxt=x=>txt({...x,tx:''});
 const edKey=x=>[x.t,x.p,x.q,x.R,x.o,x.v,x.d,x.k,!!x.neg].join('|');
 const edHab=c=>c.out?'zona':'habitación'; // en español: se compara y se pasa a los textos (que lo traducen)
-const edObjs=c=>[...new Set(c.obj.filter(o=>o&&o!=='testigo'&&o!=='sangre'&&OB[o]))].sort((a,b)=>OB[a][0].localeCompare(OB[b][0],'es'));
+const edObjs=c=>[...new Set(c.obj.filter(o=>o&&o!=='testigo'&&o!=='sangre'&&OB[o]))].sort((a,b)=>obNm(a).localeCompare(obNm(b),'es'));
 // lo que se puede decir del arma: lo mismo que usa el generador
 const ED_WTYPES=['on','adj','edge','north','west'];
 function edTypes(c,w){const H=edHab(c);if(w)return[['on',_t('dc2'),_t('dc3')],['adj',_t('dc4'),_t('dc3')],['edge',c.out?_t('dc6'):_t('dc7'),_t('dc3')],
@@ -1671,7 +1702,7 @@ function edDefaults(c,g,t,p){const N=c.N;if(p<0)return{t:'count',p:-1,R:0,k:rang
 
 /* ---- pestaña ---- */
 function edDecl(p){const c=ED,r=edChk||edCheck();G=edGame(c);c.amb=c.amb||[];
-  const P=G.people,fal=new Set(r.false),groups=[[-1,_t('dc44')]].concat(P.map((x,k)=>[k,k?x.name:_t('dc45')]),G.weapon?[[c.N,cap(G.weapon.name)+' '+_t('dc46')+'']]:[]),busy=edBusy,liar=edM(c).liar;
+  const P=G.people,fal=new Set(r.false),groups=[[-1,_t('dc44')]].concat(P.map((x,k)=>[k,k?x.name:_t('dc45')]),G.weapon?[[c.N,cap(wpnT(G.weapon.name))+' '+_t('dc46')+'']]:[]),busy=edBusy,liar=edM(c).liar;
   let head='';
   if(r.state==='err')head=`<div class="edcard err"><b>${_t('dc47')}</b><ul>${r.iss.filter(x=>x[0]==='err').map(x=>`<li>${esc(x[1])}</li>`).join('')}</ul></div>`;
   else if(r.state==='ok'){const e=r.est;head=`<div class="edcard ok"><b>${_t('dc48')}</b><p>${_t('dc49')} <b>${ED_LV[e.level-1]}</b>${_t('dc50',e.rounds,e.rounds===1?'':'s',e.trials?` ${_t('dc51',e.trials)}`:' '+_t('dc52')+'',e.stuck?_t('ed.stuck'):'')}</p></div>`}
@@ -1692,7 +1723,7 @@ function edDecl(p){const c=ED,r=edChk||edCheck();G=edGame(c);c.amb=c.amb||[];
   let list=groups.map(([k,t])=>{const cl=c.clues.map((x,ci)=>({x,ci})).filter(({x})=>x.p===k&&!sp(x)),am=k>=0?ambOf(k):'';if(!cl.length&&!am)return'';
     return`<div class="pc edpc">${k===c.N?weaponCard(G):k>=0?polaroid(P[k],k):'<div class="fx">?</div>'}<div><small>${esc(t)}</small><ul>${cl.map(item).join('')}${am}</ul></div></div>`}).join('');
   {const wl=c.clues.map((x,ci)=>({x,ci})).filter(({x})=>x.t==='wit'),el=c.clues.map((x,ci)=>({x,ci})).filter(({x})=>x.t==='ev').sort((a,b)=>a.x.n-b.x.n);
-    if(wl.length&&G.witness)list+=`<div class="pc edpc wit">${polaroid(edWitP(G.witness),3)}<div><small>${_t('dc85',esc(cap(G.witness.name)),G.witness.cell>=0?_t('ed.from',cellTxt(G.witness.cell)):'')}</small><ul>${wl.map(item).join('')}</ul></div></div>`;
+    if(wl.length&&G.witness)list+=`<div class="pc edpc wit">${polaroid(edWitP(G.witness),3)}<div><small>${_t('dc85',esc(cap(witT(G.witness.name))),G.witness.cell>=0?_t('ed.from',cellTxt(G.witness.cell)):'')}</small><ul>${wl.map(item).join('')}</ul></div></div>`;
     const hl=c.clues.map((x,ci)=>({x,ci})).filter(({x})=>x.t==='was'),al=c.clues.map((x,ci)=>({x,ci})).filter(({x})=>x.alibi);
     if(hl.length)list+=`<div class="pc edpc hrc"><div class="fx hr">22:00</div><div><small>${_t('dc86')}</small><ul>${hl.map(item).join('')}</ul></div></div>`;
     if(al.length)list+=`<div class="pc edpc alc"><div class="fx">⇄</div><div><small>${_t('dc87')}</small><ul>${al.map(item).join('')}</ul></div></div>`;
@@ -1729,7 +1760,7 @@ function edClueSheet(ci,o={}){const c=ED,N=c.N,edit=ci!=null&&c.clues[ci];G=edGa
   const objs=edObjs(c),vr=g.room[c.pos[0]],nmW=cap(hasW?g.weapon.name:'');
   const sel=(k,opts,val)=>`<select class="edin" data-k="${k}">${opts.map(([v,l])=>`<option value="${v}"${String(v)===String(val)?' selected':''}>${esc(l)}</option>`).join('')}</select>`;
   const yn=(a,b)=>`<div class="edseg sm" data-k="neg"><button class="tab${x.neg?'':' on'}" data-v="0">${a}</button><button class="tab${x.neg?' on':''}" data-v="1">${b}</button></div>`;
-  const roomsO=c.rooms.map((rm,R)=>[R,cap(rm.n[0]+' '+rm.n[1])]),objO=l=>l.map(o=>[o,cap(OB[o][0])]);
+  const roomsO=c.rooms.map((rm,R)=>[R,cap(rmDef(rm))]),objO=l=>l.map(o=>[o,cap(obNm(o))]);
   const whoO=()=>range(N).filter(q=>q!==x.p&&(x.p<N||q)).map(q=>[q,q?P[q].name:_t('dc45')]).concat(hasW&&x.p<N&&(x.t==='north'||x.t==='west')?[[N,nmW+' '+_t('dc114')+'']]:[]);
   const params=()=>{switch(x.t){
     case'room':return`<div class="edrow"><span>${_t('ed.habCap',H)}</span>${sel('R',roomsO,x.R)}</div>${yn(_t('dc115'),_t('dc116'))}`;
@@ -1750,7 +1781,7 @@ function edClueSheet(ci,o={}){const c=ED,N=c.N,edit=ci!=null&&c.clues[ci];G=edGa
     sheet(lie?(edit?_t('dc159'):_t('dc160')):edit?_t('dc81'):_t('dc162'),`<h3 class="sec">${_t('dc163')}</h3><div class="edchips ppl" id="ecP">${range(N).slice(1).map(q=>`<button class="edchip${q===x.p&&!wm?' on':''}" data-p="${q}"><span class="mi">${avatarSVG(P[q])}</span><b>${esc(P[q].tag)}</b>${q===M.liar?'<small>'+_t('ed.liar')+'</small>':''}</button>`).join('')}${hasW?`<button class="edchip${x.p===N?' on':''}" data-p="${N}"><span class="mi wp"><svg viewBox="0 0 60 60">${WICON[g.weapon.icon]||WICON.hoja}</svg></span><b>${_t('dc164')}</b></button>`:''}${hasWit?`<button class="edchip${wm?' on':''}" data-p="W"><span class="mi">${avatarSVG(edWitP(g.witness))}</span><b>${_t('dc165')}</b></button>`:''}<button class="edchip${x.p<0?' on':''}" data-p="-1"><b>${_t('dc166')}</b></button></div>
       ${x.p<0?'<p class="note">'+_t('dc167',H)+'</p>':x.p===N?`<p class="note">${_t('dc168',esc(g.weapon.name))}</p>`:''}
       ${isLiar?`<div class="edseg" id="ecL"><button class="tab${lie?'':' on'}" data-l="0">${_t('dc169')}</button><button class="tab${lie?' on':''}" data-l="1">${_t('dc170')}</button></div><p class="note">${_t('dc171',esc(P[x.p].name))}</p>`:''}
-      ${wm?`<p class="note">${_t('dc172',esc(cap(g.witness.name)),g.witness.g==='f'?'a':'o',cellTxt(g.witness.cell))}</p>
+      ${wm?`<p class="note">${_t('dc172',esc(cap(witT(g.witness.name))),g.witness.g==='f'?'a':'o',cellTxt(g.witness.cell))}</p>
       <h3 class="sec">${_t('dc173')}</h3><div class="edchips ppl" id="ecWq">${range(N).slice(1).map(q=>`<button class="edchip${q===x.p?' on':''}" data-q="${q}"><span class="mi">${avatarSVG(P[q])}</span><b>${esc(P[q].tag)}</b></button>`).join('')}</div>
       <h3 class="sec">${_t('dc174')}</h3><select class="edin" id="ecWk">${ED_WITK.map(([k,f])=>`<option value="${k}"${k===x.k?' selected':''}>${esc(f(H))}</option>`).join('')}</select>
       ${'nswe'.includes(x.k)?'':`<div class="edseg sm" id="ecWn"><button class="tab${x.neg?'':' on'}" data-v="0">${_t('dc175')}</button><button class="tab${x.neg?' on':''}" data-v="1">${_t('dc176')}</button></div>`}`:x.p<0?'':`<h3 class="sec">${_t('dc174')}</h3><select class="edin" id="ecT">${[...new Set(T.map(t=>t[2]))].map(gr=>`<optgroup label="${gr}">${T.filter(t=>t[2]===gr).map(([k,l])=>`<option value="${k}"${k===x.t?' selected':''}>${esc(l)}</option>`).join('')}</optgroup>`).join('')}</select>`}
@@ -1800,8 +1831,8 @@ const edM=c=>c.mech||{};
 // la solución completa: personas y, si hay arma, su casilla al final (como G.pos en una partida)
 const edSol=c=>{const W=edM(c).weapon;return W?c.pos.concat([W.cell]):c.pos.slice()};
 // texto corto de las mecánicas del caso: «arma (el candelabro), mentiroso (Ana)»
-const edMechTxt=c=>{const M=edM(c),L=[];if(M.weapon)L.push(`arma (${M.weapon.name})`);if(M.liar!=null&&c.ppl[M.liar-1])L.push(`mentiroso (${edPeople(c)[M.liar].name})`);if(M.wit)L.push(`testigo (${String(M.wit.name||'').trim()||'sin nombre'})`);if(M.ev)L.push(M.ev.length===1?_t('mc2'):`${_t('mc3',M.ev.length)}`);
-  if(M.alibi){const n=c.clues.filter(x=>x.alibi).length;L.push(n===1?'coartadas (1)':`coartadas (${n})`)}if(M.hora){const n=M.hora.at.filter((x,q)=>q>0&&x>=0).length;L.push(`${_t('mc4',n,n===1?'':'s')}`)}if(M.reloj)L.push(`${_t('mc5',clock(M.reloj.kiv||edKivDef(c.N)))}`);return L.join(', ')};
+const edMechTxt=c=>{const M=edM(c),L=[];if(M.weapon)L.push(_t('ed.mWeapon',wpnT(M.weapon.name)));if(M.liar!=null&&c.ppl[M.liar-1])L.push(_t('ed.mLiar',edPeople(c)[M.liar].name));if(M.wit)L.push(_t('ed.mWit',witT(String(M.wit.name||'').trim())||_t('ed.noName')));if(M.ev)L.push(M.ev.length===1?_t('mc2'):`${_t('mc3',M.ev.length)}`);
+  if(M.alibi){const n=c.clues.filter(x=>x.alibi).length;L.push(_t('ed.mAlibi',n))}if(M.hora){const n=M.hora.at.filter((x,q)=>q>0&&x>=0).length;L.push(`${_t('mc4',n,n===1?'':'s')}`)}if(M.reloj)L.push(`${_t('mc5',clock(M.reloj.kiv||edKivDef(c.N)))}`);return L.join(', ')};
 function edMechTidy(c){if(c.mech&&!c.mech.weapon&&c.mech.liar==null&&!c.mech.wit&&!c.mech.ev&&!c.mech.alibi&&!c.mech.hora&&!c.mech.reloj)delete c.mech}
 const edMurd=c=>{if(c.pos[0]<0)return-1;const vr=c.room[c.pos[0]],m=range(c.N).filter(p=>p&&c.pos[p]>=0&&c.room[c.pos[p]]===vr);return m.length===1?m[0]:-1};
 // casillas donde puede estar el arma: sala del cadáver, libres y pegadas al asesino (no en diagonal)
@@ -1963,7 +1994,7 @@ function edMecWitHTML(c){const M=edM(c),W=M.wit,N=c.N,H=edHab(c),tg=(k,on,l,d)=>
   h+=`<div class="edp" id="emWp"><button class="edav" id="emWa" title="${_t('mc115')}" aria-label="${_t('mc115')}">${avatarSVG(edWitP(W))}<i>🎲</i></button><div class="edpf">
     <input class="edin" id="emWname" value="${esc(W.name||'')}" maxlength="34" placeholder="${_t('mc117')}" aria-label="${_t('mc118')}">
     <div class="edseg sm" id="emWg"><button class="tab${W.g!=='f'?' on':''}" data-wg="m">${_t('mc119')}</button><button class="tab${W.g==='f'?' on':''}" data-wg="f">${_t('mc120')}</button></div></div></div>
-    <div class="edchips" id="emWs">${edWitNames(c).slice(0,8).map(([n,g])=>`<button class="edchip add" data-wn="${esc(n)}" data-wg2="${g}"><b>${esc(n)}</b></button>`).join('')}</div>
+    <div class="edchips" id="emWs">${edWitNames(c).slice(0,8).map(([n,g])=>`<button class="edchip add" data-wn="${esc(n)}" data-wg2="${g}"><b>${esc(witT(n))}</b></button>`).join('')}</div>
     <p class="note">${_t('mc121',esc(cap(W.name||'la doncella')))}</p>
     <h3 class="sec">${_t('mc22')}</h3><p class="tipb">${W.cell>=0?`${_t('mc23',esc(cap(W.name||'El testigo')))} <b>${cellTxt(W.cell)}</b>. `:''}${cells.length?`${_t('mc126',H)}`:`${_t('mc127',H)}`}</p>
     <div class="board edboard" id="emWB">${edBoardHTML(c,edSol(c),new Set(cells),'#1f8a4c')}</div>
@@ -2025,7 +2056,7 @@ function edEvAddSheet(p){const c=ED,M=edM(c),E=M.ev,P=edPeople(c);sheetStack=[];
 const ED_ALMAX=3;
 let edHour=0,edWho2=1;
 const edRadj=c=>{const N=c.N,a=c.rooms.map(()=>[]);for(let i=0;i<N*N;i++)if(c.mask[i]&&a[c.room[i]])for(const j of nbs(N,i))if(c.mask[j]&&c.room[j]!==c.room[i]&&!a[c.room[i]].includes(c.room[j]))a[c.room[i]].push(c.room[j]);return a};
-const edRmTxt=(c,R)=>c.rooms[R]?c.rooms[R].n[0]+' '+c.rooms[R].n[1]:'?';
+const edRmTxt=(c,R)=>c.rooms[R]?rmDef(c.rooms[R]):'?';
 const edKivDef=N=>Math.round(10*N+30);
 const edInn=c=>{const m=edMurd(c);return range(c.N).filter(p=>p>0&&p!==m)};
 const edSp=x=>x.t==='wit'||x.t==='ev'||x.t==='was'||x.alibi||x.t==='given';
@@ -2510,7 +2541,7 @@ function comWin(p){const s=Math.floor((Date.now()-S.t0)/1000),hh=S.hints+S.dd,co
   if(first)comPlayed(code,s,hh).catch(()=>{});
   const mine=COM&&COM.list.find(x=>x.code===code&&x.mio),vote=comSt().votes[code]||0;
   $('#mbox').innerHTML=`<h2>${_t('cm173')}</h2><p class="wcode"><button class="ccode" id="mCode" title="${_t('cm123')}">${code}</button><span id="mCodeOk"></span></p><div style="width:130px;margin:12px auto">${polaroid(G.people[p],1)}</div>
-  <p><b>${esc(G.people[p].name)}</b> ${_t('cm175',esc(G.victim),esc(roomTxt(G.room[G.pos[0]])),G.opts.relax?_t('cm176'):''+_t('cm177')+' '+fmt(s),hh?` ${_t('cm178',hh,hh>1?'s':'')}`:' '+_t('cm179')+'',G.opts.reloj?` ${_t('cm180')} ${_t('ed.pts',relojPts())}.`:'')}</p>${narrative()}
+  <p><b>${esc(G.people[p].name)}</b> ${gContr(_t('cm175',esc(vicT(G.victim)),esc(roomTxt(G.room[G.pos[0]])),G.opts.relax?_t('cm176'):''+_t('cm177')+' '+fmt(s),hh?` ${_t('cm178',hh,hh>1?'s':'')}`:' '+_t('cm179')+'',G.opts.reloj?` ${_t('cm180')} ${_t('ed.pts',relojPts())}.`:''))}</p>${narrative()}
   ${mine?'':`<div class="comwin"><b>${_t('cm181',esc(G.ctitle),esc(G.cau))}</b>${comStars(vote,'cwR')}<p class="note" id="cwRm">${vote?_t('cm182'):_t('cm183')}</p></div>`}
   <div class="tools"><button class="btn pri" id="mAgain">${_t('cm184')}</button><button class="btn" id="mFav">${comFav(code)?_t('cm185'):_t('cm132')}</button><button class="btn" id="mMenu">${_t('cm161')}</button></div>`;
   $('#modal').classList.add('open');$('#mbox').scrollTop=0;comBindStars('cwR',code,'#cwRm');

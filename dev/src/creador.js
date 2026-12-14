@@ -22,7 +22,7 @@ const edTag=n=>String(n||'').trim().replace(/^(el|la|los|las|don|doña|fray|sor)
 const edVTag=n=>{const w=edTag(n).split(/\s+/);return w[w.length-1]||'Víctima'};
 const edIni=n=>(edTag(n)[0]||'?').toUpperCase();
 const edLow=n=>String(n||'').trim().replace(/^(El|La|Los|Las|Don|Doña|Fray|Sor) /,m=>m.toLowerCase());
-const edPlace=c=>c.place||(c.out?(ED_OUT.find(x=>x[0]===c.bg)||ED_OUT[0])[2]:'la casa');
+const edPlace=c=>{if(c.place)return c.place;const P=nrP(),k=c.out?(ED_OUT.find(x=>x[0]===c.bg)||ED_OUT[0])[0]:'casa';return P?P.edPlace[k]:c.out?(ED_OUT.find(x=>x[0]===c.bg)||ED_OUT[0])[2]:'la casa'};
 function edAv(g,name,dress){const pk=a=>a[Math.floor(Math.random()*a.length)];const a={st:g==='f'?pk(['long','bun','bob']):pk(['short','beard','curly']),skin:pk(SKIN),hair:pk(HAIR),shirt:pk(SHIRT)};
   if(dress){SCEN.creador=SCEN.creador||{};const old=SCEN.creador.dress;SCEN.creador.dress=dress;edSeedRnd();a.o=dressFor('creador',name,g);SCEN.creador.dress=old}return a}
 /* ---------- del caso guardado al objeto de partida ---------- */
@@ -30,9 +30,9 @@ function edScen(c){const out=!!c.out,place=edPlace(c);
   SCEN.creador={custom:true,title:c.title.trim()||_t('cr45'),author:c.test?_t('cr46'):'',short:place,en:'en '+place,bg:out?c.bg:(c.bg||null),out,dress:c.dress||'',
     edge:out?OUT_EDGE('del mapa'):DEF_EDGE,edgeRule:out?OUT_RULE('del mapa'):'Una pared exterior es cualquier casilla en el borde del plano o junto a una casilla de fuera.',
     story:(dead,names)=>c.story.trim()||edStory(c,dead,names)};return SCEN.creador}
-function edStory(c,dead,names){return`Han encontrado ${dead}. ${cap(c.out?'en '+edPlace(c):'en '+edPlace(c))} estaban ${names}. Sitúa a cada uno en el plano a partir de las declaraciones y descubre quién ${c.vic.g==='f'?'la':'lo'} mató.`}
+function edStory(c,dead,names){const P=nrP();if(P)return P.edStory(dead,edPlace(c),names,c.vic.g);return`Han encontrado ${dead}. ${cap(c.out?'en '+edPlace(c):'en '+edPlace(c))} estaban ${names}. Sitúa a cada uno en el plano a partir de las declaraciones y descubre quién ${c.vic.g==='f'?'la':'lo'} mató.`}
 function edPeople(c){return eeTint([{name:'La víctima',low:'la víctima',tag:cap(edVTag(c.vic.name)),g:c.vic.g,color:'#ece6df',bg:'#bdb4ae',av:c.vic.av}]
-  .concat(c.ppl.map((x,k)=>({name:cap(x.name.trim()||'Sin nombre'),low:edLow(x.name)||'sin nombre',tag:cap(edTag(x.name)||'?'),g:x.g,ini:edIni(x.name),job:x.job.trim()||undefined,color:COLORS[k],bg:COLORS[k],av:x.av}))))}
+  .concat(c.ppl.map((x,k)=>({name:cap(x.name.trim()||_t('ed.noName')),low:edLow(x.name)||_t('ed.noName'),tag:cap(edTag(x.name)||'?'),g:x.g,ini:edIni(x.name),job:x.job.trim()||undefined,color:COLORS[k],bg:COLORS[k],av:x.av}))))}
 function edGame(c){const N=c.N,g={N,mask:c.mask.map(Boolean),room:c.room.slice(),rooms:c.rooms.map(r=>({th:r.th,n:r.n.slice(),...(r.tile?{tile:r.tile}:{})})),ov:{},hulls:[],doors:[],outT:c.outT?c.outT.slice():null,outO:c.outO?c.outO.slice():null,obj:c.obj.slice(),diff:'creador',scen:'creador',seed:c.seed||1,opts:{},custom:true};
   g.cells=range(N*N).filter(i=>g.mask[i]);g.people=edPeople(c);g.victim=c.vic.name.trim()||'la víctima';g.vg=c.vic.g;g.pos=c.pos.slice();
   g.radj=g.rooms.map(()=>[]);for(const i of g.cells)for(const j of nbs(N,i))if(g.mask[j]&&g.room[j]!==g.room[i]&&g.radj[g.room[i]]&&!g.radj[g.room[i]].includes(g.room[j]))g.radj[g.room[i]].push(g.room[j]);
@@ -51,9 +51,9 @@ function edBlank(N,out){edSeedRnd();const th=out?'claro':'salon',ppl=NAME_POOL(N
     vic:{name:v[0],g:v[2],av:null},ppl,pos:Array(N).fill(-1),clues:[],reserve:[],target:'medio',seed:edRand(),d:Date.now()};
   c.vic.av=edAv(c.vic.g,c.vic.name,'');c.ppl.forEach(x=>x.av=edAv(x.g,x.name,''));return c}
 function edFromGame(g,kind){const N=g.N,sc=g.scen?SCEN[g.scen]:null,out=!!(sc&&sc.out);
-  const c={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),v:1,est:store.get(THEME_K,'clasico'),title:sc?sc.title:_t('cr57'),story:'',place:sc?sc.short:'',N,out,bg:out?sc.bg:'',dress:sc&&sc.dress||'',
+  const c={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),v:1,est:store.get(THEME_K,'clasico'),title:sc?scTitle(g.scen):_t('cr57'),story:'',place:sc?scShort(g.scen):'',N,out,bg:out?sc.bg:'',dress:sc&&sc.dress||'',
     mask:g.mask.map(x=>x?1:0),room:g.room.slice(),rooms:g.rooms.map(r=>({th:r.th,n:r.n.slice()})),obj:g.obj.map(o=>o==='testigo'||o==='sangre'?null:o),
-    vic:{name:g.victim,g:g.vg,av:g.people[0].av},ppl:g.people.slice(1).map(x=>({name:x.name,g:x.g,job:x.job||'',av:x.av})),pos:g.pos.slice(0,N),
+    vic:{name:vicT(g.victim),g:g.vg,av:g.people[0].av},ppl:g.people.slice(1).map(x=>({name:pnT(x.name),g:x.g,job:jobT(x.job)||'',av:x.av})),pos:g.pos.slice(0,N),
     clues:g.clues.filter(x=>x.t!=='was'&&(g.witness||x.t!=='wit')).map(strip),reserve:(g.reserve||[]).filter(x=>x.t!=='was'&&x.t!=='ev'&&(g.witness||x.t!=='wit')).map(strip),target:CFG[kind]?kind:'medio',seed:g.seed,from:kind,d:Date.now()};
   if(!c.clues.some(x=>x.t==='given'))c.clues.unshift({t:'given',p:0,cell:c.pos[0]});
   // mecánicas que ya sabe hacer el creador: arma, mentiroso, testigo y pistas físicas
@@ -249,11 +249,11 @@ function edPlano(p){const c=ED,hh=!!edM(c).hora;if(!hh)edHour=0;
   p.querySelector('.edtools').onclick=e=>{const b=e.target.closest('[data-tool]');if(!b)return;edTool=b.dataset.tool;say('');edPlano(p)};
   const rs=d=>{const n=c.N+d;if(n<ED_MIN||n>ED_MAX)return;const go=()=>{edResize(n);edScreen()};if(c.clues.length>1)confirmBox(_t('cr186'),_t('cr187'),_t('cr188'),_t('cr133'),go);else go()};
   $('#edNm').onclick=()=>rs(-1);$('#edNp').onclick=()=>rs(1);
-  $('#edOut').onclick=e=>{const b=e.target.closest('[data-o]');if(!b)return;const o=b.dataset.o==='1';if(o===c.out)return;c.out=o;c.bg=o?'bosqueBg':'';if(c.place&&/^(la casa|el bosque|la aldea|la manzana|el puerto|el cementerio|la feria)$/.test(c.place))c.place='';edRecheck(true);edScreen()};
+  $('#edOut').onclick=e=>{const b=e.target.closest('[data-o]');if(!b)return;const o=b.dataset.o==='1';if(o===c.out)return;c.out=o;c.bg=o?'bosqueBg':'';if(c.place&&edDefPlaces().includes(c.place))c.place='';edRecheck(true);edScreen()};
   $('#edBg').onchange=e=>{c.bg=e.target.value;edSave();edDrawBoard()}}
 function edPanel(){const c=ED,p=$('#edPanel');if(!p)return;if(edHour&&edM(c).hora){edHoraPanel(p);return}
   if(edTool==='rooms'){p.innerHTML=`<p class="tipb">${_t('cr190',c.out?_t('cr191'):_t('cr192'))}</p>
-    <div class="edchips">${c.rooms.map((rm,R)=>{const n=c.room.filter((x,i)=>c.mask[i]&&x===R).length;return`<button class="edchip${R===edSel?' on':''}" data-r="${R}">${rm.tile&&TILES[rm.tile]?`<i class="tl">${pzIcon({k:'s',id:rm.tile})}</i>`:`<i style="background:linear-gradient(135deg,${THEMES[rm.th].c[0]} 50%,${THEMES[rm.th].c[1]} 50%)"></i>`}<b>${esc(rm.n[2])}</b><small>${n}</small></button>`}).join('')}<button class="edchip add" id="edRadd">+ ${_t('ed.newRoom')}</button></div>
+    <div class="edchips">${c.rooms.map((rm,R)=>{const n=c.room.filter((x,i)=>c.mask[i]&&x===R).length;return`<button class="edchip${R===edSel?' on':''}" data-r="${R}">${rm.tile&&TILES[rm.tile]?`<i class="tl">${pzIcon({k:'s',id:rm.tile})}</i>`:`<i style="background:linear-gradient(135deg,${THEMES[rm.th].c[0]} 50%,${THEMES[rm.th].c[1]} 50%)"></i>`}<b>${esc(rmShort(rm))}</b><small>${n}</small></button>`}).join('')}<button class="edchip add" id="edRadd">+ ${_t('ed.newRoom')}</button></div>
     <div class="tools"><button class="btn" id="edRed">${_t('cr193',esc(c.rooms[edSel].n[2]))}</button>${c.rooms.length>1?`<button class="btn" id="edRdel">${_t('cr125')}</button>`:''}</div>`;
     p.querySelector('.edchips').onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;const R=+b.dataset.r;if(R===edSel){edRoomSheet(R);return}edSel=R;edCleanRooms();edDrawBoard();edPanel()};
     $('#edRadd').onclick=()=>{const used=new Set(c.rooms.map(r=>r.th)),list=c.out?ED_OUTZ.filter(k=>!THEMES[k].wet):ED_HOUSE,th=list.find(k=>!used.has(k))||list[0];
@@ -263,8 +263,8 @@ function edPanel(){const c=ED,p=$('#edPanel');if(!p)return;if(edHour&&edM(c).hor
   else if(edTool==='obj'){const th=THEMES[c.rooms[edSel]?c.rooms[edSel].th:'salon'],sug=[...new Set((th.must||[]).concat(Object.keys(th.b||{}),Object.keys(th.s||{}),Object.keys(c.obj.reduce((a,o)=>(o&&(a[o]=1),a),{}))))].filter(o=>OB[o]&&o!=='testigo'&&o!=='sangre');
     const own=pzStore().mine.map(pzKey).filter(k=>OB[k]&&!sug.includes(k));const usedU=c.obj.filter((o,i,a)=>o&&o.startsWith('u_')&&a.indexOf(o)===i);for(const o of usedU){const j=sug.indexOf(o);if(j>=0)sug.splice(j,1)}sug.splice(0,0,...usedU);sug.push(...own.slice(0,6));
     if(!sug.includes(edObj))sug.unshift(edObj);
-    p.innerHTML=`<p class="tipb">${edErase?_t('cr200'):`${_t('cr201')} <b>${esc(OB[edObj][1])}</b> ${_t('cr202',OB[edObj][3]?_t('cr203'):_t('cr204'))}`}</p>
-    <div class="edobjs"><button class="edo${edErase?' on':''}" data-oe="1"><span class="ic">⌫</span><small>${_t('cr205')}</small></button>${sug.slice(0,20).map(o=>`<button class="edo${!edErase&&o===edObj?' on':''}" data-o="${o}" title="${esc(OB[o][0])}"><svg viewBox="0 0 60 60">${OB[o][4]}</svg><small>${esc(OB[o][0])}</small>${OB[o][3]?'<i class="st">'+_t('ed.walk')+'</i>':''}</button>`).join('')}<button class="edo more" id="edOall"><span class="ic">…</span><small>${_t('cr206')}</small></button><button class="edo more" id="edOpaint"><span class="ic">🎨</span><small>${_t('cr207')}</small></button></div>`;
+    p.innerHTML=`<p class="tipb">${edErase?_t('cr200'):`${_t('cr201')} <b>${esc(obA(edObj))}</b> ${_t('cr202',OB[edObj][3]?_t('cr203'):_t('cr204'))}`}</p>
+    <div class="edobjs"><button class="edo${edErase?' on':''}" data-oe="1"><span class="ic">⌫</span><small>${_t('cr205')}</small></button>${sug.slice(0,20).map(o=>`<button class="edo${!edErase&&o===edObj?' on':''}" data-o="${o}" title="${esc(obNm(o))}"><svg viewBox="0 0 60 60">${OB[o][4]}</svg><small>${esc(obNm(o))}</small>${OB[o][3]?'<i class="st">'+_t('ed.walk')+'</i>':''}</button>`).join('')}<button class="edo more" id="edOall"><span class="ic">…</span><small>${_t('cr206')}</small></button><button class="edo more" id="edOpaint"><span class="ic">🎨</span><small>${_t('cr207')}</small></button></div>`;
     p.querySelector('.edobjs').onclick=e=>{const b=e.target.closest('[data-o],[data-oe]');if(!b)return;if(b.dataset.oe){edErase=!edErase}else{edObj=b.dataset.o;edErase=false}edPanel()};
     $('#edOall').onclick=()=>edObjSheet();$('#edOpaint').onclick=()=>edPaintObj(null)}
   else if(edTool==='mask'){const own=[...new Set(pzStore().mine.filter(d=>d.k==='s').map(d=>d.id).concat((c.outT||[]).filter(k=>k&&k.startsWith('t:')).map(k=>k.slice(2))))].filter(id=>TILES[id]);
@@ -272,11 +272,11 @@ function edPanel(){const c=ED,p=$('#edPanel');if(!p)return;if(edHour&&edM(c).hor
     const blk=o=>OB[o]&&!OB[o][3],usedO=[...new Set((c.outO||[]).filter(o=>o&&blk(o)))],ownO=pzStore().mine.filter(d=>d.k==='m'&&!d.st).map(pzKey).filter(blk);
     const sugO=[...new Set(usedO.concat(edOutK&&edOutK.startsWith('o:')&&blk(edOutK.slice(2))?[edOutK.slice(2)]:[],ED_OUTOB.filter(blk),ownO.slice(0,6)))];
     const curO=edOutK&&edOutK.startsWith('o:')&&edOutK!=='o:-'?edOutK.slice(2):null;
-    const tip=!edOutK?_t('cr208'):edOutK==='-'?_t('cr209'):edOutK==='o:-'?_t('cr210'):curO?`${_t('cr211')} <b>${esc(OB[curO][0])}</b>${_t('cr212')}`:`${_t('cr213')} <b>${esc((OUT_CAT.find(x=>x[0]===edOutK)||[0,_t('cr214')])[1])}</b>.`;
+    const tip=!edOutK?_t('cr208'):edOutK==='-'?_t('cr209'):edOutK==='o:-'?_t('cr210'):curO?`${_t('cr211')} <b>${esc(obNm(curO))}</b>${_t('cr212')}`:`${_t('cr213')} <b>${esc((OUT_CAT.find(x=>x[0]===edOutK)||[0,_t('cr214')])[1])}</b>.`;
     p.innerHTML=`<p class="tipb">${tip}</p><h3 class="sec">${_t('cr215')}</h3>
     <div class="edobjs"><button class="edo${!edOutK?' on':''}" data-ok=""><span class="ic">✂</span><small>${_t('cr216')}</small></button><button class="edo${edOutK==='-'?' on':''}" data-ok="-"><span class="ic">↺</span><small>${_t('cr217')}</small></button>${OUT_CAT.map(([k,l])=>`<button class="edo${edOutK===k?' on':''}" data-ok="${k}">${sw(k)}<small>${l}</small></button>`).join('')}${own.map(id=>`<button class="edo${edOutK==='t:'+id?' on':''}" data-ok="t:${id}">${sw('t:'+id)}<small>${esc((pzGet(id)||{}).n||_t('cr218'))}</small></button>`).join('')}<button class="edo more" id="edOutPaint"><span class="ic">🎨</span><small>${_t('cr219')}</small></button></div>
     <h3 class="sec">${_t('cr220')}</h3>
-    <div class="edobjs"><button class="edo${edOutK==='o:-'?' on':''}" data-ok="o:-"><span class="ic">⌫</span><small>${_t('cr205')}</small></button>${sugO.map(o=>`<button class="edo${curO===o?' on':''}" data-ok="o:${o}" title="${esc(OB[o][0])}"><svg viewBox="0 0 60 60">${OB[o][4]}</svg><small>${esc(OB[o][0])}</small></button>`).join('')}<button class="edo more" id="edOutAll"><span class="ic">…</span><small>${_t('cr206')}</small></button><button class="edo more" id="edOutPaintO"><span class="ic">🎨</span><small>${_t('cr207')}</small></button></div>`;
+    <div class="edobjs"><button class="edo${edOutK==='o:-'?' on':''}" data-ok="o:-"><span class="ic">⌫</span><small>${_t('cr205')}</small></button>${sugO.map(o=>`<button class="edo${curO===o?' on':''}" data-ok="o:${o}" title="${esc(obNm(o))}"><svg viewBox="0 0 60 60">${OB[o][4]}</svg><small>${esc(obNm(o))}</small></button>`).join('')}<button class="edo more" id="edOutAll"><span class="ic">…</span><small>${_t('cr206')}</small></button><button class="edo more" id="edOutPaintO"><span class="ic">🎨</span><small>${_t('cr207')}</small></button></div>`;
     p.querySelectorAll('.edobjs').forEach(x=>x.onclick=e=>{const b=e.target.closest('[data-ok]');if(!b)return;edOutK=b.dataset.ok||null;edPanel()});
     const back=k=>{if(k)edOutK=k;edTab='plano';edTool='mask';edScreen()};
     $('#edOutPaint').onclick=()=>pzPaint(pzNew('s'),d=>back(d&&d.k==='s'&&d.id?'t:'+d.id:null));
@@ -322,11 +322,11 @@ function edRoomSheet(R){const c=ED,rm=c.rooms[R];sheetStack=[];
     if(!touched){$('#erA').value=THEMES[k].n[0];$('#erN').value=THEMES[k].n[1];$('#erL').value=THEMES[k].n[2]}else if($('#erL').value.trim()===old[2])$('#erL').value=THEMES[k].n[2];
     $('#mbox').querySelectorAll('[data-th]').forEach(x=>x.classList.toggle('on',x===b));upd();edDrawBoard()});
   $('#erOk').onclick=()=>{upd();closeSheet();edPlano($('#edPane'));edRecheck(true)}}
-function edObjSheet(pick){sheetStack=[];const all=Object.keys(OB).filter(o=>o!=='testigo'&&o!=='sangre'&&!o.startsWith('u_')).sort((a,b)=>OB[a][0].localeCompare(OB[b][0],'es'));
+function edObjSheet(pick){sheetStack=[];const all=Object.keys(OB).filter(o=>o!=='testigo'&&o!=='sangre'&&!o.startsWith('u_')).sort((a,b)=>obNm(a).localeCompare(obNm(b),'es'));
   const pzs=()=>{const t=pzStore(),ids=new Set(t.mine.concat((galCache||[]).map(d=>d.id)).concat(Object.keys(t.all)));return[...ids].map(id=>t.all[id]).filter(d=>d&&d.k==='m'&&OB[pzKey(d.id)]&&!(pick&&d.st))};
-  const card=o=>`<button data-ob="${o}" class="${o===edObj?'on':''}"><svg viewBox="0 0 60 60">${OB[o][4]}</svg><small>${esc(OB[o][0])}</small></button>`;
+  const card=o=>`<button data-ob="${o}" class="${o===edObj?'on':''}"><svg viewBox="0 0 60 60">${OB[o][4]}</svg><small>${esc(obNm(o))}</small></button>`;
   sheet(pick?_t('cr252'):_t('cr253'),`<input id="eoQ" class="edin" placeholder="${_t('cr254')}" autocomplete="off"><div class="tools"><button class="btn sm" id="eoPaint">${_t('cr255')}</button></div><div id="eoL">${''}</div>`);
-  const draw=q=>{q=(q||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');const f=all.filter(o=>!q||OB[o][0].toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').includes(q));
+  const draw=q=>{q=(q||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');const f=all.filter(o=>!q||obNm(o).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').includes(q));
     const nq=x=>x.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''),gp=pzs().filter(d=>!q||nq(d.n).includes(q)),gcard=d=>card(pzKey(d.id)).replace('</small>',`</small><i class="st">${d.st?_t('ed.walk'):_t('cr256')}</i>`);
     $('#eoL').innerHTML=`<h3 class="sec">${_t('cr257')}</h3>${gp.length?`<div class="edfl obj">${gp.map(gcard).join('')}</div>`:`<p class="note">${galBusy?_t('cr258'):galErr?_t('cr259'):_t('cr260')}</p>`}${pick?'':`<h3 class="sec">${_t('cr261')}</h3><div class="edfl obj">${f.filter(o=>OB[o][3]).map(card).join('')||'<p class="note">'+_t('cr260')+'</p>'}</div>`}<h3 class="sec">${_t('cr263')}</h3><div class="edfl obj">${f.filter(o=>!OB[o][3]).map(card).join('')||'<p class="note">'+_t('cr260')+'</p>'}</div>`};
   draw('');$('#eoQ').oninput=e=>draw(e.target.value);$('#eoPaint').onclick=()=>{closeSheet();if(pick)$('#edOutPaintO').click();else edPaintObj(null)};
@@ -352,16 +352,17 @@ function edGente(p){const c=ED,P=edPeople(c);
 function edHistoria(p){const c=ED;
   p.innerHTML=`<h3 class="sec">${_t('cr283')}</h3><input id="ehT" class="edin" value="${esc(c.title)}" maxlength="60" placeholder="${_t('cr284')}">
   <h3 class="sec">${_t('cr161')}</h3><p class="note">${_t('cr286')}</p>
-  <textarea id="ehS" class="edin ta" rows="7" maxlength="900" placeholder="${esc(edStory(c,'muert'+(c.vic.g==='f'?'a ':'o ')+edVicTo(c),listNames2(c)))}">${esc(c.story)}</textarea>
+  <textarea id="ehS" class="edin ta" rows="7" maxlength="900" placeholder="${esc(edStory(c,edDead(c),listNames2(c)))}">${esc(c.story)}</textarea>
   <div class="tools"><button class="btn" id="ehAuto">${_t('cr287')}</button></div>
   <h3 class="sec">${_t('cr288')}</h3><p class="note">${_t('cr289')}</p><div class="edseg wrap" id="ehE"><button class="tab${edStyleOk(c.est)?'':' on'}" data-est="">${_t('cr290')}</button>${ED_STYLES().map(k=>`<button class="tab${c.est===k?' on':''}" data-est="${k}">${esc(nbStyleName(k))}</button>`).join('')}</div>
   <h3 class="sec">${_t('cr291')}</h3><input id="ehP" class="edin" value="${esc(c.place)}" maxlength="30" placeholder="${esc(edPlace({...c,place:''}))}"><p class="note">${_t('cr292',esc(edPlace(c)))}</p>`;
   $('#ehT').oninput=e=>{c.title=e.target.value;const h=$('.edh1');if(h)h.textContent=c.title.trim()||_t('cr45');edRecheck()};
   $('#ehE').onclick=e=>{const b=e.target.closest('[data-est]');if(!b)return;c.est=b.dataset.est;edSave();const y=scrollY;edScreen();scrollTo(0,y)};
   $('#ehS').oninput=e=>{c.story=e.target.value;edRecheck()};$('#ehP').oninput=e=>{c.place=e.target.value.trim();edRecheck()};
-  $('#ehAuto').onclick=()=>{const t=$('#ehS');t.value=edStory(c,'muert'+(c.vic.g==='f'?'a ':'o ')+edVicTo(c),listNames2(c));c.story=t.value;t.focus();edRecheck()}}
+  $('#ehAuto').onclick=()=>{const t=$('#ehS');t.value=edStory(c,edDead(c),listNames2(c));c.story=t.value;t.focus();edRecheck()}}
+const edDead=c=>{const P=nrP();return P?P.dead(vicT(c.vic.name.trim())||P.victim,c.vic.g):'muert'+(c.vic.g==='f'?'a ':'o ')+edVicTo(c)};
 const edVicTo=c=>{const v=c.vic.name.trim()||'la víctima';return/^(el|la) /i.test(v)?v.replace(/^el /i,'al ').replace(/^la /i,'a la '):'a '+v};
-function listNames2(c){const n=edPeople(c).slice(1).map(p=>p.low);return n.slice(0,-1).join(', ')+' '+yE(n[n.length-1])+' '+n[n.length-1]}
+function listNames2(c){const P=nrP();if(P){const n=edPeople(c).slice(1).map(p=>p.low);return n.slice(0,-1).join(', ')+P.and(n[n.length-1])+n[n.length-1]}const n=edPeople(c).slice(1).map(p=>p.low);return n.slice(0,-1).join(', ')+' '+yE(n[n.length-1])+' '+n[n.length-1]}
 /* ---- pestaña Declaraciones ---- */
 /* (la pestaña Declaraciones está en declaraciones.js) */
 async function edAuto(keepAll){const c=ED;if(edBusy)return;const iss=edIssues(c).filter(x=>x[0]==='err');if(iss.length){say(iss[0][1],true);return}

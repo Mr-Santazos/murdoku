@@ -358,7 +358,7 @@ function comWin(p){const s=Math.floor((Date.now()-S.t0)/1000),hh=S.hints+S.dd,co
   if(first)comPlayed(code,s,hh).catch(()=>{});
   const mine=COM&&COM.list.find(x=>x.code===code&&x.mio),vote=comSt().votes[code]||0;
   $('#mbox').innerHTML=`<h2>${_t('cm173')}</h2><p class="wcode"><button class="ccode" id="mCode" title="${_t('cm123')}">${code}</button><span id="mCodeOk"></span></p><div style="width:130px;margin:12px auto">${polaroid(G.people[p],1)}</div>
-  <p><b>${esc(G.people[p].name)}</b> ${_t('cm175',esc(G.victim),esc(roomTxt(G.room[G.pos[0]])),G.opts.relax?_t('cm176'):''+_t('cm177')+' '+fmt(s),hh?` ${_t('cm178',hh,hh>1?'s':'')}`:' '+_t('cm179')+'',G.opts.reloj?` ${_t('cm180')} ${_t('ed.pts',relojPts())}.`:'')}</p>${narrative()}
+  <p><b>${esc(G.people[p].name)}</b> ${gContr(_t('cm175',esc(vicT(G.victim)),esc(roomTxt(G.room[G.pos[0]])),G.opts.relax?_t('cm176'):''+_t('cm177')+' '+fmt(s),hh?` ${_t('cm178',hh,hh>1?'s':'')}`:' '+_t('cm179')+'',G.opts.reloj?` ${_t('cm180')} ${_t('ed.pts',relojPts())}.`:''))}</p>${narrative()}
   ${mine?'':`<div class="comwin"><b>${_t('cm181',esc(G.ctitle),esc(G.cau))}</b>${comStars(vote,'cwR')}<p class="note" id="cwRm">${vote?_t('cm182'):_t('cm183')}</p></div>`}
   <div class="tools"><button class="btn pri" id="mAgain">${_t('cm184')}</button><button class="btn" id="mFav">${comFav(code)?_t('cm185'):_t('cm132')}</button><button class="btn" id="mMenu">${_t('cm161')}</button></div>`;
   $('#modal').classList.add('open');$('#mbox').scrollTop=0;comBindStars('cwR',code,'#cwRm');

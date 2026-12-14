@@ -58,7 +58,7 @@ u=sub1(r'^[ \t]*if\(!detName\(\)\)rkEnv\(\)\.then\([^\n]*$','',u,re.M)
 
 u+='\n'+P['sw']+'\n'
 assert 'Claude' not in u
-assert all('Claude' not in open('src/'+f).read() for f in ['i18n.js','textos.js'])
+assert all('Claude' not in open('src/'+f).read() for f in ['i18n.js','textos.js','generador_tr.js'])
 assert "const SHEETS_URL='"+U+"'" in u
 open('gh/ui_gh.js','w').write(u)  # copia construida, solo para consultarla
 
@@ -67,7 +67,7 @@ head=h[:h.index('<script id="eng">')]
 head=head.replace('</style>',P['css']+'\n</style>',1).replace('<link rel="artifact-thumbnail" href="thumb.png">','')
 head=sub1(r'<title>[^<]*</title>',lambda m:P['cabecera'],head)
 src=lambda f:open('src/'+f).read()
-out=head+'<script id="eng">\nconst range=n=>[...Array(n).keys()];\n'+src('ob_old.js')+src('ob_new.js')+src('engine.js')+src('data2.js')+src('diario.js')+'\n</script>\n<script>\n'+src('px.js')+src('render.js')+src('estilos.js')+'\n</script>\n<script>\n'+src('i18n.js')+src('textos.js')+u+'\n</script>\n</body>\n</html>\n'
+out=head+'<script id="eng">\nconst range=n=>[...Array(n).keys()];\n'+src('ob_old.js')+src('ob_new.js')+src('engine.js')+src('data2.js')+src('diario.js')+'\n</script>\n<script>\n'+src('px.js')+src('render.js')+src('estilos.js')+'\n</script>\n<script>\n'+src('i18n.js')+src('textos.js')+src('generador_tr.js')+u+'\n</script>\n</body>\n</html>\n'
 open('gh/index.html','w').write(out)
 for k,m in enumerate(re.findall(r'<script[^>]*>(.*?)</script>',out,re.S)):open(f'gh/c{k}.js','w').write(m)
 print('ok')

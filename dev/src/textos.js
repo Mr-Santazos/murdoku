@@ -594,7 +594,7 @@ c=>`<li><b>Salvataggio automatico:</b> puoi uscire quando vuoi; il caso non fini
   'acc.back':['Volver al plano','Back to the plan','Voltar para a planta','Torna alla pianta'],
   'win.share':[(d,w,c,h,f)=>`Murdoku · Caso del día ${d}\n${w}\nResuelto en ${c} · ${h} pista${h===1?'':'s'}${f?` · ${f} acusación${f>1?'es':''} fallida${f>1?'s':''}`:''}`,(d,w,c,h,f)=>`Murdoku · Daily case ${d}\n${w}\nSolved in ${c} · ${h} hint${h===1?'':'s'}${f?` · ${f} wrong accusation${f>1?'s':''}`:''}`,(d,w,c,h,f)=>`Murdoku · Caso do dia ${d}\n${w}\nResolvido em ${c} · ${h} dica${h===1?'':'s'}${f?` · ${f} acusaç${f>1?'ões erradas':'ão errada'}`:''}`,(d,w,c,h,f)=>`Murdoku · Caso del giorno ${d}\n${w}\nRisolto in ${c} · ${h} aiut${h===1?'o':'i'}${f?` · ${f} accus${f>1?'e sbagliate':'a sbagliata'}`:''}`],
   'win.title':['Caso cerrado','Case closed','Caso encerrado','Caso chiuso'],
-  'win.alone':[(n,v,p)=>`<b>${n}</b> estaba a solas con ${v} en ${p}.`,(n,v,p)=>`<b>${n}</b> was alone with ${v} in ${p}.`,(n,v,p)=>`<b>${n}</b> estava a sós com ${v} em ${p}.`,(n,v,p)=>`<b>${n}</b> era da solo con ${v} in ${p}.`],
+  'win.alone':[(n,v,p)=>`<b>${n}</b> estaba a solas con ${v} en ${p}.`,(n,v,p)=>`<b>${n}</b> was alone with ${v} in ${p}.`,(n,v,p)=>`<b>${n}</b> estava a sós com ${v} em ${p}.`,(n,v,p)=>`<b>${n}</b> era a tu per tu con ${v} in ${p}.`],
   'win.relax':['Resuelto sin prisas','Solved at your own pace','Resolvido sem pressa','Risolto senza fretta'],
   'win.nights':[x=>`Las tres noches te llevaron ${x}`,x=>`The three nights took you ${x}`,x=>`As três noites levaram ${x}`,x=>`Le tre notti ti hanno richiesto ${x}`],
   'win.in':[x=>`Resuelto en ${x}`,x=>`Solved in ${x}`,x=>`Resolvido em ${x}`,x=>`Risolto in ${x}`],
@@ -1657,6 +1657,12 @@ c=>`<li><b>Salvataggio automatico:</b> puoi uscire quando vuoi; il caso non fini
   'ed.amb':['ambiente','atmosphere','ambiente','atmosfera'],
   'ed.liar':['mentiroso','liar','mentiroso','bugiardo'],
   // ---- título de la pestaña ----
-  'doc.title':['Murdoku: ¿quién lo mató?','Murdoku: who did it?','Murdoku: quem matou?','Murdoku: chi è stato?']
+  'doc.title':['Murdoku: ¿quién lo mató?','Murdoku: who did it?','Murdoku: quem matou?','Murdoku: chi è stato?'],
+  // ---- mecánicas del caso en una línea (mecanicas.js, edMechTxt) ----
+  'ed.mWeapon':[a0=>`arma (${a0})`,a0=>`weapon (${a0})`,a0=>`arma (${a0})`,a0=>`arma (${a0})`],
+  'ed.mLiar':[a0=>`mentiroso (${a0})`,a0=>`liar (${a0})`,a0=>`mentiroso (${a0})`,a0=>`bugiardo (${a0})`],
+  'ed.mWit':[a0=>`testigo (${a0})`,a0=>`witness (${a0})`,a0=>`testemunha (${a0})`,a0=>`testimone (${a0})`],
+  'ed.noName':['sin nombre','no name','sem nome','senza nome'],
+  'ed.mAlibi':[a0=>`coartadas (${a0})`,a0=>`alibis (${a0})`,a0=>`álibis (${a0})`,a0=>`alibi (${a0})`]
 });
 i18nTitle();
