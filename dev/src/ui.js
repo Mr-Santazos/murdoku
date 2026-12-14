@@ -5,7 +5,7 @@ const store={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v??
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
 // textos con un lugar dentro («en la cocina»): contracciones en portugués e italiano
-const esContr=s=>s.replace(/\b(de|a) el /g,(m,w)=>w==='de'?'del ':'al '),tc=(...a)=>LANG==='es'?esContr(t(...a)):gContr(t(...a));
+const esContr=s=>s.replace(/\b(de|a) el /g,(m,w)=>w==='de'?'del ':'al '),tc=(...a)=>LANG==='es'?esContr(t(...a)):gContr(t(...a),LANG);
 const WI=()=>G.weapon?G.N:-1;
 const nm=(p,c)=>p===WI()?(c?cap(wpnT(G.weapon.name)):wpnT(G.weapon.name)):pnT(c?G.people[p].name:G.people[p].low);
 const roomTxt=R=>rmDef(G.rooms[R]); // «la cocina», en el idioma actual (generador_tr.js)
@@ -16,7 +16,7 @@ const yE=n=>/^(i|hi)(?![aeiouáéó])/i.test(n)?'e':'y';
 const PLUR={'mesa de billar':'mesas de billar','caja fuerte':'cajas fuertes','globo terráqueo':'globos terráqueos','mesita de noche':'mesitas de noche','reloj de pie':'relojes de pie','barra de bar':'barras de bar','cuadro de mandos':'cuadros de mandos','banco de trabajo':'bancos de trabajo','rollo de cuerda':'rollos de cuerda','mesa de macetas':'mesas de macetas','mesa de muestras':'mesas de muestras','mesa de juego':'mesas de juego','salvavidas':'salvavidas'};
 function plural(w){if(PLUR[w])return PLUR[w];if(/í$/.test(w))return w+'es';if(/[aeiouáéó]$/.test(w))return w+'s';const nb=/[ns]$/.test(w)?w.replace(/[áéíóú](?=[^aeiouáéíóú]*$)/,m=>({á:'a',é:'e',í:'i',ó:'o',ú:'u'})[m]):w;return nb+'es'}
 function txt(c){if(c.tx)return c.tx; // redacción propia del autor (creador de casos); la lógica sigue en los demás campos
-  if(LANG!=='es')return gContr(txtTr(c,{G,nm,WI,cellTxt,colL,out:isOut(G)})); // otros idiomas: generador_tr.js
+  if(CL()!=='es')return gContr(txtTr(c,{G,nm,WI,cellTxt,colL,out:isOut(G)})); // otros idiomas: generador_tr.js
   return txt0(c).replace(/\b(de|a) el /g,(m,w)=>w==='de'?'del ':'al ')}
 function txt0(c){const n=c.p>=0?nm(c.p,true):'',ng=c.neg,sc=G.scen?SCEN[G.scen]:null;switch(c.t){
   case'room':return`${n} ${ng?'no ':''}estaba en ${roomTxt(c.R)}.`;
@@ -407,7 +407,7 @@ function statsScreen(){
 }
 
 /* ---------- inicio ---------- */
-function start(){{const own=store.get(THEME_K,'clasico');if(window.MTHEME&&window.MTHEME!==own)applyTheme(own)}
+function start(){GLANG=null;{const own=store.get(THEME_K,'clasico');if(window.MTHEME&&window.MTHEME!==own)applyTheme(own)}
   S=null;G=null;clearInterval(window.__mt);closeSheet();tutEnd();
   const demo=generate('facil',20261129),st=loadStats(),di=dailyInfo(),done=st.daily[di.key],n=st.solved.length,sv=getSave(),nb=store.get(BOOK_K,[]).length;
   const contHTML=(()=>{if(!sv)return'';const tot=sv.S.place.length,put=sv.S.place.filter(i=>i>=0).length;
@@ -602,7 +602,7 @@ function outStoryTr(dead){const P=nrP(),h=k=>(Math.imul(G.seed+k*7919,2654435761
   const I=amorOn(G)?P.AMOR.intro:P.intro[G.scen],C=amorOn(G)?P.AMOR.close:P.close[G.scen];
   return P.outStory(I[h(1)%I.length],dead,C[h(2)%C.length],P.en[G.scen],list,G.vg)}
 function listNames(){const P=nrP();if(P){const n=G.people.slice(1).map(p=>pnT(p.low));return n.slice(0,-1).join(', ')+P.and(n[n.length-1])+n[n.length-1]}const n=G.people.slice(1).map(p=>p.low);return n.slice(0,-1).join(', ')+' '+yE(n[n.length-1])+' '+n[n.length-1]}
-function layout(){
+function layout(){GLANG=G&&G.lang||null;
   
   const cfg=CFG[G.diff],present=[...new Set(G.obj.filter(o=>o&&o!=='testigo'))],sc=G.scen?SCEN[G.scen]:null;
   const leg=f=>present.filter(f).map(o=>`<span><svg viewBox="0 0 60 60">${OB[o][4]}</svg>${esc(obNm(o))}</span>`).join('');

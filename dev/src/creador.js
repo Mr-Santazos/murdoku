@@ -46,12 +46,12 @@ function edGame(c){const N=c.N,g={N,mask:c.mask.map(Boolean),room:c.room.slice()
   edScen(c);return g}
 /* ---------- casos nuevos ---------- */
 function edBlank(N,out){edSeedRnd();const th=out?'claro':'salon',ppl=NAME_POOL(N-1).map(([n,g])=>({name:n,g,job:'',av:null})),v=pick(VICTIMS);
-  const c={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),v:1,est:store.get(THEME_K,'clasico'),title:'',story:'',place:'',N,out:!!out,bg:out?'bosqueBg':'',dress:'',
+  const c={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),v:1,lg:LANG,est:store.get(THEME_K,'clasico'),title:'',story:'',place:'',N,out:!!out,bg:out?'bosqueBg':'',dress:'',
     mask:Array(N*N).fill(1),room:Array(N*N).fill(0),rooms:[{th,n:THEMES[th].n.slice()}],obj:Array(N*N).fill(null),
-    vic:{name:v[0],g:v[2],av:null},ppl,pos:Array(N).fill(-1),clues:[],reserve:[],target:'medio',seed:edRand(),d:Date.now()};
+    vic:{name:vicT(v[0]),g:v[2],av:null},ppl,pos:Array(N).fill(-1),clues:[],reserve:[],target:'medio',seed:edRand(),d:Date.now()};
   c.vic.av=edAv(c.vic.g,c.vic.name,'');c.ppl.forEach(x=>x.av=edAv(x.g,x.name,''));return c}
 function edFromGame(g,kind){const N=g.N,sc=g.scen?SCEN[g.scen]:null,out=!!(sc&&sc.out);
-  const c={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),v:1,est:store.get(THEME_K,'clasico'),title:sc?scTitle(g.scen):_t('cr57'),story:'',place:sc?scShort(g.scen):'',N,out,bg:out?sc.bg:'',dress:sc&&sc.dress||'',
+  const c={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),v:1,lg:LANG,est:store.get(THEME_K,'clasico'),title:sc?scTitle(g.scen):_t('cr57'),story:'',place:sc?scShort(g.scen):'',N,out,bg:out?sc.bg:'',dress:sc&&sc.dress||'',
     mask:g.mask.map(x=>x?1:0),room:g.room.slice(),rooms:g.rooms.map(r=>({th:r.th,n:r.n.slice()})),obj:g.obj.map(o=>o==='testigo'||o==='sangre'?null:o),
     vic:{name:vicT(g.victim),g:g.vg,av:g.people[0].av},ppl:g.people.slice(1).map(x=>({name:pnT(x.name),g:x.g,job:jobT(x.job)||'',av:x.av})),pos:g.pos.slice(0,N),
     clues:g.clues.filter(x=>x.t!=='was'&&(g.witness||x.t!=='wit')).map(strip),reserve:(g.reserve||[]).filter(x=>x.t!=='was'&&x.t!=='ev'&&(g.witness||x.t!=='wit')).map(strip),target:CFG[kind]?kind:'medio',seed:g.seed,from:kind,d:Date.now()};
@@ -171,7 +171,7 @@ function edBindBoard(){const b=$('#edBoard');if(!b)return;
 const ED_STYLES=()=>[...THEMES_UI.map(t=>t[0]),...DAILY_STYLES.filter(k=>!THEMES_UI.some(t=>t[0]===k))];
 const edStyleOk=k=>typeof k==='string'&&ED_STYLES().includes(k);
 function edStyle(){const own=store.get(THEME_K,'clasico'),t=ED&&edStyleOk(ED.est)?ED.est:own;if(window.MTHEME!==t)applyTheme(t,t===own)}
-function creadorHome(){S=null;G=null;clearInterval(window.__mt);ED=null;closeSheet();{const own=store.get(THEME_K,'clasico');if(window.MTHEME!==own)applyTheme(own)}const L=edLoad().list;
+function creadorHome(){S=null;G=null;GLANG=null;clearInterval(window.__mt);ED=null;closeSheet();{const own=store.get(THEME_K,'clasico');if(window.MTHEME!==own)applyTheme(own)}const L=edLoad().list;
   $('#app').innerHTML=`<div class="top"><div><h1>${_t('cr109')}</h1><div class="case">${_t('cr110')}</div></div><button class="btn" id="edHome">${_t('cr111')}</button></div>
   <div class="menu edmenu"><button class="hm" id="edNew"><b>${_t('cr112')}</b><span>${_t('cr113')}</span></button>
   <button class="hm" id="edGen"><b>${_t('cr114')}</b><span>${_t('cr115')}</span></button>
@@ -222,7 +222,7 @@ function edOpen(c){ED=c;c.amb=c.amb||[];pzEnsure(c);edTab='plano';edTool='rooms'
   edCheck();edSave();edScreen();scrollTo(0,0)}
 function edBack(){if(!ED){creadorHome();return}G=null;S=null;edTab='probar';edScreen();scrollTo(0,0)}
 const ED_TABS=i18nLive(()=>([['plano',_t('cr159')],['gente',_t('cr160')],['historia',_t('cr161')],['mec',_t('cr162')],['decl',_t('cr163')],['probar',_t('cr164')]]));
-function edScreen(){const c=ED;edStyle();
+function edScreen(){const c=ED;GLANG=c.lg||'es';edStyle();
   $('#app').innerHTML=`<div class="top"><div><h1 class="edh1">${esc(c.title.trim()||_t('cr45'))}</h1><div class="case">${_t('cr166',c.N,c.N,c.out?'exterior':'interior')}</div></div><button class="btn" id="edExit">${_t('cr167')}</button></div>
   <nav class="edtabs" role="tablist">${ED_TABS.map(([k,l])=>`<button class="tab${k===edTab?' on':''}" data-et="${k}" role="tab" aria-selected="${k===edTab}">${l}</button>`).join('')}</nav><div class="edsticky" id="edStW">${edStatusHTML()}</div>
   <div id="edPane"></div><div class="status" id="status" role="status"></div>`;
@@ -302,11 +302,11 @@ function edResize(N){const c=ED,N0=c.N,m=[],r=[],o=[];
   else c.ppl=c.ppl.slice(0,N-1);
   Object.assign(c,{N,mask:m,room:r,obj:o,clues:[],reserve:[]});edWho=Math.min(edWho,N-1);edCleanRooms();edRecheck(true)}
 function edRoomSheet(R){const c=ED,rm=c.rooms[R];sheetStack=[];
-  const grp=(t,ks)=>`<h3 class="sec">${t}</h3><div class="edfl">${ks.map(k=>{const T=THEMES[k];return`<button class="${k===rm.th?'on':''}" data-th="${k}"><svg viewBox="0 0 60 60"><defs>${patDef('edsw'+k,T.f,T.c)}</defs><rect width="60" height="60" fill="url(#edsw${k})"/></svg><small>${esc(T.n[2])}</small></button>`}).join('')}</div>`;
+  const grp=(t,ks)=>`<h3 class="sec">${t}</h3><div class="edfl">${ks.map(k=>{const T=THEMES[k];return`<button class="${k===rm.th?'on':''}" data-th="${k}"><svg viewBox="0 0 60 60"><defs>${patDef('edsw'+k,T.f,T.c)}</defs><rect width="60" height="60" fill="url(#edsw${k})"/></svg><small>${esc(thN(k)[2])}</small></button>`}).join('')}</div>`;
   const others=Object.keys(THEMES).filter(k=>!ED_HOUSE.includes(k)&&!ED_OUTZ.includes(k));
-  sheet(c.out?_t('cr234'):_t('cr235'),`<div class="edrow"><span>${_t('cr236')}</span><select id="erA" class="edin sm">${['el','la','los','las'].map(a=>`<option${a===rm.n[0]?' selected':''}>${a}</option>`).join('')}</select><input id="erN" class="edin" value="${esc(rm.n[1])}" maxlength="28" placeholder="biblioteca"></div>
-    <div class="edrow"><span>${_t('cr237')}</span><input id="erL" class="edin" value="${esc(rm.n[2])}" maxlength="18" placeholder="${_t('cr238')}"></div>
-    <p class="note">${_t('cr239',esc(rm.n[0]+' '+rm.n[1]))}</p>
+  sheet(c.out?_t('cr234'):_t('cr235'),`<div class="edrow"><span>${_t('cr236')}</span><select id="erA" class="edin sm"${artOpts().length<2?' hidden':''}>${artOpts().map(a=>`<option${a===rmShow(rm)[0]?' selected':''}>${a}</option>`).join('')}</select><input id="erN" class="edin" value="${esc(rmShow(rm)[1])}" maxlength="28" placeholder="${esc(thN('biblioteca')[1])}"></div>
+    <div class="edrow"><span>${_t('cr237')}</span><input id="erL" class="edin" value="${esc(rmShow(rm)[2])}" maxlength="18" placeholder="${_t('cr238')}"></div>
+    <p class="note">${_t('cr239',esc(rmDef(rm)))}</p>
     <p>${_t('cr240',c.out?' '+_t('cr241')+'':'')}</p>
     ${c.out?grp(_t('cr242'),ED_OUTZ)+grp(_t('cr243'),ED_HOUSE):grp(_t('cr243'),ED_HOUSE)+grp(_t('cr242'),ED_OUTZ)}${grp(_t('cr246'),others)}
     <h3 class="sec">${_t('cr247')}</h3><p class="note">${_t('cr248')}</p><div class="edfl" id="erTl"></div>
@@ -317,9 +317,9 @@ function edRoomSheet(R){const c=ED,rm=c.rooms[R];sheetStack=[];
   tiles();galLoad().then(()=>{if($('#erTl'))tiles()});
   $('#erTl').onclick=e=>{const b=e.target.closest('[data-tl]');if(!b)return;if(b.dataset.tl)rm.tile=b.dataset.tl;else delete rm.tile;tiles();edDrawBoard()};
   $('#erTp').onclick=()=>{closeSheet();pzPaint(pzNew('s'),d=>{if(d&&d.k==='s')rm.tile=d.id;edScreen();edRoomSheet(R)})};
-  const upd=()=>{rm.n=[$('#erA').value,$('#erN').value.trim()||THEMES[rm.th].n[1],$('#erL').value.trim()||cap($('#erN').value.trim())||THEMES[rm.th].n[2]]};
-  $('#mbox').querySelectorAll('[data-th]').forEach(b=>b.onclick=()=>{const old=THEMES[rm.th].n,k=b.dataset.th,touched=$('#erN').value.trim()!==old[1];rm.th=k;
-    if(!touched){$('#erA').value=THEMES[k].n[0];$('#erN').value=THEMES[k].n[1];$('#erL').value=THEMES[k].n[2]}else if($('#erL').value.trim()===old[2])$('#erL').value=THEMES[k].n[2];
+  const upd=()=>{const d=thN(rm.th);rm.n=rmStore(rm.th,$('#erA').value,$('#erN').value.trim()||d[1],$('#erL').value.trim()||cap($('#erN').value.trim())||d[2])};
+  $('#mbox').querySelectorAll('[data-th]').forEach(b=>b.onclick=()=>{const old=thN(rm.th),k=b.dataset.th,touched=$('#erN').value.trim()!==old[1];rm.th=k;const nw=thN(k);
+    if(!touched){$('#erA').value=nw[0];$('#erN').value=nw[1];$('#erL').value=nw[2]}else if($('#erL').value.trim()===old[2])$('#erL').value=nw[2];
     $('#mbox').querySelectorAll('[data-th]').forEach(x=>x.classList.toggle('on',x===b));upd();edDrawBoard()});
   $('#erOk').onclick=()=>{upd();closeSheet();edPlano($('#edPane'));edRecheck(true)}}
 function edObjSheet(pick){sheetStack=[];const all=Object.keys(OB).filter(o=>o!=='testigo'&&o!=='sangre'&&!o.startsWith('u_')).sort((a,b)=>obNm(a).localeCompare(obNm(b),'es'));
@@ -355,10 +355,11 @@ function edHistoria(p){const c=ED;
   <textarea id="ehS" class="edin ta" rows="7" maxlength="900" placeholder="${esc(edStory(c,edDead(c),listNames2(c)))}">${esc(c.story)}</textarea>
   <div class="tools"><button class="btn" id="ehAuto">${_t('cr287')}</button></div>
   <h3 class="sec">${_t('cr288')}</h3><p class="note">${_t('cr289')}</p><div class="edseg wrap" id="ehE"><button class="tab${edStyleOk(c.est)?'':' on'}" data-est="">${_t('cr290')}</button>${ED_STYLES().map(k=>`<button class="tab${c.est===k?' on':''}" data-est="${k}">${esc(nbStyleName(k))}</button>`).join('')}</div>
+  <h3 class="sec">${_t('ed.lgT')}</h3><select id="ehL" class="edin">${LANGS.map(([k,n])=>`<option value="${k}"${(c.lg||'es')===k?' selected':''}>${esc(n)}</option>`).join('')}</select><p class="note">${_t('ed.lgN')}</p>
   <h3 class="sec">${_t('cr291')}</h3><input id="ehP" class="edin" value="${esc(c.place)}" maxlength="30" placeholder="${esc(edPlace({...c,place:''}))}"><p class="note">${_t('cr292',esc(edPlace(c)))}</p>`;
   $('#ehT').oninput=e=>{c.title=e.target.value;const h=$('.edh1');if(h)h.textContent=c.title.trim()||_t('cr45');edRecheck()};
   $('#ehE').onclick=e=>{const b=e.target.closest('[data-est]');if(!b)return;c.est=b.dataset.est;edSave();const y=scrollY;edScreen();scrollTo(0,y)};
-  $('#ehS').oninput=e=>{c.story=e.target.value;edRecheck()};$('#ehP').oninput=e=>{c.place=e.target.value.trim();edRecheck()};
+  $('#ehS').oninput=e=>{c.story=e.target.value;edRecheck()};$('#ehL').onchange=e=>{c.lg=e.target.value;GLANG=c.lg;edSave();const y=scrollY;edScreen();scrollTo(0,y)};$('#ehP').oninput=e=>{c.place=e.target.value.trim();edRecheck()};
   $('#ehAuto').onclick=()=>{const t=$('#ehS');t.value=edStory(c,edDead(c),listNames2(c));c.story=t.value;t.focus();edRecheck()}}
 const edDead=c=>{const P=nrP();return P?P.dead(vicT(c.vic.name.trim())||P.victim,c.vic.g):'muert'+(c.vic.g==='f'?'a ':'o ')+edVicTo(c)};
 const edVicTo=c=>{const v=c.vic.name.trim()||'la víctima';return/^(el|la) /i.test(v)?v.replace(/^el /i,'al ').replace(/^la /i,'a la '):'a '+v};
@@ -396,7 +397,7 @@ function edProbar(p){const c=ED,r=edChk||edCheck(),ok=r.state==='ok';
   <div class="board edprev">${edBoardHTML(c,edSol(c))}</div><p class="democap">${_t('cr322')}</p><div id="edPub">${comPubHTML(c)}</div>`;
   $('#edPlay').onclick=edPlay;comPubBind()}
 function edPlay(){const c=ED;edSave();c.test=true;const g=edGame(c);delete c.test;
-  g.test=true;g.opts={...g.opts};g.theme=window.MTHEME;g.forceTheme=edStyleOk(c.est)?c.est:null;g.code='';g.reserve=g.reserve.filter(x=>holds(g,x,g.pos)&&!g.clues.some(y=>JSON.stringify(y)===JSON.stringify(x)));
+  g.test=true;g.lang=c.lg||'es';g.opts={...g.opts};g.theme=window.MTHEME;g.forceTheme=edStyleOk(c.est)?c.est:null;g.code='';g.reserve=g.reserve.filter(x=>holds(g,x,g.pos)&&!g.clues.some(y=>JSON.stringify(y)===JSON.stringify(x)));
   G=g;const N=G.N;S={place:Array(N+(G.weapon?1:0)).fill(-1),marks:new Set(),notes:new Map(),struck:new Set(),hist:[],cell:-1,hints:0,dd:0,wrong:0,t0:Date.now(),done:false,flag:-1,dead:[],paused:true};
   S.place[0]=G.pos[0];layout();clearInterval(window.__mt);window.__mt=setInterval(tick,1000);scrollTo(0,0)}
 function edWin(p){const s=Math.floor((Date.now()-S.t0)/1000),h=S.hints+S.dd;if(ED){ED.tw=comSig(ED);edSave()}

@@ -1,7 +1,7 @@
 // Despublicar un caso propio (GitHub): sigue en «Tus casos», quien lo tenía en favoritos lo conserva y al volver a publicarlo recupera su código.
 const p=require('/tmp/pp/node_modules/puppeteer-core'),W=ms=>new Promise(r=>setTimeout(r,ms));
 const S=require('/tmp/pp/gas.js')('/home/claude/murdoku/dev/gh/Codigo.gs'),PF=process.argv[2]||'d';
-(async()=>{const b=await p.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--allow-file-access-from-files']});
+(async()=>{const b=await p.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--lang=es-ES','--allow-file-access-from-files']});
 const errs=[];
 async function player(name){const ctx=await b.createBrowserContext();const pg=await ctx.newPage();
   await pg.setViewport({width:400,height:860,deviceScaleFactor:2,isMobile:true});

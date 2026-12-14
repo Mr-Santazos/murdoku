@@ -14,10 +14,13 @@ const ok=(m,c)=>{console.log((c?'✓ ':'✗ ')+m);if(!c)process.exitCode=1};
  const opts=async pg=>{await pg.click('.hmenu [data-go="opts"]');await W(400)};
  const title=pg=>pg.textContent('#mbox .shh h2');
  for(const[name,file,theme]of[['claude','file://'+REPO+'/dev/murdoku.html','clasico'],['github','file://'+REPO+'/index.html','acuarela']]){
-  // navegador en inglés: el inglés todavía no está completo, así que sigue en español
-  {const{pg,ctx}=await page(file,{locale:'en-US',theme});
-   ok(name+': navegador en inglés → español (en no está completo)',await pg.evaluate(()=>langNow()==='es'&&document.documentElement.lang==='es'));
-   ok(name+': detección cuando el inglés esté completo',await pg.evaluate(()=>{LANGS[1][2]=1;const r=langDetect();LANGS[1][2]=0;return r==='en'}));
+  // navegador en alemán (idioma que no está): español. Desde la entrega 4 los cuatro idiomas están completos y se detectan
+  {const{pg,ctx}=await page(file,{locale:'de-DE',theme});ok(name+': navegador en alemán → español',await pg.evaluate(()=>langNow()==='es'));await ctx.close()}
+  for(const[loc,l]of[['pt-BR','pt'],['it-IT','it']]){const{pg,ctx}=await page(file,{locale:loc,theme});ok(name+': navegador '+loc+' → '+l,await pg.evaluate(l=>langNow()===l,l));await ctx.close()}
+  {const{pg,ctx}=await page(file,{locale:'en-US',theme,lang:'es'});
+   ok(name+': idioma elegido (español) manda sobre el del navegador',await pg.evaluate(()=>langNow()==='es'&&document.documentElement.lang==='es'));
+   ok(name+': sin idioma elegido, navegador en inglés → inglés',await pg.evaluate(()=>langDetect()==='en'));
+   ok(name+': sin aviso de traducción en curso',await pg.evaluate(()=>LANGS.every(x=>x[2]===1)));
    await opts(pg);ok(name+': Opciones en español',await title(pg)==='Opciones');
    await pg.click('#mbox [data-go="lang"]');await W(400);ok(name+': hoja Idioma',await title(pg)==='Idioma'&&(await pg.$$('#mbox [data-lang]')).length===4);
    ok(name+': los cuatro se pueden elegir',await pg.evaluate(()=>[...document.querySelectorAll('#mbox [data-lang]')].every(b=>!b.disabled)));

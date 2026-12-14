@@ -171,13 +171,13 @@ function edMecWitHTML(c){const M=edM(c),W=M.wit,N=c.N,H=edHab(c),tg=(k,on,l,d)=>
   let h=`<div class="menu edmec">${tg('wit',!!W,_t('mc113'),_t('mc114'))}</div>`;
   if(!W)return h;const cells=edWitCells(c),nw=c.clues.filter(x=>x.t==='wit').length;
   h+=`<div class="edp" id="emWp"><button class="edav" id="emWa" title="${_t('mc115')}" aria-label="${_t('mc115')}">${avatarSVG(edWitP(W))}<i>🎲</i></button><div class="edpf">
-    <input class="edin" id="emWname" value="${esc(W.name||'')}" maxlength="34" placeholder="${_t('mc117')}" aria-label="${_t('mc118')}">
+    <input class="edin" id="emWname" value="${esc(witT(W.name||''))}" maxlength="34" placeholder="${_t('mc117')}" aria-label="${_t('mc118')}">
     <div class="edseg sm" id="emWg"><button class="tab${W.g!=='f'?' on':''}" data-wg="m">${_t('mc119')}</button><button class="tab${W.g==='f'?' on':''}" data-wg="f">${_t('mc120')}</button></div></div></div>
     <div class="edchips" id="emWs">${edWitNames(c).slice(0,8).map(([n,g])=>`<button class="edchip add" data-wn="${esc(n)}" data-wg2="${g}"><b>${esc(witT(n))}</b></button>`).join('')}</div>
-    <p class="note">${_t('mc121',esc(cap(W.name||'la doncella')))}</p>
-    <h3 class="sec">${_t('mc22')}</h3><p class="tipb">${W.cell>=0?`${_t('mc23',esc(cap(W.name||'El testigo')))} <b>${cellTxt(W.cell)}</b>. `:''}${cells.length?`${_t('mc126',H)}`:`${_t('mc127',H)}`}</p>
+    <p class="note">${_t('mc121',esc(cap(witT(W.name||'la doncella'))))}</p>
+    <h3 class="sec">${_t('mc22')}</h3><p class="tipb">${W.cell>=0?`${_t('mc23',esc(cap(witT(W.name)||_t('mc.wit0'))))} <b>${cellTxt(W.cell)}</b>. `:''}${cells.length?`${_t('mc126',H)}`:`${_t('mc127',H)}`}</p>
     <div class="board edboard" id="emWB">${edBoardHTML(c,edSol(c),new Set(cells),'#1f8a4c')}</div>
-    <p class="note">${_t('mc128',nw?`${_t('mc129',esc(cap(W.name||'El testigo')),nw,nw>1?'es':'')}`:_t('mc131'),H)}</p>
+    <p class="note">${_t('mc128',nw?`${_t('mc129',esc(cap(witT(W.name)||_t('mc.wit0'))),nw,nw>1?'es':'')}`:_t('mc131'),H)}</p>
     <div class="tools"><button class="btn pri" id="emWw" ${W.cell>=0?'':'disabled'}>${_t('mc132')}</button></div>`;
   return h}
 function edMecWitBind(p,c){const M=edM(c),W=M.wit,re=()=>{edRecheck(true);edMec(p)};if(!W)return;
@@ -357,6 +357,6 @@ function edMecE6Bind(p,c){const M=edM(c),re=()=>{edRecheck(true);edMec(p)};
 function edAlibiSheet(p){const c=ED,P=edPeople(c),have=new Set(c.clues.filter(x=>x.alibi).map(x=>Math.min(x.p,x.q)+'-'+Math.max(x.p,x.q)));sheetStack=[];
   const L=edAlibiPairs(c).filter(([a,b])=>!have.has(a+'-'+b));
   sheet(_t('mc248'),`<p>${_t('mc249',edHab(c))}</p>
-    <div class="hm edadd">${L.length?L.map(([a,b])=>`<button data-al="${a}-${b}"><span class="mi">${avatarSVG(P[a])}</span><b>${esc(P[a].tag)}${_t('ed.and')}${esc(P[b].tag)}</b><small>${_t('ed.in',esc(edRmTxt(c,c.room[c.pos[a]])))}</small></button>`).join(''):`<p class="note">${_t('mc250',edHab(c))}</p>`}</div>
+    <div class="hm edadd">${L.length?L.map(([a,b])=>`<button data-al="${a}-${b}"><span class="mi">${avatarSVG(P[a])}</span><b>${esc(P[a].tag)}${_t('ed.and')}${esc(P[b].tag)}</b><small>${esc(c.rooms[c.room[c.pos[a]]]?rmIn(c.rooms[c.room[c.pos[a]]]):'?')}</small></button>`).join(''):`<p class="note">${_t('mc250',edHab(c))}</p>`}</div>
     <div class="tools"><button class="btn" data-close>${_t('mc50')}</button></div>`);
   $('#mbox').querySelectorAll('[data-al]').forEach(b=>b.onclick=()=>{const[a,q]=b.dataset.al.split('-').map(Number);c.clues.push({t:'same',p:a,q,neg:false,alibi:1,m:1});closeSheet();edRecheck(true);edMec(p);say(`${_t('mc252',P[a].low,P[q].low)}`)})}

@@ -3,7 +3,7 @@
 // Bruno puede seguir jugando el favorito (con aviso), el otro ya no; al quitarlo de favoritos se avisa.
 const p=require('/tmp/pp/node_modules/puppeteer-core'),W=ms=>new Promise(r=>setTimeout(r,ms));
 const S=require('/tmp/pp/gas.js')(process.env.GS||'/home/claude/murdoku/dev/gh/Codigo.gs'),PF=process.argv[2]||'f';
-(async()=>{const b=await p.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--allow-file-access-from-files']});
+(async()=>{const b=await p.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--lang=es-ES','--allow-file-access-from-files']});
 const errs=[];
 async function player(name){const ctx=await b.createBrowserContext();const pg=await ctx.newPage();
   await pg.setViewport({width:400,height:860,deviceScaleFactor:2,isMobile:true});

@@ -1,5 +1,5 @@
 const p=require('/tmp/pp/node_modules/puppeteer-core');const W=ms=>new Promise(r=>setTimeout(r,ms));
-(async()=>{const b=await p.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox'],protocolTimeout:300000});const pg=await b.newPage();await pg.setViewport({width:400,height:860,deviceScaleFactor:2});
+(async()=>{const b=await p.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--lang=es-ES'],protocolTimeout:300000});const pg=await b.newPage();await pg.setViewport({width:400,height:860,deviceScaleFactor:2});
 const errs=[];pg.on('pageerror',e=>errs.push(e.message));const DB={};const calls=[];
 await pg.setRequestInterception(true);pg.on('request',r=>{if(r.url().includes('script.google.com')){const q=JSON.parse(r.postData()||'{}');calls.push(q.a+':'+(q.col||''));let res={ok:true};
   if(q.a==='put'){DB[q.col+'/'+q.doc]={doc:q.doc,data:q.data};res={ok:true,doc:DB[q.col+'/'+q.doc]}}else if(q.a==='get'){res={ok:true,doc:DB[q.col+'/'+q.doc]||null}}else if(q.a==='list'){res={ok:true,docs:[]}}

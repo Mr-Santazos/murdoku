@@ -98,6 +98,17 @@ Lo que añade la versión 5 (fallos y sugerencias, 14-12-2026):
   puede borrar cuando ya tengas la 5 (los que hubiera en ella se quedan
   también en "eventos").
 
+Lo que añade la versión 6 (idiomas, 14-12-2026):
+- "casos publicados": columna nueva "idioma" (es, en, pt o it), el idioma
+  en que se creó cada caso. Se añade sola.
+- El filtro de palabras suma, a la lista común, las palabras del idioma del
+  caso (portugués e italiano). La pestaña "palabras" vale para todos.
+- Pasos para actualizar: los mismos de siempre. La URL no cambia y no pide
+  permisos nuevos. Al abrir la URL /exec debe decir "v":6.
+- No es urgente: con la versión 5 el juego ya guarda y muestra el idioma de
+  cada caso y aplica el filtro de cada idioma al publicar; la 6 solo añade
+  la columna en la hoja y la misma revisión en el servidor.
+
 
 PASO 2 · Publicar en GitHub Pages
 ---------------------------------

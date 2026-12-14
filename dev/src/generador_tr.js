@@ -299,39 +299,49 @@ GTR.it.nr={
  victim:'la vittima'
 };
 /* ----- ayudas: nombres en el idioma actual (en español devuelven lo de siempre) ----- */
-const gL=()=>LANG!=='es'&&GTR[LANG]?GTR[LANG]:null;
+// idioma de los textos del caso: el del jugador, salvo en los casos de la comunidad y del creador (GLANG = idioma del caso)
+let GLANG=null;const CL=()=>GLANG||LANG;
+const gL=()=>CL()!=='es'&&GTR[CL()]?GTR[CL()]:null;
 const G_VOW=/^[aeiouáéíóúàèìòùâêôãõh]/i,G_ITZ=/^(s[^aeiouàèìòù]|z|gn|ps|pn|x|y)/i;
 const gEnA=w=>(/^(a|e|i|o|u)/i.test(w)&&!/^(uni|eu|one)/i.test(w)?'an ':'a ')+w;
 // objeto: {sg, pl, g, many (se nombra en plural)}; null si no hay traducción (piezas propias, español)
-function obT(o){const L=gL();if(!L||!OB[o])return null;const e=L.ob[o];if(!e)return null;
-  const esMany=/^un(o|a)s /.test(OB[o][1]);const g=e[2]||(esMany?'mp':'m');return{sg:e[0],pl:e[1],g:g[0],many:LANG==='en'?((GTR.pt.ob[o]||[])[2]||'').length>1:g.length>1}}
+function obT(o){const L=gL();if(!L||!OB[o])return null;const e=L.ob[o];if(!e)return/^u_/.test(o)?obPz(OB[o]):null;
+  const esMany=/^un(o|a)s /.test(OB[o][1]);const g=e[2]||(esMany?'mp':'m');return{sg:e[0],pl:e[1],g:g[0],many:CL()==='en'?((GTR.pt.ob[o]||[])[2]||'').length>1:g.length>1}}
 function obNm(o){const x=obT(o);return x?(x.many?x.pl:x.sg):OB[o]?OB[o][0]:o}
 function obA(o){const x=obT(o);if(!x)return OB[o][1];
-  if(o==='agua')return{en:'the water',pt:'a água',it:'l’acqua'}[LANG];
-  if(LANG==='en')return x.many?'some '+x.pl:gEnA(x.sg);
-  if(LANG==='pt')return x.many?(x.g==='f'?'umas ':'uns ')+x.pl:(x.g==='f'?'uma ':'um ')+x.sg;
+  if(o==='agua')return{en:'the water',pt:'a água',it:'l’acqua'}[CL()];return gA(x)}
+function gA(x){
+  if(CL()==='en')return x.many?'some '+x.pl:gEnA(x.sg);
+  if(CL()==='pt')return x.many?(x.g==='f'?'umas ':'uns ')+x.pl:(x.g==='f'?'uma ':'um ')+x.sg;
   if(x.many)return(x.g==='f'?'delle ':G_ITZ.test(x.pl)||G_VOW.test(x.pl)?'degli ':'dei ')+x.pl;
   return x.g==='f'?(G_VOW.test(x.sg)?'un’':'una ')+x.sg:(G_ITZ.test(x.sg)?'uno ':'un ')+x.sg}
 function obNo(o){const x=obT(o);if(!x)return OB[o][2];
-  if(o==='agua')return obA(o);
-  if(LANG==='en')return'any '+(x.many?x.pl:x.sg);
-  if(LANG==='pt')return(x.g==='f'?'nenhuma ':'nenhum ')+x.sg;
+  if(o==='agua')return obA(o);return gNo(x)}
+function gNo(x){
+  if(CL()==='en')return'any '+(x.many?x.pl:x.sg);
+  if(CL()==='pt')return(x.g==='f'?'nenhuma ':'nenhum ')+x.sg;
   return x.g==='f'?(G_VOW.test(x.sg)?'nessun’':'nessuna ')+x.sg:(G_ITZ.test(x.sg)?'nessuno ':'nessun ')+x.sg}
+// piezas pintadas por los autores: su nombre se queda como lo escribieron; el artículo español (un/una/unos/unas) da el género y el número
+function obPz(ob){const m=String(ob[1]).match(/^(un|una|unos|unas) /);if(!m)return null;const f=m[1][2]==='a'||m[1]==='una',many=m[1].length>3;
+  return{sg:String(ob[2]).replace(/^ningun[oa]? |^ningún /,''),pl:ob[0],g:f?'f':'m',many}}
 // sala o zona {th, n:[artículo, nombre, rótulo]} → {art, nm, sh} en el idioma actual
 function rmT(rm){const L=gL(),T=rm&&THEMES[rm.th];
-  const x=L&&rm&&G_RMX[LANG][rm.n[1]];if(x)return LANG==='en'?{art:'the',nm:x[0],sh:x[1]}:{art:x[0],nm:x[1],sh:x[2]};
-  if(L&&T&&L.rm[rm.th]&&rm.n[1]!==T.n[1]&&!/ \d+$/.test(rm.n[1].slice(T.n[1].length)))return{art:rm.n[0],nm:rm.n[1],sh:rm.n[2],es:1};
+  const x=L&&rm&&G_RMX[CL()][rm.n[1]];if(x)return CL()==='en'?{art:'the',nm:x[0],sh:x[1]}:{art:x[0],nm:x[1],sh:x[2]};
+  if(L&&T&&L.rm[rm.th]&&rm.n[1]!==T.n[1]&&!/ \d+$/.test(rm.n[1].slice(T.n[1].length)))return{art:G_ART(rm.n[0]),nm:rm.n[1],sh:rm.n[2],es:1};
   if(L&&T&&L.rm[rm.th]&&rm.n[0]===T.n[0]&&(rm.n[1]===T.n[1]||rm.n[1].startsWith(T.n[1]+' '))){
     const e=L.rm[rm.th],num=rm.n[1].slice(T.n[1].length);
-    return LANG==='en'?{art:'the',nm:e[0]+num,sh:e[1]+num}:{art:e[0],nm:e[1]+num,sh:e[2]+num}}
-  return{art:rm.n[0],nm:rm.n[1],sh:rm.n[2],es:1}}
+    return CL()==='en'?{art:'the',nm:e[0]+num,sh:e[1]+num}:{art:e[0],nm:e[1]+num,sh:e[2]+num}}
+  return{art:G_ART(rm.n[0]),nm:rm.n[1],sh:rm.n[2],es:1}}
+// artículo español de una sala con nombre propio, en el idioma de los textos (los casos creados en otro idioma ya lo traen en el suyo)
+const G_ARTM={el:{en:'the',pt:'o',it:'il'},la:{en:'the',pt:'a',it:'la'},los:{en:'the',pt:'os',it:'i'},las:{en:'the',pt:'as',it:'le'}};
+const G_ART=a=>CL()!=='es'&&G_ARTM[a]?G_ARTM[a][CL()]:a;
 const rmShort=rm=>rmT(rm).sh;
 // «la cocina», «the kitchen», «a cozinha», «la cucina»
 function rmDef(rm){const r=rmT(rm);return r.art==='l’'?r.art+r.nm:r.art+' '+r.nm}
 // «en la cocina» en cada idioma (con las contracciones de portugués e italiano)
-function rmIn(rm){const r=rmT(rm);if(r.es&&LANG!=='es')return(LANG==='en'?'in ':LANG==='pt'?'em ':'in ')+r.art+' '+r.nm;
-  if(LANG==='en')return(G_EN_ON.has(rm.th)&&!r.es?'on the ':'in the ')+r.nm;if(LANG==='pt')return'n'+r.art+' '+r.nm;
-  if(LANG==='it')return({il:'nel ',lo:'nello ',la:'nella ','l’':'nell’',i:'nei ',gli:'negli ',le:'nelle '}[r.art]||'in ')+r.nm;
+function rmIn(rm){const r=rmT(rm);
+  if(CL()==='en')return(G_EN_ON.has(rm.th)&&!r.es?'on the ':'in the ')+r.nm;if(CL()==='pt')return(['o','a','os','as'].includes(r.art)?'n'+r.art:'em '+r.art)+' '+r.nm;
+  if(CL()==='it')return({il:'nel ',lo:'nello ',la:'nella ','l’':'nell’',i:'nei ',gli:'negli ',le:'nelle '}[r.art]||'in '+r.art+' ')+r.nm;
   return'en '+r.art+' '+r.nm}
 const G_EN_ON=new Set(['paseo','puente','terraza','terrazaP','balcon','escenario','muelle','paseoM','ala','umbria','escalinata','escaleraM']);
 const wpnT=n=>{const L=gL();return L&&L.weap[n]||n};
@@ -343,7 +353,7 @@ function edgeT(scen){const L=gL(),sc=scen&&SCEN[scen];if(!L)return sc?[sc.edge[0
   return L.edge._def}
 const G_NUM={en:['','one','two','three','four','five','six'],pt:['','um','dois','três','quatro','cinco','seis'],it:['','uno','due','tre','quattro','cinque','sei']};
 /* ----- declaraciones en inglés, portugués e italiano (txt0 en ui.js es la española) ----- */
-function txtTr(c,K){const{G,nm,WI,cellTxt,colL}=K,out=K.out,L=LANG,P=G.people,n=c.p>=0?nm(c.p,true):'',ng=c.neg;
+function txtTr(c,K){const{G,nm,WI,cellTxt,colL}=K,out=K.out,L=CL(),P=G.people,n=c.p>=0?nm(c.p,true):'',ng=c.neg;
   const q=x=>nm(x),rm=R=>G.rooms[R],tr=G.scen==='tren';
   const hab={en:out?'zone':'room',pt:out?'zona':'cômodo',it:out?'zona':'stanza'}[L];
   const sameHab={en:'the same '+hab,pt:out?'a mesma zona':'o mesmo cômodo',it:'la stessa '+hab}[L];
@@ -427,17 +437,17 @@ function txtTr(c,K){const{G,nm,WI,cellTxt,colL}=K,out=K.out,L=LANG,P=G.people,n=
   return''}
 // contracciones de preposición y artículo cuando un nombre con artículo va detrás («di il conte» → «del conte»)
 const G_IT_ART={il:['del','al','dal','nel','sul'],lo:['dello','allo','dallo','nello','sullo'],la:['della','alla','dalla','nella','sulla'],'l’':['dell’','all’','dall’','nell’','sull’'],i:['dei','ai','dai','nei','sui'],gli:['degli','agli','dagli','negli','sugli'],le:['delle','alle','dalle','nelle','sulle']};
-function gContr(s){if(LANG==='pt')return s.replace(/\b(de|em) (o|a|os|as) /g,(m,p,a)=>(p==='de'?'d':'n')+a+' ');
-  if(LANG==='it')return s.replace(/\b(di|a|da|in|su) (il|lo|la|i|gli|le) /g,(m,p,a)=>G_IT_ART[a][['di','a','da','in','su'].indexOf(p)]+' ').replace(/\b(di|a|da|in|su) l’/g,(m,p)=>G_IT_ART['l’'][['di','a','da','in','su'].indexOf(p)]);
+function gContr(s,L=CL()){if(L==='pt')return s.replace(/\b(de|em) (o|a|os|as) /g,(m,p,a)=>(p==='de'?'d':'n')+a+' ');
+  if(L==='it')return s.replace(/\b(di|a|da|in|su) (il|lo|la|i|gli|le) /g,(m,p,a)=>G_IT_ART[a][['di','a','da','in','su'].indexOf(p)]+' ').replace(/\b(di|a|da|in|su) l’/g,(m,p)=>G_IT_ART['l’'][['di','a','da','in','su'].indexOf(p)]);
   return s}
 const G_cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
 // nombres genéricos de personas del motor («La víctima»); los nombres propios no se traducen
 const G_PN={'La víctima':{en:'The victim',pt:'A vítima',it:'La vittima'},'la víctima':{en:'the victim',pt:'a vítima',it:'la vittima'}};
-function pnT(s){if(LANG==='es'||!s)return s;if(G_PN[s])return G_PN[s][LANG];
+function pnT(s){if(CL()==='es'||!s)return s;if(G_PN[s])return G_PN[s][CL()];
   let m=s.match(/^(el|la|El|La) ([a-záéíóúñ]+) (.+)$/);
-  if(m&&G_TIT[m[2]]){let w=G_TIT[m[2]][{en:0,pt:1,it:2}[LANG]];if(m[2]==='prestamista'&&m[1].toLowerCase()==='la')w={en:'the moneylender',pt:'a agiota',it:'l’usuraia'}[LANG];
+  if(m&&G_TIT[m[2]]){let w=G_TIT[m[2]][{en:0,pt:1,it:2}[CL()]];if(m[2]==='prestamista'&&m[1].toLowerCase()==='la')w={en:'the moneylender',pt:'a agiota',it:'l’usuraia'}[CL()];
     if(m[1]==='El'||m[1]==='La')w=G_cap(w);return w+' '+m[3]}
-  m=s.match(/^(fray|Fray) (.+)$/);if(m)return(m[1]==='Fray'||LANG==='en'?G_FRAY[LANG]:G_FRAY[LANG].toLowerCase())+' '+m[2];
+  m=s.match(/^(fray|Fray) (.+)$/);if(m)return(m[1]==='Fray'||CL()==='en'?G_FRAY[CL()]:G_FRAY[CL()].toLowerCase())+' '+m[2];
   return s}
 // salas con nombre propio del motor (alas y cabinas del avión)
 const G_RMX={en:{'ala izquierda':['left wing','Left wing'],'ala derecha':['right wing','Right wing'],'cabina delantera':['front cabin','Front cabin'],'cabina trasera':['rear cabin','Rear cabin']},
@@ -461,3 +471,16 @@ const jobBare=j=>{if(!j)return j;const P=nrP(),x=P&&P.jobs[j];if(!x)return j.rep
 const gx=(s,g)=>s.replace(/\{(\w*)\|(\w*)\}/g,(m,a,b)=>g==='f'?b:a);
 // lugar por defecto del creador (en cualquier idioma) para poder cambiarlo al pasar de interior a exterior
 const edDefPlaces=()=>['la casa','el bosque','la aldea','la manzana','el puerto','el cementerio','la feria'].concat(...['en','pt','it'].map(l=>Object.values(GTR[l].nr.edPlace)));
+// creador en el idioma del caso: artículos posibles, nombre de un tipo de sala y nombre que se guarda
+const G_ARTS={es:['el','la','los','las'],en:['the'],pt:['o','a','os','as'],it:['il','lo','la','l’','i','gli','le']};
+const artOpts=()=>G_ARTS[CL()]||G_ARTS.es;
+const thN=k=>{const T=THEMES[k],L=gL(),e=L&&L.rm[k];if(!e)return T.n.slice();return CL()==='en'?['the',e[0],e[1]]:[e[0],e[1],e[2]]};
+const rmShow=rm=>{const r=rmT(rm);return[r.art,r.nm,r.sh]};
+// si el autor deja el nombre del tipo de sala, se guarda el español (así se traduce solo); si no, lo que escribió
+const rmStore=(th,a,n,l)=>{const d=thN(th);return a===d[0]&&n===d[1]&&l===d[2]?THEMES[th].n.slice():[a,n,l]};
+// filtro de palabras: lista común (español e inglés) más la del idioma del caso
+const COM_BAD_LG={pt:['porra','caralh*','buceta*','merda*','putaria','foder','fodase','foda','fodas','fodid*','viado*','arrombad*','cacete','piroca*','xoxota*','punheta*','vagabunda*','escrot*','cuzao*','boquete*','vadia*','retardad*'],
+  it:['cazz*','fottut*','fottere','fottiti','fanculo','vaffanculo','merda*','stronz*','puttan*','troia','troie','minchi*','coglion*','figa','fighe','frocio','froci','ricchion*','bocchin*','pompin*','scopare','scopata','scopate','porcodio','diocane','negro','negri','terron*','zoccol*','mignott*']};
+// pintor de piezas: artículos en el idioma (se guardan como el español, que da género y número) y ejemplo de declaración
+const pzArts=()=>({en:[['un','a'],['unos','some']],pt:[['un','um'],['una','uma'],['unos','uns'],['unas','umas']],it:[['un','un/uno'],['una','una'],['unos','dei/degli'],['unas','delle']]})[CL()]||[['un','un'],['una','una'],['unos','unos'],['unas','unas']];
+const pzArtSame=(a,b)=>(a.length>3)===(String(b).length>3);

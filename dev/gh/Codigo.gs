@@ -1,5 +1,5 @@
 /**
- * MURDOKU · Servidor de datos en Google Sheets (versión 5: genérica + casos de la comunidad + fallos y sugerencias)
+ * MURDOKU · Servidor de datos en Google Sheets (versión 6: genérica + casos de la comunidad + fallos y sugerencias + idiomas)
  * ------------------------------------------------------------------
  * Pega este código en Extensiones > Apps Script de tu hoja y publícalo como
  * aplicación web (lee INSTRUCCIONES.txt). Está pensado para NO tener que
@@ -20,7 +20,9 @@
  *                      "borrado por su autor": fecha en que el autor lo despublicó (el caso se queda en
  *                      "datos" con publico = "borrado"; solo lo ven su autor y quien lo tenga en favoritos).
  *   piezas publicadas  los muebles y suelos pintados por los autores. "si" en "retirada" la retira.
- *   palabras           (opcional) palabras prohibidas además de las de serie, una por fila en la columna A.
+ *                      "idioma": en qué idioma se creó el caso (es, en, pt, it).
+ *   palabras           (opcional) palabras prohibidas además de las de serie, una por fila en la columna A
+ *                      (valen para todos los idiomas).
  *   reportes           los fallos y sugerencias que mandan los jugadores desde Opciones: fecha, id, detective,
  *                      tipo, mensaje y datos del dispositivo. Solo los ves tú: el juego no puede leerlos.
  *                      La columna "estado" es para ti (por ejemplo "visto" o "hecho").
@@ -38,7 +40,7 @@
  * Los documentos privados (public:false) solo los ve su dueño.
  */
 
-const VERSION = 5;
+const VERSION = 6;
 const LIM = {
   json: 45000,          // caracteres por documento o evento (una celda admite 50.000)
   list: 500,            // máximo de resultados por consulta
@@ -53,7 +55,7 @@ const H = {
   datos: ['col', 'doc', 'dueño', 'publico', 'json', 'creado', 'actualizado'],
   eventos: ['col', 'ref', 'jugador', 'json', 'fecha'],
   resultados: ['fecha del caso', 'detective', 'tiempo (s)', 'pistas', 'acusaciones fallidas', 'puntos (s)', 'enviado'],
-  'casos publicados': ['código', 'título', 'autor', 'dificultad', 'tamaño', 'valoración', 'votos', 'partidas', 'publicado', 'actualizado', 'retirado', 'borrado por su autor'],
+  'casos publicados': ['código', 'título', 'autor', 'dificultad', 'tamaño', 'valoración', 'votos', 'partidas', 'publicado', 'actualizado', 'retirado', 'borrado por su autor', 'idioma'],
   'piezas publicadas': ['id', 'tipo', 'nombre', 'autor', 'subida', 'retirada'],
   palabras: ['palabra'],
   reportes: ['fecha', 'id', 'detective', 'tipo', 'mensaje', 'estilo', 'idioma', 'navegador', 'estado']
@@ -101,7 +103,7 @@ const REGLAS = {
       if (!COD_CASO.test(ctx.doc)) throw 'doc';
       if (retirados_().has(ctx.doc)) throw 'retirado';
       if (!data || typeof data !== 'object' || !data.c || typeof data.c !== 'object') throw 'datos';
-      if (malas_(textosCaso_(data))) throw 'palabras';
+      if (malas_(textosCaso_(data), data.lg)) throw 'palabras';
       ctx.despues = () => vistaCaso_(ctx.doc, data, prev ? prev.created : Date.now());
       return { data, public: true };
     }
@@ -377,7 +379,7 @@ function comunidad_(ctx) {
       const d = aDoc_(v[i]);
       if (!d.public || ret.has(d.doc) || !d.data) continue;
       const e = d.data;
-      casos.push({ code: d.doc, t: e.t, au: e.au, lv: e.lv, N: e.N, out: e.out, n: e.n, d: e.d || d.created, m: e.m, mio: !!ctx.id && d.owner === ctx.id });
+      casos.push({ code: d.doc, lg: e.lg, t: e.t, au: e.au, lv: e.lv, N: e.N, out: e.out, n: e.n, d: e.d || d.created, m: e.m, mio: !!ctx.id && d.owner === ctx.id });
     }
   }
   casos.forEach(c => { const x = V[c.code] || []; c.votos = x.length; c.media = x.length ? x.reduce((a, b) => a + b, 0) / x.length : 0; c.partidas = P[c.code] || 0; });
@@ -392,12 +394,15 @@ function fila_(nombre, id) {
 function vistaCaso_(code, e, creado) {
   const { sh, n, f } = fila_('casos publicados', code);
   const fila = [code, String(e.t || ''), String(e.au || ''), NIVELES[(Number(e.lv) || 2) - 1] || '', (e.N || '?') + '×' + (e.N || '?') + (e.out ? ' exterior' : ' interior'),
-    f ? f[5] : '', f ? f[6] : 0, f ? f[7] : 0, f ? f[8] : new Date(creado), new Date(), f ? f[10] : '', ''];
+    f ? f[5] : '', f ? f[6] : 0, f ? f[7] : 0, f ? f[8] : new Date(creado), new Date(), f ? f[10] : '', '', IDIOMAS[e.lg] ? e.lg : 'es'];
   cabBorrado_(sh);
   if (n > 0) sh.getRange(n, 1, 1, fila.length).setValues([fila]); else sh.appendRow(fila);
 }
 // las hojas de la versión 3 no tienen la columna "borrado por su autor": se añade al usarla
-function cabBorrado_(sh) { if (!sh.getRange(1, 12, 1, 1).getValues()[0][0]) sh.getRange(1, 12).setValue('borrado por su autor').setFontWeight('bold'); }
+function cabBorrado_(sh) {
+  if (!sh.getRange(1, 12, 1, 1).getValues()[0][0]) sh.getRange(1, 12).setValue('borrado por su autor').setFontWeight('bold');
+  if (!sh.getRange(1, 13, 1, 1).getValues()[0][0]) sh.getRange(1, 13).setValue('idioma').setFontWeight('bold'); // hojas de la versión 5 o anteriores
+}
 function vistaPieza_(id, d) {
   const { sh, n } = fila_('piezas publicadas', id);
   if (n < 0) sh.appendRow([id, d && d.k === 's' ? 'suelo' : 'mueble', String(d && d.n || ''), String(d && d.au || ''), new Date(), '']);
@@ -430,14 +435,20 @@ function rehacerVistas() {
 const MALAS = ['puta', 'putas', 'puto', 'putos', 'putada', 'putero', 'mierd*', 'conyo', 'joder', 'jodid*', 'gilipoll*', 'cabron', 'cabrona', 'cabrones', 'maricon*', 'marica', 'polla', 'pollas', 'zorra', 'zorras',
   'follar', 'follando', 'follada', 'folla', 'cojon*', 'subnormal*', 'mongolo', 'mongola', 'nazi', 'nazis', 'hitler', 'negrata*', 'sudaca*', 'porno*', 'mamada*', 'pajiller*', 'hijoput*', 'hijodeput*', 'malparid*',
   'violador*', 'violar', 'pederast*', 'pedofil*', 'pene', 'tetas', 'fuck*', 'shit*', 'bitch*', 'cunt*', 'nigg*', 'whore*', 'porn*'];
+// palabras de cada idioma (las mismas que el juego): se suman a la lista común cuando el caso está en ese idioma
+const IDIOMAS = { es: 1, en: 1, pt: 1, it: 1 };
+const MALAS_IDIOMA = {
+  pt: ['porra', 'caralh*', 'buceta*', 'merda*', 'putaria', 'foder', 'fodase', 'foda', 'fodas', 'fodid*', 'viado*', 'arrombad*', 'cacete', 'piroca*', 'xoxota*', 'punheta*', 'vagabunda*', 'escrot*', 'cuzao*', 'boquete*', 'vadia*', 'retardad*'],
+  it: ['cazz*', 'fottut*', 'fottere', 'fottiti', 'fanculo', 'vaffanculo', 'merda*', 'stronz*', 'puttan*', 'troia', 'troie', 'minchi*', 'coglion*', 'figa', 'fighe', 'frocio', 'froci', 'ricchion*', 'bocchin*', 'pompin*', 'scopare', 'scopata', 'scopate', 'porcodio', 'diocane', 'negro', 'negri', 'terron*', 'zoccol*', 'mignott*']
+};
 function pliega_(s) {
   return String(s || '').toLowerCase().replace(/ñ/g, 'ny').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/[0134578@$]/g, c => ({ 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't', 8: 'b', '@': 'a', '$': 's' })[c]).replace(/(.)\1+/g, '$1');
 }
-function malas_(textos) {
+function malas_(textos, idioma) {
   const extra = [], sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('palabras');
   if (sh) sh.getDataRange().getValues().slice(1).forEach(f => { const w = String(f[0] || '').trim(); if (w) extra.push(w); });
-  const L = MALAS.concat(extra).map(w => w.endsWith('*') ? [pliega_(w.slice(0, -1)), 1] : [pliega_(w), 0]).filter(x => x[0]);
+  const L = MALAS.concat(MALAS_IDIOMA[idioma] || [], extra).map(w => w.endsWith('*') ? [pliega_(w.slice(0, -1)), 1] : [pliega_(w), 0]).filter(x => x[0]);
   return textos.some(t => pliega_(t).split(/[^a-z]+/).some(p => p && L.some(([w, pre]) => pre ? p.startsWith(w) : p === w)));
 }
 function textosCaso_(e) {

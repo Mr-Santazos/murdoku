@@ -9,6 +9,8 @@ const PZ_K='murdoku-piezas',PZ_R={m:20,s:12};
 const pzStore=()=>{const s=store.get(PZ_K,null);return s&&s.all?{all:s.all,mine:s.mine||[],pend:s.pend||[]}:{all:{},mine:[],pend:[]}};
 const pzKey=id=>'u_'+id;
 const pzPlural=d=>d.a==='unos'||d.a==='unas';
+// ejemplo de declaración en el pintor, en el idioma de los textos (los artículos y gA/gNo están en generador_tr.js)
+const pzEx=d=>{const ob=pzOB(d);if(CL()==='es')return[ob[1],ob[2]];const x=obPz(ob);return x?[gA(x),gNo(x)]:[ob[1],ob[2]]};
 const pzOB=d=>{const pl=pzPlural(d),masc=d.a==='un'||d.a==='unos';return[d.n,d.a+' '+d.n,(masc?'ningún ':'ninguna ')+(pl?(d.s1||d.n):d.n),d.st?1:0,pl?1:0]};
 // huella del contenido (FNV-1a de 32 bits, dos vueltas): la misma pieza da siempre el mismo id
 function pzHash(d){const s=[d.k,d.n,d.a||'',d.s1||'',d.st?1:0,d.px].join('|');let h1=0x811c9dc5,h2=0x9e3779b9;
@@ -85,15 +87,15 @@ function pzScreen(){const P=PZ,d=P.d,mu=d.k==='m';
   pzFields();pzDraw();pzPrev();pzBind()}
 function pzFields(){const d=PZ.d,f=$('#pzF');if(!f)return;
   if(d.k==='s'){f.innerHTML=`<input id="pzN" class="edin" maxlength="28" value="${esc(d.n)}" placeholder="${_t('pz28')}"><p class="note">${_t('pz29')}</p>`;$('#pzN').oninput=e=>{d.n=e.target.value;PZ.dirty=true};return}
-  const pl=pzPlural(d),ob=pzOB({...d,n:d.n.trim()||'tetera',s1:(d.s1||'').trim()});
-  f.innerHTML=`<div class="edrow"><span>${_t('pz30')}</span><div class="edseg sm" id="pzA">${['un','una','unos','unas'].map(a=>`<button class="tab${a===d.a?' on':''}" data-a="${a}">${a}</button>`).join('')}</div></div>
-   <div class="edrow"><span>${_t('pz25')}</span><input id="pzN" class="edin" maxlength="28" value="${esc(d.n)}" placeholder="${pl?_t('pz32'):'tetera'}"></div>
+  const pl=pzPlural(d),ob=pzEx({...d,n:d.n.trim()||(pl?_t('pz32'):_t('pz.tea')),s1:(d.s1||'').trim()||_t('pz34')});
+  f.innerHTML=`<div class="edrow"><span>${_t('pz30')}</span><div class="edseg sm" id="pzA">${pzArts().map(([a,l])=>`<button class="tab${a===d.a||(pzArts().length<4&&pzArtSame(a,d.a))?' on':''}" data-a="${a}">${l}</button>`).join('')}</div></div>
+   <div class="edrow"><span>${_t('pz25')}</span><input id="pzN" class="edin" maxlength="28" value="${esc(d.n)}" placeholder="${pl?_t('pz32'):_t('pz.tea')}"></div>
    ${pl?`<div class="edrow"><span>${_t('pz33')}</span><input id="pzS" class="edin" maxlength="28" value="${esc(d.s1||'')}" placeholder="${_t('pz34')}"></div>`:''}
    <div class="edrow"><span>${_t('pz35')}</span><div class="edseg sm" id="pzSt"><button class="tab${d.st?' on':''}" data-st="1">${_t('pz36')}</button><button class="tab${d.st?'':' on'}" data-st="0">${_t('pz37')}</button></div></div>
-   <p class="note" id="pzEj">${_t('pz38',esc(ob[1]),esc(ob[2]),d.st?` · «Ana estaba sobre ${esc(ob[1])}»`:'')}</p>`;
+   <p class="note" id="pzEj">${esc(_t('pz38',ob[0],ob[1],!!d.st))}</p>`;
   $('#pzA').onclick=e=>{const b=e.target.closest('[data-a]');if(b){d.a=b.dataset.a;PZ.dirty=true;pzFields()}};
   $('#pzSt').onclick=e=>{const b=e.target.closest('[data-st]');if(b){d.st=+b.dataset.st;PZ.dirty=true;pzFields()}};
-  const ej=()=>{const o=pzOB({...d,n:d.n.trim()||'tetera',s1:(d.s1||'').trim()});$('#pzEj').textContent=`${_t('pz38',o[1],o[2],d.st?` · «Ana estaba sobre ${o[1]}»`:'')}`};
+  const ej=()=>{const o=pzEx({...d,n:d.n.trim()||(pl?_t('pz32'):_t('pz.tea')),s1:(d.s1||'').trim()||_t('pz34')});$('#pzEj').textContent=_t('pz38',o[0],o[1],!!d.st)};
   $('#pzN').oninput=e=>{d.n=e.target.value;PZ.dirty=true;ej()};const s=$('#pzS');if(s)s.oninput=e=>{d.s1=e.target.value;PZ.dirty=true;ej()}}
 function pzDraw(){const P=PZ,cv=$('#pzC');if(!cv)return;const x=cv.getContext('2d'),R=P.R,u=cv.width/R;x.clearRect(0,0,cv.width,cv.height);
   for(let i=0;i<R*R;i++){const cx=(i%R)*u,cy=Math.floor(i/R)*u,v=P.g[i];

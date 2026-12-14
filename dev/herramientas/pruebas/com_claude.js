@@ -1,6 +1,6 @@
 // Entrega 3 (claude.ai): base de datos falsa compartida (como window.claude.use('db')) con dos usuarios; solo «dueno» escribe moderacion.
 const p=require('/tmp/pp/node_modules/puppeteer-core'),W=ms=>new Promise(r=>setTimeout(r,ms));const mem={};
-(async()=>{const b=await p.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--allow-file-access-from-files']});const errs=[];
+(async()=>{const b=await p.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--lang=es-ES','--allow-file-access-from-files']});const errs=[];
 async function player(uid,name){const ctx=await b.createBrowserContext();const pg=await ctx.newPage();await pg.setViewport({width:400,height:860,deviceScaleFactor:2,isMobile:true});
   pg.on('pageerror',e=>errs.push(name+': '+e.stack));
   await pg.exposeFunction('__db',(op,path,data)=>{if(op==='get')return JSON.stringify(mem[path]??null);if(op==='set'){if(path.startsWith('moderacion')&&uid!=='dueno')return'"DENY"';if(!path.startsWith('moderacion')&&path.split('/')[1]!==uid)return'"DENY"';mem[path]=JSON.parse(data);return'null'}

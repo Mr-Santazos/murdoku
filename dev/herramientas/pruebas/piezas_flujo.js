@@ -2,7 +2,7 @@
 // los usa en un caso, escribe declaraciones guiadas con frase propia, completa automáticamente, añade ambiente y lo juega.
 // Usa /tmp/dbg.html (copia de dev/murdoku.html con window.__dbg). Capturas en /tmp/shots.
 const p=require('/tmp/pp/node_modules/puppeteer-core');const W=ms=>new Promise(r=>setTimeout(r,ms));
-(async()=>{const b=await p.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});const pg=await b.newPage();
+(async()=>{const b=await p.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--lang=es-ES']});const pg=await b.newPage();
 await pg.setViewport({width:400,height:860,deviceScaleFactor:2,isMobile:true,hasTouch:false});
 const errs=[];pg.on('pageerror',e=>errs.push(e.stack));pg.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
 // galería falsa: un documento por autor en la colección piezas, con una pieza de otro autor ya subida

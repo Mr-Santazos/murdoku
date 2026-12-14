@@ -21,7 +21,7 @@ const LANG_K='murdoku-idioma';
 // [código, nombre en su idioma, completo]. completo=1: la traducción está terminada. Solo los completos se eligen
 // solos por el idioma del navegador; los demás se pueden elegir a mano en Opciones › Idioma (con el aviso de que
 // parte del juego sigue en español). Al terminar de traducir uno, poner su tercer campo a 1.
-const LANGS=[['es','Español',1],['en','English',0],['pt','Português',0],['it','Italiano',0]];
+const LANGS=[['es','Español',1],['en','English',1],['pt','Português',1],['it','Italiano',1]];
 const LANG_LOC={es:'es-ES',en:'en-GB',pt:'pt-BR',it:'it-IT'};
 const I18N={}; // paquetes de textos por nombre: I18N.ui={es:{…},en:{…},…}
 let LANG='es';

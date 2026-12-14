@@ -21,14 +21,17 @@ const comGH=()=>typeof nube!=='undefined';
 const COM_BAD=['puta','putas','puto','putos','putada','putero','mierd*','conyo','joder','jodid*','gilipoll*','cabron','cabrona','cabrones','maricon*','marica','polla','pollas','zorra','zorras','follar','follando','follada','folla','cojon*','subnormal*','mongolo','mongola','nazi','nazis','hitler','negrata*','sudaca*','porno*','mamada*','pajiller*','hijoput*','hijodeput*','malparid*','violador*','violar','pederast*','pedofil*','pene','tetas','fuck*','shit*','bitch*','cunt*','nigg*','whore*','porn*'];
 const comFold=s=>String(s||'').toLowerCase().replace(/ñ/g,'ny').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[0134578@$]/g,c=>({0:'o',1:'i',3:'e',4:'a',5:'s',7:'t',8:'b','@':'a','$':'s'})[c]).replace(/(.)\1+/g,'$1');
 const COM_BADF=COM_BAD.map(w=>w.endsWith('*')?[comFold(w.slice(0,-1)),1]:[comFold(w),0]);
-function comBad(s){for(const t of comFold(s).split(/[^a-z]+/))if(t)for(const[w,pre]of COM_BADF)if(pre?t.startsWith(w):t===w)return t;return''}
+const COM_BADL={};const comBadF=lg=>COM_BADL[lg]||(COM_BADL[lg]=COM_BADF.concat((COM_BAD_LG[lg]||[]).map(w=>w.endsWith('*')?[comFold(w.slice(0,-1)),1]:[comFold(w),0])));
+// idioma del caso (los publicados antes de los idiomas son todos en español)
+const comLg=l=>LANGS.some(x=>x[0]===l)?l:'es';
+function comBad(s,lg){const F=comBadF(comLg(lg));for(const t of comFold(s).split(/[^a-z]+/))if(t)for(const[w,pre]of F)if(pre?t.startsWith(w):t===w)return t;return''}
 // textos de un caso que se revisan antes de publicar: [qué es, texto]
 function comTexts(c,au){const L=[[_t('cm1'),c.title],[_t('cm2'),au],[_t('cm3'),c.vic.name],[_t('cm4'),c.place],[_t('cm5'),c.story]];
   c.ppl.forEach(x=>{L.push([''+_t('cm6')+' '+(x.name||_t('cm7')),x.name],[''+_t('cm8')+' '+(x.name||_t('cm7')),x.job])});if(c.mech&&c.mech.wit)L.push([_t('cm10'),c.mech.wit.name]);
   c.rooms.forEach(r=>L.push([_t('cm11'),r.n[1]],[_t('cm12'),r.n[2]]));
   c.clues.forEach(x=>{if(x.tx)L.push([_t('cm13'),x.tx])});(c.amb||[]).forEach(a=>L.push([_t('cm14'),a.tx]));
   pzUsed(c).map(pzGet).filter(Boolean).forEach(d=>L.push([_t('cm15')+d.n+'»',d.n]));return L}
-function comCheckWords(c,au){for(const[w,t]of comTexts(c,au)){const b=comBad(t);if(b)return w}return''}
+function comCheckWords(c,au){for(const[w,t]of comTexts(c,au)){const b=comBad(t,c.lg);if(b)return w}return''}
 
 /* ---------- validación de lo que llega de fuera ---------- */
 const comInt=(v,a,b)=>{v=Number(v);return Number.isInteger(v)&&v>=a&&v<=b?v:null};
@@ -54,13 +57,13 @@ function comClue(x,N,nR,w,liar,wit,alibi){if(x&&typeof x==='object'&&x.t==='wit'
 let comWhy=0; // motivo del último rechazo (para depurar)
 function comCase(r,light){const no=k=>{comWhy=k;return null};comWhy=0;try{if(!r||typeof r!=='object')return no(1);const N=comInt(r.N,ED_MIN,ED_MAX);if(N===null)return no(2);const NN=N*N,arr=(a,n)=>Array.isArray(a)&&a.length===n;
   if(!arr(r.mask,NN)||!arr(r.room,NN)||!arr(r.obj,NN)||!arr(r.pos,N)||!arr(r.ppl,N-1)||!Array.isArray(r.rooms)||r.rooms.length<2||r.rooms.length>30)return no(3);
-  const out=!!r.out,rooms=r.rooms.map(x=>{if(!x||!THEMES[x.th]||!Array.isArray(x.n))return no(4);const o={th:x.th,n:[['el','la','los','las'].includes(x.n[0])?x.n[0]:'la',comTxt(x.n[1],28).trim()||THEMES[x.th].n[1],comTxt(x.n[2],18).trim()||THEMES[x.th].n[2]]};if(x.tile&&/^p[0-9a-z]{4,16}$/.test(x.tile))o.tile=x.tile;return o});
+  const out=!!r.out,rooms=r.rooms.map(x=>{if(!x||!THEMES[x.th]||!Array.isArray(x.n))return no(4);const o={th:x.th,n:[Object.values(G_ARTS).flat().includes(x.n[0])?x.n[0]:'la',comTxt(x.n[1],28).trim()||THEMES[x.th].n[1],comTxt(x.n[2],18).trim()||THEMES[x.th].n[2]]};if(x.tile&&/^p[0-9a-z]{4,16}$/.test(x.tile))o.tile=x.tile;return o});
   if(rooms.some(x=>!x))return no(5);
   const mask=r.mask.map(v=>v?1:0),room=r.room.map((v,i)=>mask[i]?comInt(v,0,rooms.length-1):-1);if(room.some(v=>v===null))return no(6);
   if(r.obj.some((k,i)=>k&&mask[i]&&!comOk(k)))return no(7);const obj=r.obj.map((k,i)=>mask[i]&&k?k:null);
   const pos=r.pos.map(v=>comInt(v,0,NN-1));if(pos.some(v=>v===null||!mask[v]))return no(8);
   const pp=x=>({name:comTxt(x&&x.name,34),g:x&&x.g==='f'?'f':'m',av:comAv(x&&x.av)});
-  const bgs=(out?ED_OUT:ED_INT).map(x=>x[0]),c={id:'com',v:1,title:comTxt(r.title,60),story:comTxt(r.story,900),place:comTxt(r.place,30).trim(),N,out,bg:bgs.includes(r.bg)?r.bg:out?'bosqueBg':'',
+  const bgs=(out?ED_OUT:ED_INT).map(x=>x[0]),c={id:'com',v:1,lg:comLg(r.lg),title:comTxt(r.title,60),story:comTxt(r.story,900),place:comTxt(r.place,30).trim(),N,out,bg:bgs.includes(r.bg)?r.bg:out?'bosqueBg':'',
     dress:ED_DRESS.some(x=>x[0]===r.dress)?r.dress:'',...(edStyleOk(r.est)?{est:r.est}:{}),mask,room,rooms,obj,...(Array.isArray(r.outT)&&r.outT.length===NN?{outT:r.outT.map((k,i)=>!mask[i]&&outTileOk(k)?k:null)}:{}),...(Array.isArray(r.outO)&&r.outO.length===NN?{outO:r.outO.map((o,i)=>mask[i]?null:o===''?'':comOk(o)&&OB[o]&&!OB[o][3]?o:null)}:{}),vic:pp(r.vic),ppl:r.ppl.map(x=>({...pp(x),job:comTxt(x&&x.job,30)})),pos,clues:[],reserve:[],amb:[],seed:comInt(r.seed,1,2e9)||1,target:'medio'};
   [c.vic].concat(c.ppl).forEach(x=>{if(!x.av||typeof x.av!=='object'||Array.isArray(x.av))x.av=edAv(x.g,x.name,'')});
   // mecánicas (entrega 4): arma de la lista del juego y mentiroso; lo que no se reconozca se descarta
@@ -108,8 +111,8 @@ function comMapSVG(m){try{const N=comInt(m&&m.N,ED_MIN,ED_MAX),r=String(m&&m.r||
     if(rt!==R)w+=`M${x+Z} ${y}v${Z}`;if(bt!==R)w+=`M${x} ${y+Z}h${Z}`;if(lt<0)w+=`M${x} ${y}v${Z}`;if(tp<0)w+=`M${x} ${y}h${Z}`}
   return`<svg viewBox="-2 -2 ${N*Z+4} ${N*Z+4}" aria-hidden="true">${o}<path d="${w}" stroke="#2a211c" stroke-width="1.6" stroke-linecap="square" fill="none"/></svg>`}catch(e){return''}}
 // resumen de un caso para la lista (lo que manda el servidor o lo que se calcula aquí)
-function comSum(x){if(!x||!COM_RE.test(x.code))return null;const t=comTxt(x.t,60).trim()||_t('cm24'),au=comTxt(x.au,24).trim()||_t('cm25');if(comBad(t)||comBad(au))return null;
-  return{code:x.code,t,au,lv:comInt(x.lv,1,4)||2,mc:x.m&&typeof x.m.mc==='string'&&/^[AMRTPCH]{1,7}$/.test(x.m.mc)?x.m.mc:'',N:comInt(x.N,ED_MIN,ED_MAX)||7,out:!!x.out,n:comInt(x.n,0,200)||0,d:+x.d||0,m:x.m,media:Number(x.media)||0,votos:comInt(x.votos,0,1e6)||0,partidas:comInt(x.partidas,0,1e6)||0,mio:!!x.mio}}
+function comSum(x){if(!x||!COM_RE.test(x.code))return null;const lg=comLg(x.lg||(x.m&&x.m.lg)),t=comTxt(x.t,60).trim()||_t('cm24'),au=comTxt(x.au,24).trim()||_t('cm25');if(comBad(t,lg)||comBad(au,lg))return null;
+  return{code:x.code,lg,t,au,lv:comInt(x.lv,1,4)||2,mc:x.m&&typeof x.m.mc==='string'&&/^[AMRTPCH]{1,7}$/.test(x.m.mc)?x.m.mc:'',N:comInt(x.N,ED_MIN,ED_MAX)||7,out:!!x.out,n:comInt(x.n,0,200)||0,d:+x.d||0,m:x.m,media:Number(x.media)||0,votos:comInt(x.votos,0,1e6)||0,partidas:comInt(x.partidas,0,1e6)||0,mio:!!x.mio}}
 function comAgg(cases,votes,plays,me,ret){const V={},P={};
   votes.forEach(v=>{if(v.e>=1&&v.e<=5){(V[v.code]=V[v.code]||[]).push(+v.e)}});plays.forEach(p=>{P[p.code]=(P[p.code]||0)+1});
   return cases.filter(x=>x.e&&!ret.has(x.code)).map(x=>{const e=x.e,v=V[x.code]||[];return comSum({...e,code:x.code,media:v.length?v.reduce((a,b)=>a+b,0)/v.length:0,votos:v.length,partidas:P[x.code]||0,mio:x.owner===me})}).filter(Boolean)}
@@ -196,8 +199,8 @@ function comUnfav(code,go){if(!comGone(code)){go();return}
 function comSig(c){const s=JSON.stringify([c.N,c.mask,c.room,c.obj,c.pos,c.clues.map(x=>{const o={...x};delete o.tx;delete o.m;delete o._ok;return o})].concat(c.mech?[c.mech]:[]));let h=0x811c9dc5;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return(h>>>0).toString(36)}
 function comEntry(c,au){const r=edChk&&edChk.est?edChk.est.level:2,pz={};pzUsed(c).forEach(id=>{const d=pzGet(id);if(d)pz[id]={...d}});
   const cc={title:c.title.trim(),story:c.story.trim(),place:c.place,...(edStyleOk(c.est)?{est:c.est}:{}),N:c.N,out:c.out,bg:c.bg,dress:c.dress,mask:c.mask,room:c.room,rooms:c.rooms,obj:c.obj,vic:c.vic,ppl:c.ppl,pos:c.pos,...(c.outT&&c.outT.some(Boolean)?{outT:c.outT.map((k,i)=>c.mask[i]?null:k)}:{}),...(c.outO&&c.outO.some(o=>o!=null)?{outO:c.outO.map((o,i)=>c.mask[i]?null:o)}:{}),
-    clues:c.clues.map(strip),reserve:c.reserve.map(strip).slice(0,60),amb:(c.amb||[]).filter(a=>a.tx&&a.tx.trim()),seed:c.seed,...(c.mech?{mech:c.mech}:{})};
-  const e={v:1,t:cc.title,au,lv:r,N:c.N,out:!!c.out,n:c.clues.length-1,d:Date.now(),m:{...comMini(c),...(comMec(c)?{mc:comMec(c)}:{})},c:cc,pz};
+    lg:comLg(c.lg),clues:c.clues.map(strip),reserve:c.reserve.map(strip).slice(0,60),amb:(c.amb||[]).filter(a=>a.tx&&a.tx.trim()),seed:c.seed,...(c.mech?{mech:c.mech}:{})};
+  const e={v:1,t:cc.title,au,lv:r,N:c.N,out:!!c.out,n:c.clues.length-1,d:Date.now(),m:{...comMini(c),...(comMec(c)?{mc:comMec(c)}:{}),lg:comLg(c.lg)},lg:comLg(c.lg),c:cc,pz};
   while(JSON.stringify(e).length>42000&&cc.reserve.length)cc.reserve=cc.reserve.slice(0,Math.floor(cc.reserve.length/2));return e}
 function comPubHTML(c){const r=edChk||edCheck(),ok=r.state==='ok',tested=c.tw&&c.tw===comSig(c),P=c.pub;
   const it=(b,t)=>`<li class="${b?'y':'n'}">${b?'✓':'✕'} ${t}</li>`;
@@ -237,16 +240,18 @@ function comShare(code,title,where){const text=`${_t('cm81',title||_t('cm82'),co
   if(navigator.share)navigator.share({title:'Murdoku',text}).catch(()=>{});else{try{navigator.clipboard.writeText(text)}catch(e){}const e=where&&$(where);if(e)e.textContent=_t('cm84');else say(_t('cm84'))}}
 
 /* ---------- explorar ---------- */
-let comF={q:'',lv:0,st:'all',map:'all',sort:'new'};
+let comF={q:'',lv:0,st:'all',map:'all',sort:'new',lg:'all'};
+const comLgTag=lg=>`<span class="lgb" lang="${lg}" title="${esc((LANGS.find(x=>x[0]===lg)||LANGS[0])[1])}">${lg.toUpperCase()}</span>`;
 const COM_LVC=['','fa','me','di','md'];
-function comHome(){S=null;G=null;clearInterval(window.__mt);closeSheet();{const own=store.get(THEME_K,'clasico');if(window.MTHEME!==own)applyTheme(own)}
+function comHome(){S=null;G=null;GLANG=null;clearInterval(window.__mt);closeSheet();{const own=store.get(THEME_K,'clasico');if(window.MTHEME!==own)applyTheme(own)}
   const seg=(id,k,L)=>`<div class="edseg sm" id="${id}">${L.map(([v,l])=>`<button class="tab${comF[k]===v?' on':''}" data-v="${v}">${l}</button>`).join('')}</div>`;
   $('#app').innerHTML=`<div class="top"><div><h1>${_t('cm86')}</h1><div class="case" id="cmSub">${_t('cm87')}</div></div><button class="btn" id="cmBack">${_t('cm88')}</button></div>
   <div class="edrow cmcode"><input id="cmC" class="codein" placeholder="COM-7F3K" maxlength="9" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-label="${_t('cm89')}"><button class="btn pri" id="cmCgo">${_t('cm90')}</button></div><p class="cerr" id="cmCe" role="alert"></p>
   <div class="cmf"><input id="cmQ" class="edin" type="search" placeholder="${_t('cm91')}" value="${esc(comF.q)}" autocomplete="off">
    ${seg('cmLv','lv',[[0,_t('cm92')],[1,_t('cm93')],[2,_t('cm94')],[3,_t('cm95')],[4,_t('cm96')]])}
-   ${seg('cmSt','st',[['all',_t('cm97')],['new',_t('cm98')],['done',_t('cm99')],['fav','★ Favoritos'],['mine',_t('cm100')]])}
+   ${seg('cmSt','st',[['all',_t('cm97')],['new',_t('cm98')],['done',_t('cm99')],['fav','★ '+_t('cm.fav')],['mine',_t('cm100')]])}
    <div class="edrow"><select id="cmMap" class="edin" aria-label="${_t('cm101')}">${[['all',_t('cm102')],['in',_t('cm103')],['out',_t('cm104')]].map(([v,l])=>`<option value="${v}"${comF.map===v?' selected':''}>${l}</option>`).join('')}</select>
+   <select id="cmLg" class="edin" aria-label="${_t('cm.lg')}">${[['all',_t('cm.lgAll')]].concat(LANGS.map(x=>[x[0],x[1]])).map(([v,l])=>`<option value="${v}"${comF.lg===v?' selected':''}>${esc(l)}</option>`).join('')}</select>
    <select id="cmSort" class="edin" aria-label="${_t('cm105')}">${[['new',_t('cm106')],['top',_t('cm107')],['play',_t('cm108')],['small',_t('cm109')]].map(([v,l])=>`<option value="${v}"${comF.sort===v?' selected':''}>${l}</option>`).join('')}</select></div></div>
   <div id="cmL"><p class="loading">${_t('cm110')}</p></div>
   <div class="tools cmfoot"><button class="btn" id="cmNew">${_t('cm111')}</button>${comGH()?'':'<button class="btn" id="cmMod">'+_t('cm112')+'</button>'}</div><div class="status" id="status" role="status"></div>`;
@@ -255,7 +260,7 @@ function comHome(){S=null;G=null;clearInterval(window.__mt);closeSheet();{const 
   $('#cmCgo').onclick=openC;$('#cmC').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();openC()}};
   $('#cmQ').oninput=e=>{comF.q=e.target.value;comList()};
   [['cmLv','lv'],['cmSt','st']].forEach(([id,k])=>{$('#'+id).onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;comF[k]=k==='lv'?+b.dataset.v:b.dataset.v;$('#'+id).querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===b));comList()}});
-  $('#cmMap').onchange=e=>{comF.map=e.target.value;comList()};$('#cmSort').onchange=e=>{comF.sort=e.target.value;comList()};
+  $('#cmMap').onchange=e=>{comF.map=e.target.value;comList()};$('#cmLg').onchange=e=>{comF.lg=e.target.value;comList()};$('#cmSort').onchange=e=>{comF.sort=e.target.value;comList()};
   $('#cmL').onclick=e=>{const pl=e.target.closest('[data-cplay]');if(pl){comOpen(pl.dataset.cplay);return}
     const fv=e.target.closest('[data-cfav]');if(fv){const k=fv.dataset.cfav,x=COM.list.find(y=>y.code===k);comKeep(k,x?x.t:_t('cm82'),!comFav(k));comList();return}
     const cp=e.target.closest('[data-cpy]');if(cp){comCopy(cp.dataset.cpy);return}
@@ -264,7 +269,7 @@ function comHome(){S=null;G=null;clearInterval(window.__mt);closeSheet();{const 
   scrollTo(0,0);comLoad(true).then(comList,e=>{const l=$('#cmL');if(l)l.innerHTML=`<div class="story"><p>${esc(comMsg(e))}</p>${comGH()?'':'<p class="note">'+_t('cm116')+'</p>'}<div class="tools"><button class="btn" id="cmRe">${_t('cm117')}</button></div></div>`})}
 function comStarsTxt(x){return x.votos?`★ ${x.media.toFixed(1).replace('.',',')} <small>(${x.votos})</small>`:'<small>'+_t('cm118')+'</small>'}
 function comList(){const l=$('#cmL');if(!l||!COM)return;const fold=s=>String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');const q=fold(comF.q.trim());
-  let L=COM.list.filter(x=>(!q||fold(x.t+' '+x.au+' '+x.code).includes(q))&&(!comF.lv||x.lv===comF.lv)&&(comF.map==='all'||(comF.map==='out')===x.out));
+  let L=COM.list.filter(x=>(!q||fold(x.t+' '+x.au+' '+x.code).includes(q))&&(!comF.lv||x.lv===comF.lv)&&(comF.map==='all'||(comF.map==='out')===x.out)&&(comF.lg==='all'||comF.lg===x.lg));
   L=L.filter(x=>comF.st==='all'||(comF.st==='new'?!comSolved(x.code)&&!x.mio:comF.st==='done'?comSolved(x.code):comF.st==='fav'?comFav(x.code):x.mio));
   const sc=x=>x.votos?(x.media*x.votos+3*2)/(x.votos+2):0;// media ponderada: pocos votos pesan menos
   L.sort(comF.sort==='top'?(a,b)=>sc(b)-sc(a)||b.d-a.d:comF.sort==='play'?(a,b)=>b.partidas-a.partidas||b.d-a.d:comF.sort==='small'?(a,b)=>a.N-b.N||a.lv-b.lv||b.d-a.d:(a,b)=>b.d-a.d);
@@ -272,7 +277,7 @@ function comList(){const l=$('#cmL');if(!l||!COM)return;const fold=s=>String(s).
   if(!L.length){l.innerHTML=`<div class="story"><p>${COM.list.length?_t('cm119'):_t('cm120')}</p></div>`;return}
   l.innerHTML=`<div class="cmlist">${L.slice(0,150).map(x=>{const solved=comSolved(x.code),fav=comFav(x.code);
     return`<article class="cmc" data-cc="${x.code}"><div class="cmap" data-th="${x.code}">${comMapSVG(x.m)}</div><div class="cmt"><h3>${esc(x.t)}</h3><small>${_t('ed.by',esc(x.au))}${x.mio?' ('+_t('ed.you')+')':''} · ${new Date(x.d).toLocaleDateString(langLoc(),{day:'numeric',month:'short'})}</small>
-    <div class="cmeta"><span class="lvb ${COM_LVC[x.lv]}">${ED_LV[x.lv-1]}</span><span>${x.N}×${x.N} · ${_t('ed.inout',x.out)}</span>${comMecTags(x.mc)}<span>${comStarsTxt(x)}</span><span>▶ ${_t('ed.plays',x.partidas)}</span>${solved?'<span class="ok">✓ '+_t('ed.solved')+'</span>':''}</div>
+    <div class="cmeta">${comLgTag(x.lg)}<span class="lvb ${COM_LVC[x.lv]}">${ED_LV[x.lv-1]}</span><span>${x.N}×${x.N} · ${_t('ed.inout',x.out)}</span>${comMecTags(x.mc)}<span>${comStarsTxt(x)}</span><span>▶ ${_t('ed.plays',x.partidas)}</span>${solved?'<span class="ok">✓ '+_t('ed.solved')+'</span>':''}</div>
     <div class="nbtools"><button class="btn pri" data-cplay="${x.code}">${solved?_t('cm121'):_t('cm122')}</button><button class="ccode" data-cpy="${x.code}" title="${_t('cm123')}">${x.code}</button><button class="star${fav?' on':''}" data-cfav="${x.code}" aria-label="${_t('cm124')}" title="${_t('cm124')}">${fav?'★':'☆'}</button></div></div></article>`}).join('')}</div>`;comThumbs(l)}
 /* miniatura de verdad (plano, suelos y muebles, sin peones) con el estilo del caso; si no tenemos el caso completo, se pide al verla */
 const COM_THC={},COM_THQ=new Set();let comThObs=null,comThRun=0;
@@ -291,7 +296,7 @@ function comThQueue(el){if(!el.dataset.th)return;COM_THQ.add(el);comThPump()}
 async function comThPump(){if(comThRun>=2)return;const el=[...COM_THQ][0];if(!el)return;COM_THQ.delete(el);comThRun++;
   try{const code=el.dataset.th;let e=comThEntry(code);if(!e){e=await comFetch(code);if(e&&!e.ret)COM_THC[code]=e}if(e&&!e.ret&&el.isConnected){const v=comThSVG(e);if(v)el.innerHTML=v;el.removeAttribute('data-th')}}catch(x){}
   finally{comThRun--;comThPump()}}
-function comStars(n,id){return`<div class="cstars" id="${id}" role="group" aria-label="${_t('cm126')}">${[1,2,3,4,5].map(k=>`<button data-star="${k}" class="${k<=n?'on':''}" aria-label="${k} estrella${k>1?'s':''}">${k<=n?'★':'☆'}</button>`).join('')}</div>`}
+function comStars(n,id){return`<div class="cstars" id="${id}" role="group" aria-label="${_t('cm126')}">${[1,2,3,4,5].map(k=>`<button data-star="${k}" class="${k<=n?'on':''}" aria-label="${_t('cm.star',k)}">${k<=n?'★':'☆'}</button>`).join('')}</div>`}
 function comBindStars(id,code,msg){const w=$('#'+id);if(!w)return;w.onclick=async e=>{const b=e.target.closest('[data-star]');if(!b)return;const n=+b.dataset.star,m=$(msg);
   w.querySelectorAll('[data-star]').forEach(x=>{const on=+x.dataset.star<=n;x.classList.toggle('on',on);x.textContent=on?'★':'☆'});
   comSet(s=>{s.votes[code]=n});if(m)m.textContent=_t('cm127');
@@ -300,8 +305,8 @@ function comInfo(code){const x=COM&&COM.list.find(y=>y.code===code);if(!x){comOp
   const solved=comSolved(code),inBook=comBook(code).length>0,vote=comSt().votes[code]||0;
   const draw=()=>{sheet(esc(x.t),`<p class="note">${_t('ed.by','<b>'+esc(x.au)+'</b>')}${_t('cm129',x.mio?' ('+_t('ed.you')+')':'',new Date(x.d).toLocaleDateString(langLoc(),{day:'numeric',month:'long',year:'numeric'}))}</p>
     <div class="cmbig" data-th="${x.code}">${comMapSVG(x.m)}</div>
-    <div class="cmeta"><span class="lvb ${COM_LVC[x.lv]}">${ED_LV[x.lv-1]}</span><span>${x.N}×${x.N} · ${_t('ed.inout',x.out)} · ${_t('ed.counts',x.N-1,x.n)}</span>${comMecTags(x.mc)}<span>${comStarsTxt(x)}</span><span>▶ ${_t('ed.plays',x.partidas)}</span>${solved?'<span class="ok">✓ '+_t('ed.solved')+'</span>':''}</div>
-    <div class="tools"><button class="btn pri big" id="ciPlay">${solved?_t('cm130'):_t('ed.play')+' ▶'}</button></div>
+    <div class="cmeta">${comLgTag(x.lg)}<span class="lvb ${COM_LVC[x.lv]}">${ED_LV[x.lv-1]}</span><span>${x.N}×${x.N} · ${_t('ed.inout',x.out)} · ${_t('ed.counts',x.N-1,x.n)}</span>${comMecTags(x.mc)}<span>${comStarsTxt(x)}</span><span>▶ ${_t('ed.plays',x.partidas)}</span>${solved?'<span class="ok">✓ '+_t('ed.solved')+'</span>':''}</div>
+    ${x.lg!==LANG?`<p class="note">${_t('cm.lgPlay',esc((LANGS.find(y=>y[0]===x.lg)||LANGS[0])[1]))}</p>`:''}<div class="tools"><button class="btn pri big" id="ciPlay">${solved?_t('cm130'):_t('ed.play')+' ▶'}</button></div>
     <div class="tools"><button class="btn" id="ciFav">${comFav(code)?_t('cm131'):_t('cm132')}</button><button class="btn" id="ciBook" ${comBook(code).length?'disabled':''}>${comBook(code).length?_t('cm133'):_t('cm134')}</button><button class="ccode" data-cpy="${code}">${code}</button><button class="btn" id="ciSh">${_t('cm75')}</button></div>
     ${x.mio?`<h3 class="sec">${_t('cm136')}</h3><p class="note">${_t('cm137')}</p><div class="tools"><button class="btn" id="ciDel">${_t('cm138')}</button></div>`
       :`<h3 class="sec">${_t('cm139')}</h3>${solved||vote?comStars(vote,'ciR')+`<p class="note" id="ciRm">${vote?_t('cm140'):_t('cm141')}</p>`:'<p class="note">'+_t('cm142')+'</p>'}`}
@@ -341,10 +346,10 @@ async function comOpen0(code){S=null;G=null;clearInterval(window.__mt);closeShee
   const raw=e.c&&typeof e.c==='object'?e.c:{},used={obj:(Array.isArray(raw.obj)?raw.obj:[]).filter(k=>typeof k==='string'&&/^u_p[0-9a-z]{4,16}$/.test(k)),rooms:(Array.isArray(raw.rooms)?raw.rooms:[]).filter(r=>r&&typeof r==='object'&&typeof r.tile==='string'&&/^p[0-9a-z]{4,16}$/.test(r.tile)).map(r=>({tile:r.tile})),outO:(Array.isArray(raw.outO)?raw.outO:[]).filter(k=>typeof k==='string'&&/^u_p[0-9a-z]{4,16}$/.test(k)),outT:(Array.isArray(raw.outT)?raw.outT:[]).filter(k=>typeof k==='string'&&/^t:p[0-9a-z]{4,16}$/.test(k))};
   comPieces(e.pz);if(pzUsed(used).some(id=>!pzGet(id)&&!OB[pzKey(id)]&&!TILES[id]))await galLoad(true).catch(()=>{});
   try{pzEnsure(used)}catch(x){}const c=comCase(raw);
-  if(!c||comBad(c.title)){fail(_t('cm167'));return}
+  if(!c||comBad(c.title,c.lg)){fail(_t('cm167'));return}
   comSet(s=>{s.cases[code]={...e,_at:Date.now()}});comPlay(e,c)}
-function comPlay(e,c){const M=mods(),au=comTxt(e.au,24).trim()||_t('cm25');const g=edGame(c);
-  g.com=e.code;g.code=e.code;g.ctitle=c.title.trim()||_t('cm24');g.cau=au;g.comc={c,pz:e.pz||{}};g.comMec=comMec(c);g.opts={...g.opts,relax:!!M.relax&&!g.opts.reloj};if(edStyleOk(c.est)){if(window.MTHEME!==c.est)applyTheme(c.est,false);g.forceTheme=c.est}else g.forceTheme=null;g.theme=window.MTHEME;
+function comPlay(e,c){const M=mods(),au=comTxt(e.au,24).trim()||_t('cm25');GLANG=c.lg;const g=edGame(c);
+  g.lang=c.lg;g.com=e.code;g.code=e.code;g.ctitle=c.title.trim()||_t('cm24');g.cau=au;g.comc={c,pz:e.pz||{}};g.comMec=comMec(c);g.opts={...g.opts,relax:!!M.relax&&!g.opts.reloj};if(edStyleOk(c.est)){if(window.MTHEME!==c.est)applyTheme(c.est,false);g.forceTheme=c.est}else g.forceTheme=null;g.theme=window.MTHEME;
   g.reserve=g.reserve.filter(x=>!g.clues.some(y=>JSON.stringify(y)===JSON.stringify(x)));SCEN.creador.author=''+_t('cm170')+' '+au;
   G=g;bookOpen();{const st=loadStats();st.started.comunidad=(st.started.comunidad||0)+1;saveStats(st)}
   S={place:Array(G.N+(G.weapon?1:0)).fill(-1),marks:new Set(),notes:new Map(),struck:new Set(),hist:[],cell:-1,hints:0,dd:0,wrong:0,t0:Date.now(),done:false,flag:-1,dead:[],paused:true};

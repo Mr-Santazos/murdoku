@@ -13,6 +13,8 @@ h=h.replace(F,"window.__dbg={g:()=>G,s:()=>S,draw:()=>draw(),ng:(d,o,sc)=>newGam
 fp='/tmp/pp/node_modules/@fontsource/'
 css="".join(f"@font-face{{font-family:'{n}';font-weight:{w};font-style:{s};src:url(file://{fp}{d}/files/{d}-latin-{w}-{s}.woff2)}}" for n,d,w,s in [('Playfair Display','playfair-display',700,'normal'),('Playfair Display','playfair-display',900,'normal'),('EB Garamond','eb-garamond',400,'normal'),('EB Garamond','eb-garamond',600,'normal'),('EB Garamond','eb-garamond',700,'normal'),('EB Garamond','eb-garamond',400,'italic'),('IM Fell English','im-fell-english',400,'normal'),('IM Fell English','im-fell-english',400,'italic'),('Cinzel Decorative','cinzel-decorative',700,'normal')])
 h=h.replace('<style>','<style>'+css,1)
+# navegador en español: desde que los cuatro idiomas están completos el juego sigue el idioma del navegador, y estas pruebas buscan textos en español
+h=h.replace('<style>',"<script>try{Object.defineProperty(navigator,'languages',{get:()=>['es-ES']});Object.defineProperty(navigator,'language',{get:()=>'es-ES'})}catch(e){}</script><style>",1)
 open(sys.argv[2],'w').write(h)
 PY
 done
