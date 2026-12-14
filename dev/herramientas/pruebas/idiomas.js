@@ -1,4 +1,4 @@
-// Idiomas, entrega 1 (14-12-2026): sistema de traducción y selector en Opciones › Idioma, en claude.ai y en GitHub.
+// Idiomas, entrega 1 (14-12-2026; ajustada en la 2a): sistema de traducción y selector en Opciones › Idioma, en claude.ai y en GitHub.
 // Uso: NODE_PATH=$(npm root -g) node idiomas.js (Playwright, Pixel 7). Capturas en /tmp/shots/idiomas-*.png.
 const {chromium,devices}=require('playwright');
 const REPO=require('path').resolve(__dirname,'../../..');const W=ms=>new Promise(r=>setTimeout(r,ms));
@@ -33,9 +33,9 @@ const ok=(m,c)=>{console.log((c?'✓ ':'✗ ')+m);if(!c)process.exitCode=1};
    // ranking: los avisos de cada versión
    ok(name+': avisos del ranking de su versión',await pg.evaluate(n=>{const e=I18N.why.en.nodb,s=I18N.why.es.nodb;return n==='github'?/Google/.test(e)&&/Google/.test(s)&&!/Claude/.test(JSON.stringify(I18N.why)):/Claude/.test(e)&&/Claude/.test(s)},name));
    // recargar: se mantiene
-   await pg.reload();await W(900);ok(name+': tras recargar sigue en inglés',await pg.evaluate(()=>langNow()==='en'));
+   await pg.reload();await W(1500);ok(name+': tras recargar sigue en inglés',await pg.evaluate(()=>langNow()==='en'));
    // lo que no está traducido sale en español
-   ok(name+': lo no traducido cae al español',await pg.evaluate(()=>t('no.existe')==='no.existe'&&i18nGet('tut','title')==='Caso de práctica'));
+   ok(name+': lo no traducido cae al español',await pg.evaluate(()=>t('no.existe')==='no.existe'&&i18nPack('prueba',{es:{a:'uno'}}).a==='uno'&&i18nGet('tut','title')==='Practice case'));
    await ctx.close()}
   // portugués e italiano, y vuelta al español
   {const{pg,ctx}=await page(file,{theme,lang:'pt'});

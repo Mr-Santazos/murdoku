@@ -44,7 +44,7 @@ let galCache=null,galAt=0,galBusy=null,galErr='';
 const galGH=()=>typeof nube!=='undefined';
 async function galEnv(){if(galGH())return/^https:/.test(SHEETS_URL)?{gh:true}:null;const env=await rkEnv();return env.db&&env.uid?env:null}
 async function galLoad(force){if(galCache&&!force&&Date.now()-galAt<120000)return galCache;if(galBusy)return galBusy;
-  galBusy=(async()=>{galErr='';const env=await galEnv();if(!env){galErr='sin conexión con la galería';return galCache||[]}
+  galBusy=(async()=>{galErr='';const env=await galEnv();if(!env){galErr=_t('pz2');return galCache||[]}
     let raw=[];
     if(env.gh)raw=(await nube.list('piezas',{limit:500})).map(d=>({...(d.data||{}),id:d.doc}));
     else{const snap=await withTimeout(env.db.collection('piezas').limit(1000).get());snap.docs.forEach(x=>{if(!x.exists)return;const pz=(x.data()||{}).pz||{};Object.keys(pz).forEach(id=>raw.push({...pz[id],id}))})}
@@ -53,7 +53,7 @@ async function galLoad(force){if(galCache&&!force&&Date.now()-galAt<120000)retur
     store.set(PZ_K,s);setBoardTheme(window.MTHEME||'clasico');galCache=out.sort((a,b)=>(b.d||0)-(a.d||0));galAt=Date.now();return galCache})()
     .catch(e=>{galErr=String(e&&(e.code||e.message)||e);return galCache||[]}).finally(()=>{galBusy=null});
   return galBusy}
-async function galSave(d){const env=await galEnv();if(!env)throw new Error('sin conexión');
+async function galSave(d){const env=await galEnv();if(!env)throw new Error(_t('pz3'));
   if(env.gh){try{await nube.put('piezas',d,{doc:d.id,public:true})}catch(e){if(String(e.message)!=='ajeno')throw e}}// «ajeno»: otro autor ya subió exactamente la misma pieza
   else{const ref=env.db.doc('piezas/'+env.uid),cur=await withTimeout(ref.get()),pz={...((cur.exists&&cur.data().pz)||{})};if(pz[d.id])return;pz[d.id]=d;await withTimeout(ref.set({pz}))}
   if(galCache&&!galCache.some(x=>x.id===d.id))galCache.unshift(d)}
@@ -66,34 +66,34 @@ let PZ=null; // estado del pintor: {d,g,R,col,tool,mir,und,red,back}
 function pzNew(k){const R=PZ_R[k];return k==='s'?{k,n:'',px:pzEnc(Array(R*R).fill(11))}:{k,n:'',a:'una',st:0,px:pzEnc(Array(R*R).fill(-1))}}
 function pzPaint(base,back){const d=base?{...base}:pzNew('m');delete d.id;d.au='';const R=PZ_R[d.k];
   PZ={d,g:pxDecode(d.px),g0:pxDecode(d.px),R,col:d.k==='s'?3:0,tool:'pen',mir:false,und:[],red:[],back:back||creadorHome,dirty:false};pzScreen();scrollTo(0,0)}
-const PZ_TOOLS=[['pen','✏️','Lápiz'],['era','⌫','Goma'],['fill','🪣','Relleno'],['pick','💧','Cuentagotas']];
+const PZ_TOOLS=i18nLive(()=>([['pen','✏️',_t('pz4')],['era','⌫',_t('pz5')],['fill','🪣',_t('pz6')],['pick','💧',_t('pz7')]]));
 function pzScreen(){const P=PZ,d=P.d,mu=d.k==='m';
-  $('#app').innerHTML=`<div class="top"><div><h1>${mu?'Pintar un mueble':'Pintar una baldosa'}</h1><div class="case">${mu?'Lienzo de 20×20: lo que dejes sin pintar es transparente':'Baldosa de 12×12: se repite en cada casilla del suelo'}</div></div><button class="btn" id="pzX">Cancelar</button></div>
-  <div class="pzwrap"><div class="pzcv"><canvas id="pzC" width="480" height="480" aria-label="Lienzo"></canvas></div>
+  $('#app').innerHTML=`<div class="top"><div><h1>${mu?_t('pz8'):_t('pz9')}</h1><div class="case">${mu?_t('pz10'):_t('pz11')}</div></div><button class="btn" id="pzX">${_t('pz12')}</button></div>
+  <div class="pzwrap"><div class="pzcv"><canvas id="pzC" width="480" height="480" aria-label="${_t('pz13')}"></canvas></div>
    <div class="pztools" role="toolbar">${PZ_TOOLS.map(([k,i,l])=>`<button class="pzt${P.tool===k?' on':''}" data-pt="${k}" aria-pressed="${P.tool===k}"><span>${i}</span><small>${l}</small></button>`).join('')}
-    <button class="pzt${P.mir?' on':''}" id="pzMir" aria-pressed="${P.mir}"><span>⇹</span><small>Espejo</small></button>
-    <button class="pzt" id="pzFlip"><span>↔</span><small>Voltear</small></button>
-    <button class="pzt" id="pzUndo"><span>↶</span><small>Deshacer</small></button>
-    <button class="pzt" id="pzRedo"><span>↷</span><small>Rehacer</small></button></div>
-   <div class="pzpal" id="pzPal">${PXPAL.map((c,k)=>`<button data-pc="${k}" style="background:${c}" class="${k===P.col?'on':''}" aria-label="Color ${k+1}"></button>`).join('')}</div>
-   <div class="tools"><button class="btn sm" id="pzFrom">Partir de…</button><button class="btn sm" id="pzClr">Empezar de cero</button></div>
-   <p class="note">${P.mir?'Espejo activado: lo que pintas a un lado se repite al otro.':'Con «Espejo», lo que pintas a un lado se repite al otro, para piezas simétricas.'}</p></div>
-  <h3 class="sec">Así se verá</h3><div class="pzprev" id="pzPrev"></div>
-  <h3 class="sec">${mu?'Nombre y comportamiento':'Nombre'}</h3><div id="pzF"></div>
-  <div class="tools"><button class="btn pri big" id="pzOk">Guardar y compartir en la galería</button></div>
-  <p class="note">Al guardarla, la pieza se sube a la galería y cualquier autor podrá usarla en sus casos. Una vez compartida ya no se puede cambiar, pero sí copiar para hacer otra versión.</p><div class="status" id="status" role="status"></div>`;
+    <button class="pzt${P.mir?' on':''}" id="pzMir" aria-pressed="${P.mir}"><span>⇹</span><small>${_t('pz14')}</small></button>
+    <button class="pzt" id="pzFlip"><span>↔</span><small>${_t('pz15')}</small></button>
+    <button class="pzt" id="pzUndo"><span>↶</span><small>${_t('pz16')}</small></button>
+    <button class="pzt" id="pzRedo"><span>↷</span><small>${_t('pz17')}</small></button></div>
+   <div class="pzpal" id="pzPal">${PXPAL.map((c,k)=>`<button data-pc="${k}" style="background:${c}" class="${k===P.col?'on':''}" aria-label="${_t('pz18',k+1)}"></button>`).join('')}</div>
+   <div class="tools"><button class="btn sm" id="pzFrom">${_t('pz19')}</button><button class="btn sm" id="pzClr">${_t('pz20')}</button></div>
+   <p class="note">${P.mir?_t('pz21'):_t('pz22')}</p></div>
+  <h3 class="sec">${_t('pz23')}</h3><div class="pzprev" id="pzPrev"></div>
+  <h3 class="sec">${mu?_t('pz24'):_t('pz25')}</h3><div id="pzF"></div>
+  <div class="tools"><button class="btn pri big" id="pzOk">${_t('pz26')}</button></div>
+  <p class="note">${_t('pz27')}</p><div class="status" id="status" role="status"></div>`;
   pzFields();pzDraw();pzPrev();pzBind()}
 function pzFields(){const d=PZ.d,f=$('#pzF');if(!f)return;
-  if(d.k==='s'){f.innerHTML=`<input id="pzN" class="edin" maxlength="28" value="${esc(d.n)}" placeholder="Mármol verde, tarima clara…"><p class="note">Para encontrarla en la galería. Las baldosas no salen en las declaraciones.</p>`;$('#pzN').oninput=e=>{d.n=e.target.value;PZ.dirty=true};return}
+  if(d.k==='s'){f.innerHTML=`<input id="pzN" class="edin" maxlength="28" value="${esc(d.n)}" placeholder="${_t('pz28')}"><p class="note">${_t('pz29')}</p>`;$('#pzN').oninput=e=>{d.n=e.target.value;PZ.dirty=true};return}
   const pl=pzPlural(d),ob=pzOB({...d,n:d.n.trim()||'tetera',s1:(d.s1||'').trim()});
-  f.innerHTML=`<div class="edrow"><span>Artículo</span><div class="edseg sm" id="pzA">${['un','una','unos','unas'].map(a=>`<button class="tab${a===d.a?' on':''}" data-a="${a}">${a}</button>`).join('')}</div></div>
-   <div class="edrow"><span>Nombre</span><input id="pzN" class="edin" maxlength="28" value="${esc(d.n)}" placeholder="${pl?'cajas de té':'tetera'}"></div>
-   ${pl?`<div class="edrow"><span>En singular</span><input id="pzS" class="edin" maxlength="28" value="${esc(d.s1||'')}" placeholder="caja de té"></div>`:''}
-   <div class="edrow"><span>Encima</span><div class="edseg sm" id="pzSt"><button class="tab${d.st?' on':''}" data-st="1">Se puede estar encima</button><button class="tab${d.st?'':' on'}" data-st="0">Bloquea la casilla</button></div></div>
-   <p class="note" id="pzEj">En las declaraciones: «Ana estaba junto a ${esc(ob[1])}» · «…en una habitación sin ${esc(ob[2])}»${d.st?` · «Ana estaba sobre ${esc(ob[1])}»`:''}.</p>`;
+  f.innerHTML=`<div class="edrow"><span>${_t('pz30')}</span><div class="edseg sm" id="pzA">${['un','una','unos','unas'].map(a=>`<button class="tab${a===d.a?' on':''}" data-a="${a}">${a}</button>`).join('')}</div></div>
+   <div class="edrow"><span>${_t('pz25')}</span><input id="pzN" class="edin" maxlength="28" value="${esc(d.n)}" placeholder="${pl?_t('pz32'):'tetera'}"></div>
+   ${pl?`<div class="edrow"><span>${_t('pz33')}</span><input id="pzS" class="edin" maxlength="28" value="${esc(d.s1||'')}" placeholder="${_t('pz34')}"></div>`:''}
+   <div class="edrow"><span>${_t('pz35')}</span><div class="edseg sm" id="pzSt"><button class="tab${d.st?' on':''}" data-st="1">${_t('pz36')}</button><button class="tab${d.st?'':' on'}" data-st="0">${_t('pz37')}</button></div></div>
+   <p class="note" id="pzEj">${_t('pz38',esc(ob[1]),esc(ob[2]),d.st?` · «Ana estaba sobre ${esc(ob[1])}»`:'')}</p>`;
   $('#pzA').onclick=e=>{const b=e.target.closest('[data-a]');if(b){d.a=b.dataset.a;PZ.dirty=true;pzFields()}};
   $('#pzSt').onclick=e=>{const b=e.target.closest('[data-st]');if(b){d.st=+b.dataset.st;PZ.dirty=true;pzFields()}};
-  const ej=()=>{const o=pzOB({...d,n:d.n.trim()||'tetera',s1:(d.s1||'').trim()});$('#pzEj').textContent=`En las declaraciones: «Ana estaba junto a ${o[1]}» · «…en una habitación sin ${o[2]}»${d.st?` · «Ana estaba sobre ${o[1]}»`:''}.`};
+  const ej=()=>{const o=pzOB({...d,n:d.n.trim()||'tetera',s1:(d.s1||'').trim()});$('#pzEj').textContent=`${_t('pz38',o[1],o[2],d.st?` · «Ana estaba sobre ${o[1]}»`:'')}`};
   $('#pzN').oninput=e=>{d.n=e.target.value;PZ.dirty=true;ej()};const s=$('#pzS');if(s)s.oninput=e=>{d.s1=e.target.value;PZ.dirty=true;ej()}}
 function pzDraw(){const P=PZ,cv=$('#pzC');if(!cv)return;const x=cv.getContext('2d'),R=P.R,u=cv.width/R;x.clearRect(0,0,cv.width,cv.height);
   for(let i=0;i<R*R;i++){const cx=(i%R)*u,cy=Math.floor(i/R)*u,v=P.g[i];
@@ -101,9 +101,9 @@ function pzDraw(){const P=PZ,cv=$('#pzC');if(!cv)return;const x=cv.getContext('2
   x.strokeStyle='rgba(0,0,0,.18)';x.lineWidth=1;x.beginPath();for(let k=1;k<R;k++){x.moveTo(k*u+.5,0);x.lineTo(k*u+.5,cv.height);x.moveTo(0,k*u+.5);x.lineTo(cv.width,k*u+.5)}x.stroke();
   if(P.mir){x.strokeStyle='rgba(228,59,68,.8)';x.lineWidth=2;x.setLineDash([6,5]);x.beginPath();x.moveTo(cv.width/2,0);x.lineTo(cv.width/2,cv.height);x.stroke();x.setLineDash([])}}
 function pzPrev(){const P=PZ,el=$('#pzPrev');if(!el)return;const d=P.d,b=bt();
-  if(d.k==='s'){TILES.__pre=pzEnc(P.g);el.innerHTML=`<svg viewBox="0 0 180 180"><defs>${tilePat('pzpre','__pre',b)}</defs><rect width="180" height="180" fill="url(#pzpre)"/><path d="M60 0v180M120 0v180M0 60h180M0 120h180" stroke="${INK}" stroke-opacity=".28" stroke-width="1.2"/></svg><small>Así queda el suelo de una sala de 3×3 casillas</small>`;return}
+  if(d.k==='s'){TILES.__pre=pzEnc(P.g);el.innerHTML=`<svg viewBox="0 0 180 180"><defs>${tilePat('pzpre','__pre',b)}</defs><rect width="180" height="180" fill="url(#pzpre)"/><path d="M60 0v180M120 0v180M0 60h180M0 120h180" stroke="${INK}" stroke-opacity=".28" stroke-width="1.2"/></svg><small>${_t('pz40')}</small>`;return}
   const svg=pxSvg(P.g),floors=['salon','cocina','dormitorio','claro'];
-  el.innerHTML=`<svg viewBox="0 0 240 60"><defs>${floors.map(th=>b.floor===3?patPx('pzf'+th,THEMES[th].f,pxPair(THEMES[th].c)):patDef('pzf'+th,THEMES[th].f,THEMES[th].c)).join('')}</defs>${floors.map((th,k)=>`<rect x="${k*60}" y="0" width="60" height="60" fill="url(#pzf${th})"/><g transform="translate(${k*60} 0)">${svg}</g>`).join('')}</svg><small>Sobre distintos suelos, al tamaño de una casilla</small>`}
+  el.innerHTML=`<svg viewBox="0 0 240 60"><defs>${floors.map(th=>b.floor===3?patPx('pzf'+th,THEMES[th].f,pxPair(THEMES[th].c)):patDef('pzf'+th,THEMES[th].f,THEMES[th].c)).join('')}</defs>${floors.map((th,k)=>`<rect x="${k*60}" y="0" width="60" height="60" fill="url(#pzf${th})"/><g transform="translate(${k*60} 0)">${svg}</g>`).join('')}</svg><small>${_t('pz41')}</small>`}
 function pzBind(){const P=PZ,cv=$('#pzC');
   const cell=e=>{const r=cv.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)/r.width*P.R),y=Math.floor((e.clientY-r.top)/r.height*P.R);return x<0||y<0||x>=P.R||y>=P.R?-1:y*P.R+x};
   const snap=()=>{P.und.push(P.g.slice());if(P.und.length>60)P.und.shift();P.red=[]};
@@ -130,7 +130,7 @@ function pzBind(){const P=PZ,cv=$('#pzC');
   $('#pzPal').onclick=e=>{const b=e.target.closest('[data-pc]');if(!b)return;P.col=+b.dataset.pc;if(P.tool==='era'||P.tool==='pick')P.tool='pen';pzScreen()};
   $('#pzClr').onclick=()=>{snap();P.dirty=true;P.g=pxDecode(pzNew(P.d.k).px);pzDraw();pzPrev()};
   $('#pzFrom').onclick=pzFromSheet;
-  $('#pzX').onclick=()=>{const go=()=>{const b=P.back;PZ=null;b()};if(P.dirty)confirmBox('¿Salir sin guardar?','Perderás lo que has pintado.','Salir','Seguir pintando',go);else go()};
+  $('#pzX').onclick=()=>{const go=()=>{const b=P.back;PZ=null;b()};if(P.dirty)confirmBox(_t('pz42'),_t('pz43'),_t('pz44'),_t('pz45'),go);else go()};
   $('#pzOk').onclick=pzSave}
 // pasa a la cuadrícula de 12×12 un suelo de patPx (rectángulos de 5 unidades)
 function pzFromFloor(th){const T=THEMES[th],svg=patPx('x',T.f,pxPair(T.c)),g=Array(144).fill(0);
@@ -139,47 +139,47 @@ function pzFromFloor(th){const T=THEMES[th],svg=patPx('x',T.f,pxPair(T.c)),g=Arr
 function pzFromSheet(){const P=PZ,mu=P.d.k==='m';sheetStack=[];
   const mine=Object.values(pzStore().all).filter(d=>d.k===P.d.k);
   const btn=(key,svg,lbl)=>`<button data-fr="${esc(key)}"><svg viewBox="0 0 60 60">${svg}</svg><small>${esc(lbl)}</small></button>`;
-  let body='<p>La pieza elegida se copia en el lienzo para que la retoques.</p>';
-  if(mine.length)body+=`<h3 class="sec">De la galería y tus piezas</h3><div class="edfl obj">${mine.map(d=>btn('g:'+d.id,mu?pxSvg(pxDecode(d.px)):`<defs>${tilePat('fr'+d.id,d.id,BT.pixel)}</defs><rect width="60" height="60" fill="url(#fr${d.id})"/>`,d.n)).join('')}</div>`;
+  let body='<p>'+_t('pz46')+'</p>';
+  if(mine.length)body+=`<h3 class="sec">${_t('pz47')}</h3><div class="edfl obj">${mine.map(d=>btn('g:'+d.id,mu?pxSvg(pxDecode(d.px)):`<defs>${tilePat('fr'+d.id,d.id,BT.pixel)}</defs><rect width="60" height="60" fill="url(#fr${d.id})"/>`,d.n)).join('')}</div>`;
   if(mu){const ks=Object.keys(PXS).filter(k=>k.startsWith('OB.')&&!k.startsWith('OB.u_')&&OB[k.slice(3)]&&k!=='OB.testigo'&&k!=='OB.sangre').sort((a,b)=>OB[a.slice(3)][0].localeCompare(OB[b.slice(3)][0],'es'));
-    body+=`<h3 class="sec">Muebles del juego</h3><div class="edfl obj">${ks.map(k=>btn('o:'+k,pxSvg(pxDecode(PXS[k])),OB[k.slice(3)][0])).join('')}</div>`}
+    body+=`<h3 class="sec">${_t('pz48')}</h3><div class="edfl obj">${ks.map(k=>btn('o:'+k,pxSvg(pxDecode(PXS[k])),OB[k.slice(3)][0])).join('')}</div>`}
   else{const ks=[...new Set(Object.keys(THEMES).map(k=>THEMES[k].f+'|'+THEMES[k].c.join()))].map(x=>Object.keys(THEMES).find(k=>THEMES[k].f+'|'+THEMES[k].c.join()===x));
-    body+=`<h3 class="sec">Suelos del juego</h3><div class="edfl">${ks.map(th=>btn('t:'+th,patPx('fs'+th,THEMES[th].f,pxPair(THEMES[th].c)).replace('<pattern','<defs><pattern').replace(/<\/pattern>$/,'</pattern></defs>')+`<rect width="60" height="60" fill="url(#fs${th})"/>`,THEMES[th].n[2])).join('')}</div>`}
-  sheet('Partir de una pieza',body);
+    body+=`<h3 class="sec">${_t('pz49')}</h3><div class="edfl">${ks.map(th=>btn('t:'+th,patPx('fs'+th,THEMES[th].f,pxPair(THEMES[th].c)).replace('<pattern','<defs><pattern').replace(/<\/pattern>$/,'</pattern></defs>')+`<rect width="60" height="60" fill="url(#fs${th})"/>`,THEMES[th].n[2])).join('')}</div>`}
+  sheet(_t('pz50'),body);
   $('#mbox').querySelectorAll('[data-fr]').forEach(b=>b.onclick=()=>{const v=b.dataset.fr,t=v.slice(0,1),k=v.slice(2);P.und.push(P.g.slice());P.red=[];P.dirty=true;
     if(t==='g'){const d=pzGet(k);P.g=pxDecode(d.px);if(mu&&!P.d.n){P.d.a=d.a;P.d.st=d.st}}else if(t==='o'){P.g=pxDecode(PXS[k]);const o=OB[k.slice(3)];if(!P.d.n)P.d.st=o[3]?1:0}else P.g=pzFromFloor(k);
     closeSheet();pzScreen()})}
 async function pzSave(){const P=PZ,d=P.d,mu=d.k==='m';d.n=d.n.trim().replace(/[<>]/g,'');if(d.s1)d.s1=d.s1.trim().replace(/[<>]/g,'');
-  if(!d.n){say('Ponle un nombre a la pieza.',true);$('#pzN').focus();return}
-  if(mu&&!P.g.some(v=>v>=0)){say('El lienzo está vacío: pinta algo antes de guardar.',true);return}
-  if(mu&&OB[Object.keys(OB).find(k=>!k.startsWith('u_')&&OB[k][0].toLowerCase()===d.n.toLowerCase())])say('Ya hay un mueble del juego con ese nombre: en las declaraciones se confundirían. Mejor elige otro.',true);
+  if(!d.n){say(_t('pz51'),true);$('#pzN').focus();return}
+  if(mu&&!P.g.some(v=>v>=0)){say(_t('pz52'),true);return}
+  if(mu&&OB[Object.keys(OB).find(k=>!k.startsWith('u_')&&OB[k][0].toLowerCase()===d.n.toLowerCase())])say(_t('pz53'),true);
   d.px=pzEnc(P.g);d.au=(typeof detName==='function'&&detName()||'').slice(0,24);d.d=Date.now();if(!mu){delete d.a;delete d.st;delete d.s1}else if(!pzPlural(d))delete d.s1;else d.s1=d.s1||d.n;
-  d.id=pzHash(d);const v=pzValid(d);if(!v){say('No he podido guardar la pieza.',true);return}
-  pzKeep(v,true);const b=$('#pzOk');b.disabled=true;b.textContent='Subiendo a la galería…';let ok=true;
+  d.id=pzHash(d);const v=pzValid(d);if(!v){say(_t('pz54'),true);return}
+  pzKeep(v,true);const b=$('#pzOk');b.disabled=true;b.textContent=_t('pz55');let ok=true;
   try{await galSave(v)}catch(e){ok=false;const s=pzStore();if(!s.pend.includes(v.id))s.pend.push(v.id);store.set(PZ_K,s);galErr=String(e&&(e.code||e.message)||e)}
-  const back=P.back;PZ=null;back(v);say(ok?`«${v.n}» está en la galería.`:`«${v.n}» se ha guardado en este navegador; se subirá a la galería cuando haya conexión.`,!ok)}
+  const back=P.back;PZ=null;back(v);say(ok?`${_t('pz56',v.n)}`:`${_t('pz57',v.n)}`,!ok)}
 
 /* ---------- pantalla de piezas (desde el creador) ---------- */
 let pzTab='m';
 function pzHome(){S=null;G=null;const s=pzStore();
-  $('#app').innerHTML=`<div class="top"><div><h1>Pintor de piezas</h1><div class="case">Muebles y suelos en píxeles para tus casos</div></div><button class="btn" id="pzBack">Volver</button></div>
-  <div class="menu edmenu"><button class="hm" id="pzNm"><b>Pintar un mueble ›</b><span>Lienzo de 20×20 con la paleta de 32 colores</span></button><button class="hm" id="pzNs"><b>Pintar una baldosa ›</b><span>Suelo de 12×12 que se repite por la sala</span></button></div>
-  <div class="tabs"><button class="tab${pzTab==='m'?' on':''}" data-pz="m">Muebles</button><button class="tab${pzTab==='s'?' on':''}" data-pz="s">Suelos</button></div>
-  <div id="pzL"><p class="loading">Abriendo la galería…</p></div><div class="status" id="status" role="status"></div>`;
+  $('#app').innerHTML=`<div class="top"><div><h1>${_t('pz58')}</h1><div class="case">${_t('pz59')}</div></div><button class="btn" id="pzBack">${_t('pz60')}</button></div>
+  <div class="menu edmenu"><button class="hm" id="pzNm"><b>${_t('pz61')}</b><span>${_t('pz62')}</span></button><button class="hm" id="pzNs"><b>${_t('pz63')}</b><span>${_t('pz64')}</span></button></div>
+  <div class="tabs"><button class="tab${pzTab==='m'?' on':''}" data-pz="m">${_t('pz65')}</button><button class="tab${pzTab==='s'?' on':''}" data-pz="s">${_t('pz66')}</button></div>
+  <div id="pzL"><p class="loading">${_t('pz67')}</p></div><div class="status" id="status" role="status"></div>`;
   $('#pzBack').onclick=creadorHome;$('#pzNm').onclick=()=>pzPaint(pzNew('m'),pzHome);$('#pzNs').onclick=()=>pzPaint(pzNew('s'),pzHome);
   $('#app').querySelector('.tabs').onclick=e=>{const b=e.target.closest('[data-pz]');if(b){pzTab=b.dataset.pz;pzHome()}};
   const list=()=>{const t=pzStore(),gal=galCache||[],ids=new Set(gal.map(d=>d.id)),mine=t.mine.map(id=>t.all[id]).filter(d=>d&&d.k===pzTab),others=gal.filter(d=>d.k===pzTab&&!t.mine.includes(d.id));
-    const card=d=>`<button data-pv="${d.id}">${pzIcon(d)}<small>${esc(d.n)}</small>${t.pend.includes(d.id)?'<i class="st pend">sin subir</i>':d.k==='m'&&d.st?'<i class="st">pisable</i>':''}</button>`;
-    $('#pzL').innerHTML=`<h3 class="sec">Tus piezas · ${mine.length}</h3>${mine.length?`<div class="edfl obj">${mine.map(card).join('')}</div>`:'<p class="note">Todavía no has pintado ninguna.</p>'}
-      ${t.pend.length?`<div class="edcard warn"><p>${t.pend.length===1?'Hay una pieza':'Hay '+t.pend.length+' piezas'} sin subir a la galería.</p><button class="btn sm" id="pzRetry">Subirlas ahora</button></div>`:''}
-      <h3 class="sec">Galería de la comunidad · ${others.length}</h3>${others.length?`<div class="edfl obj">${others.map(card).join('')}</div>`:`<p class="note">${galErr?'No se ha podido abrir la galería ('+esc(galErr)+'). Tus piezas siguen en este navegador.':'Aún no hay piezas de otros autores.'}</p>`}`;
+    const card=d=>`<button data-pv="${d.id}">${pzIcon(d)}<small>${esc(d.n)}</small>${t.pend.includes(d.id)?'<i class="st pend">'+_t('pz68')+'</i>':d.k==='m'&&d.st?'<i class="st">'+_t('ed.walk')+'</i>':''}</button>`;
+    $('#pzL').innerHTML=`<h3 class="sec">${_t('pz69',mine.length)}</h3>${mine.length?`<div class="edfl obj">${mine.map(card).join('')}</div>`:'<p class="note">'+_t('pz70')+'</p>'}
+      ${t.pend.length?`<div class="edcard warn"><p>${_t('pz71',t.pend.length===1?_t('pz72'):''+_t('pz73')+' '+t.pend.length+' piezas')}</p><button class="btn sm" id="pzRetry">${_t('pz74')}</button></div>`:''}
+      <h3 class="sec">${_t('pz75',others.length)}</h3>${others.length?`<div class="edfl obj">${others.map(card).join('')}</div>`:`<p class="note">${galErr?_t('pz76')+esc(galErr)+_t('pz77'):_t('pz78')}</p>`}`;
     $('#pzL').onclick=e=>{const b=e.target.closest('[data-pv]');if(b)pzInfo(b.dataset.pv,pzHome)};
-    const r=$('#pzRetry');if(r)r.onclick=async()=>{r.disabled=true;r.textContent='Subiendo…';const n=await galFlush();say(n?`Subidas: ${n}.`:'No se ha podido conectar con la galería.',!n);list()}};
+    const r=$('#pzRetry');if(r)r.onclick=async()=>{r.disabled=true;r.textContent=_t('pz79');const n=await galFlush();say(n?`Subidas: ${n}.`:_t('pz80'),!n);list()}};
   list();galLoad(true).then(()=>{if($('#pzL'))list()});galFlush().then(n=>{if(n&&$('#pzL'))list()});scrollTo(0,0)}
 function pzIcon(d){return d.k==='m'?`<svg viewBox="0 0 60 60">${OB[pzKey(d.id)]?OB[pzKey(d.id)][4]:pxSvg(pxDecode(d.px))}</svg>`:`<svg viewBox="0 0 60 60"><defs>${tilePat('ic'+d.id,d.id,bt())}</defs><rect width="60" height="60" fill="url(#ic${d.id})"/></svg>`}
 function pzInfo(id,back){const d=pzGet(id);if(!d)return;sheetStack=[];const o=d.k==='m'?pzOB(d):null;
-  sheet(esc(cap(d.n)),`<div class="pzinfo">${pzIcon(d).replace('<svg ','<svg class="big" ')}<div>${o?`<p><b>${esc(cap(o[1]))}</b> · ${o[3]?'se puede estar encima':'bloquea la casilla'}</p>`:'<p><b>Baldosa de suelo</b></p>'}
-    <p class="note">${d.au?'Pintada por '+esc(d.au):'Autor anónimo'}${d.d?' · '+new Date(d.d).toLocaleDateString('es-ES',{day:'numeric',month:'short',year:'numeric'}):''}</p></div></div>
-    <div class="tools"><button class="btn pri" id="pzCopy">Hacer una copia para retocarla</button></div>`);
+  sheet(esc(cap(d.n)),`<div class="pzinfo">${pzIcon(d).replace('<svg ','<svg class="big" ')}<div>${o?`<p><b>${esc(cap(o[1]))}</b> · ${o[3]?_t('pz81'):_t('pz82')}</p>`:'<p><b>'+_t('pz83')+'</b></p>'}
+    <p class="note">${d.au?''+_t('pz84')+' '+esc(d.au):_t('pz85')}${d.d?' · '+new Date(d.d).toLocaleDateString(langLoc(),{day:'numeric',month:'short',year:'numeric'}):''}</p></div></div>
+    <div class="tools"><button class="btn pri" id="pzCopy">${_t('pz86')}</button></div>`);
   $('#pzCopy').onclick=()=>{closeSheet();pzPaint({...d,n:d.n},back)}}
 pzRegAll();

@@ -6,6 +6,7 @@
    Cómo se usa
    - Textos sueltos de la interfaz: t('clave') busca en el paquete 'ui' (src/textos.js); t('paquete.clave') en otro.
      Un valor puede ser una función (plurales, datos): t('opts.statsN',3). Si es una cadena, t('x',{n:3}) cambia {n}.
+   - Textos por filas (lo normal desde la entrega 2): i18nRows('ui',{clave:['es','en','pt','it']}), en el orden de LANGS.
    - Textos agrupados de un módulo: const REP_TXT=i18nPack('rep',{es:{…},en:{…},pt:{…},it:{…}}). Se lee igual que
      un objeto (REP_TXT.title) y devuelve siempre el idioma actual, así que no hay que reconstruir nada al cambiarlo.
    - Lo que falta en un idioma sale en español (y en t(), si tampoco está en español, la propia clave). Con
@@ -30,7 +31,9 @@ function langDetect(){const ls=[].concat(navigator.languages||[],navigator.langu
   for(const x of ls){const b=String(x).slice(0,2).toLowerCase(),e=LANGS.find(y=>y[0]===b);if(e&&e[2])return b}return 'es'}
 function langSaved(){try{const l=JSON.parse(localStorage.getItem(LANG_K));return langOk(l)?l:null}catch(e){return null}}
 const langNow=()=>LANG,langLoc=()=>LANG_LOC[LANG]||'es-ES';
-function langSet(l,keep=true){if(!langOk(l))return;LANG=l;document.documentElement.lang=l;
+// título de la pestaña en el idioma actual (en español se deja el de la página: el artefacto pone el suyo)
+let I18N_T0=null;function i18nTitle(){if(typeof I18N==='undefined'||!I18N.ui||!I18N.ui.es||!I18N.ui.es['doc.title'])return;if(I18N_T0===null)I18N_T0=document.title;document.title=LANG==='es'?I18N_T0:t('doc.title')}
+function langSet(l,keep=true){if(!langOk(l))return;LANG=l;document.documentElement.lang=l;i18nTitle();
   if(keep)try{localStorage.setItem(LANG_K,JSON.stringify(l))}catch(e){}}
 langSet(langSaved()||langDetect(),false);
 const I18N_DBG=/[?&]i18n=faltan\b/.test(location.search),i18nMiss=new Set();
@@ -39,8 +42,21 @@ function i18nWarn(p,k){if(!I18N_DBG||LANG==='es')return;const id=LANG+':'+p+'.'+
 function i18nGet(p,k){const P=I18N[p]||{},c=P[LANG];if(c&&Object.prototype.hasOwnProperty.call(c,k))return c[k];i18nWarn(p,k);return(P.es||{})[k]}
 function i18nPack(name,langs){const P=I18N[name]||(I18N[name]={});for(const l in langs)P[l]=Object.assign(P[l]||{},langs[l]);
   return new Proxy({},{get:(_,k)=>typeof k==='string'?i18nGet(name,k):undefined,has:(_,k)=>k in(P.es||{})})}
+// lo mismo, pero por filas: {clave:[es,en,pt,it]} (el orden de LANGS). Más cómodo para ver que no falta ningún idioma.
+function i18nRows(name,rows){const L=LANGS.map(x=>x[0]),p={};L.forEach(l=>p[l]={});
+  for(const k in rows){const r=rows[k];L.forEach((l,i)=>{if(r[i]!==undefined&&r[i]!==null)p[l][k]=r[i]})}return i18nPack(name,p)}
+// fecha larga con el día de la semana («Lunes 14 de diciembre», «Monday 14 December»…)
+function dateLong(d){let s=d.toLocaleDateString(langLoc(),{weekday:'long',day:'numeric',month:'long'});if(LANG==='es')s=s.replace(',','');return s.charAt(0).toUpperCase()+s.slice(1)}
+// números con un decimal en el formato del idioma (1,5 / 1.5)
+const num1=v=>Number(v).toLocaleString(langLoc(),{minimumFractionDigits:1,maximumFractionDigits:1});
 function t(key,...a){const i=key.indexOf('.'),p=i>0&&I18N[key.slice(0,i)]?key.slice(0,i):'ui',k=p==='ui'&&!key.startsWith('ui.')?key:key.slice(i+1);
   let v=i18nGet(p,k);if(v===undefined)return key;
   if(typeof v==='function')return v(...a);
   if(a[0]&&typeof a[0]==='object')v=String(v).replace(/\{(\w+)\}/g,(m,x)=>x in a[0]?a[0][x]:m);
   return v}
+// alias de t() para los ficheros donde «t» es también nombre de variable (creador, declaraciones, piezas, comunidad)
+function _t(k,...a){return t(k,...a)}
+// listas y tablas con textos que se crean al cargar (const X=[…_t(…)…]): i18nLive(()=>[…]) las vuelve a crear al cambiar de idioma
+function i18nLive(f){const c={},cur=()=>c[LANG]||(c[LANG]=f());
+  return new Proxy(f(),{get:(_,k)=>{const o=cur(),v=o[k];return typeof v==='function'?v.bind(o):v},has:(_,k)=>k in cur(),
+    ownKeys:()=>Reflect.ownKeys(cur()),getOwnPropertyDescriptor:(_,k)=>Object.getOwnPropertyDescriptor(cur(),k)})}
