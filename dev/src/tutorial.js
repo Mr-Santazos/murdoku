@@ -3,7 +3,7 @@
    (edGame) con G.tut=true. Un recuadro va explicando cada paso y espera a que el jugador lo haga.
    TODOS los textos del tutorial están en TUT_TXT, juntos, para traducirlos. Las declaraciones las redacta el juego (txt), así que
    salen en el idioma del juego sin tocar nada aquí. */
-const TUT_TXT={
+const TUT_TXT=i18nPack('tut',{es:{ // de momento solo en español (entrega 2 de los idiomas)
   // el caso
   title:'Caso de práctica',
   place:'la casa de campo',
@@ -63,7 +63,7 @@ const TUT_TXT={
   menuBtn:'Tutorial guiado ›',
   menuSub:'Aprende a jugar paso a paso con un caso de práctica',
   menuSec:'Aprender',
-  rulesBtn:'▶ Jugar el tutorial guiado'};
+  rulesBtn:'▶ Jugar el tutorial guiado'}});
 
 const TUT_K='murdoku-tutorial';
 // el caso: 5×5, salón (0), cocina (1) y biblioteca (2). Solución: víctima E2, Adela A4, Bruno B3, Celia C5 y Duarte (el asesino) D1

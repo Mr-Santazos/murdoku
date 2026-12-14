@@ -6,8 +6,9 @@
      cada uno escribe el suyo y solo el dueño del juego los lee todos (Comunidad › Moderación › Fallos y sugerencias).
    - GitHub: la versión de GitHub sustituye la línea «let repSend=» (gh/solo_github.js) por la acción «reporte» del Apps Script v5,
      que los guarda en la pestaña «reportes» de la hoja.
-   TODOS los textos están en REP_TXT, juntos, para traducirlos. */
-const REP_TXT={
+   TODOS los textos están en REP_TXT (paquete 'rep' de i18n.js), en los cuatro idiomas. Lo que falte en uno sale en español. */
+const REP_TXT=i18nPack('rep',{
+es:{
   optBtn:'Fallos y sugerencias',
   optSub:'Cuéntanos qué falla o qué echas en falta',
   title:'Fallos y sugerencias',
@@ -34,8 +35,83 @@ const REP_TXT={
   listErr:'No se han podido leer. Solo el creador del juego puede verlos.',
   loading:'Cargando…',
   kindName:{fallo:'Fallo',idea:'Sugerencia',otro:'Otra cosa'},
-  date:t=>new Date(t).toLocaleString('es-ES',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
-};
+  date:t=>new Date(t).toLocaleString(langLoc(),{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
+},
+en:{
+  optBtn:'Bugs and suggestions',
+  optSub:'Tell us what’s broken or what you miss',
+  title:'Bugs and suggestions',
+  intro:'Is something not working as it should, or do you have an idea for an improvement? Write it here and it will reach the game’s creator.',
+  kinds:[['fallo','🐞 A bug'],['idea','💡 A suggestion'],['otro','✉️ Something else']],
+  place:{fallo:'What happened, where you were and what you expected to happen. For example: “In the daily case, when I tap a square…”',idea:'What you’d like the game to have or what you would change.',otro:'Whatever you want to tell us.'},
+  who:n=>`It’s sent with your detective name (${n?`“${n}”`:'you haven’t chosen one yet: you’ll appear as “Detective”'}), an anonymous identifier for this device, and the style, language and browser you use, so that bugs can be reproduced.`,
+  send:'Send',
+  sending:'Sending…',
+  short:'Please write a little more.',
+  wait:'You’ve just sent one. Wait a few seconds before sending another.',
+  thanks:'Thank you! We’ve received it.',
+  thanksSub:'Every message gets read. If you want to tell us more, you can send another.',
+  another:'Write another',
+  close:'Back to Options',
+  err:{nodb:'No connection to the server. Try again later: your text stays saved here.',noid:'This account can’t send messages.',nowrite:'Your account can’t send messages to this game.',blocked:'This device can’t send messages.',muchos:'You’ve sent a lot of messages today. Try again tomorrow: your text stays saved here.',error:'It couldn’t be sent. Try again later: your text stays saved here.'},
+  listBtn:'Bugs and suggestions received ›',
+  listTitle:'Bugs and suggestions',
+  listBack:'‹ Moderation',
+  listEmpty:'None have arrived yet.',
+  listErr:'They couldn’t be read. Only the game’s creator can see them.',
+  loading:'Loading…',
+  kindName:{fallo:'Bug',idea:'Suggestion',otro:'Something else'}
+},
+pt:{
+  optBtn:'Erros e sugestões',
+  optSub:'Conte para nós o que não funciona ou o que está faltando',
+  title:'Erros e sugestões',
+  intro:'Alguma coisa não funciona como deveria ou você tem uma ideia para melhorar? Escreva aqui e a mensagem vai chegar ao criador do jogo.',
+  kinds:[['fallo','🐞 Um erro'],['idea','💡 Uma sugestão'],['otro','✉️ Outra coisa']],
+  place:{fallo:'O que aconteceu, onde você estava e o que esperava que acontecesse. Por exemplo: “No caso do dia, ao tocar em uma casa…”',idea:'O que você gostaria que o jogo tivesse ou o que mudaria.',otro:'O que você quiser contar.'},
+  who:n=>`É enviado com o seu nome de detetive (${n?`“${n}”`:'você ainda não escolheu um: vai aparecer como “Detective”'}), um identificador anônimo deste dispositivo, o estilo, o idioma e o navegador que você usa, para que seja possível reproduzir os erros.`,
+  send:'Enviar',
+  sending:'Enviando…',
+  short:'Escreva um pouco mais, por favor.',
+  wait:'Você acabou de enviar uma. Espere alguns segundos antes de mandar outra.',
+  thanks:'Obrigado! Recebemos sua mensagem.',
+  thanksSub:'Todas as mensagens são lidas. Se quiser contar mais alguma coisa, pode enviar outra.',
+  another:'Escrever outra',
+  close:'Voltar para Opções',
+  err:{nodb:'Sem conexão com o servidor. Tente mais tarde: seu texto fica salvo aqui.',noid:'Com esta conta não é possível enviar mensagens.',nowrite:'Sua conta não pode enviar mensagens para este jogo.',blocked:'Este dispositivo não pode enviar mensagens.',muchos:'Você enviou muitas mensagens hoje. Tente amanhã: seu texto fica salvo aqui.',error:'Não foi possível enviar. Tente mais tarde: seu texto fica salvo aqui.'},
+  listBtn:'Erros e sugestões recebidos ›',
+  listTitle:'Erros e sugestões',
+  listBack:'‹ Moderação',
+  listEmpty:'Ainda não chegou nenhum.',
+  listErr:'Não foi possível carregar. Só o criador do jogo pode ver.',
+  loading:'Carregando…',
+  kindName:{fallo:'Erro',idea:'Sugestão',otro:'Outra coisa'}
+},
+it:{
+  optBtn:'Errori e suggerimenti',
+  optSub:'Raccontaci cosa non va o cosa ti manca',
+  title:'Errori e suggerimenti',
+  intro:'Qualcosa non funziona come dovrebbe o ti viene in mente un miglioramento? Scrivilo qui e arriverà al creatore del gioco.',
+  kinds:[['fallo','🐞 Un errore'],['idea','💡 Un suggerimento'],['otro','✉️ Altro']],
+  place:{fallo:'Cosa è successo, dove ti trovavi e cosa ti aspettavi. Per esempio: «Nel caso del giorno, toccando una casella…»',idea:'Cosa ti piacerebbe che avesse il gioco o cosa cambieresti.',otro:'Quello che vuoi raccontare.'},
+  who:n=>`Viene inviato con il tuo nome da detective (${n?`«${n}»`:'non ne hai ancora scelto uno: comparirai come «Detective»'}), un identificativo anonimo di questo dispositivo, lo stile, la lingua e il browser che usi, per poter riprodurre gli errori.`,
+  send:'Invia',
+  sending:'Invio in corso…',
+  short:'Scrivi ancora un po’, per favore.',
+  wait:'Ne hai appena inviato uno. Aspetta qualche secondo prima di mandarne un altro.',
+  thanks:'Grazie! Lo abbiamo ricevuto.',
+  thanksSub:'Ogni messaggio viene letto. Se vuoi raccontare altro, puoi inviarne un altro.',
+  another:'Scrivine un altro',
+  close:'Torna alle Opzioni',
+  err:{nodb:'Nessuna connessione al server. Riprova più tardi: il tuo testo resta salvato qui.',noid:'Con questo account non si possono inviare messaggi.',nowrite:'Il tuo account non può inviare messaggi a questo gioco.',blocked:'Questo dispositivo non può inviare messaggi.',muchos:'Oggi hai inviato molti messaggi. Riprova domani: il tuo testo resta salvato qui.',error:'Impossibile inviare. Riprova più tardi: il tuo testo resta salvato qui.'},
+  listBtn:'Errori e suggerimenti ricevuti ›',
+  listTitle:'Errori e suggerimenti',
+  listBack:'‹ Moderazione',
+  listEmpty:'Non ne è ancora arrivato nessuno.',
+  listErr:'Impossibile leggerli. Solo il creatore del gioco può vederli.',
+  loading:'Caricamento…',
+  kindName:{fallo:'Errore',idea:'Suggerimento',otro:'Altro'}
+}});
 const REP_K='murdoku-reporte',REP_MAX=1000;
 // datos que acompañan al mensaje
 const repInfo=()=>({st:store.get(THEME_K,'clasico'),lg:langNow(),nav:String(navigator.userAgent||'').slice(0,160)});

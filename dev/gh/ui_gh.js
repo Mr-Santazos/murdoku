@@ -194,7 +194,17 @@ async function rkSubmit(entry){
   catch(e){rkLast='escritura: '+(e&&(e.code+' '+(e.message||''))||e);return{ok:false,why:e&&e.code==='invalid_argument'?'nowrite':'error'}}}
 async function rkSetProfile(){const env=await rkEnv();if(!env.db||!env.uid)return;const alias=detName(),av=detAv();
   try{const ref=env.db.doc('ranking/'+env.uid);const cur=await withTimeout(ref.get());if(cur.exists)await withTimeout(ref.update({alias,av,avt:store.get(THEME_K,'clasico'),...(av===4?{avc:getCustom()}:{})}))}catch(e){}}
-const WHY={nodb:'El ranking todavía no está conectado a la hoja de Google.',noid:'Con esta cuenta no se puede guardar en el ranking.',nowrite:'Este dispositivo no puede escribir en el ranking (clave incorrecta). Si borraste los datos del navegador, pide que borren tu fila de la hoja.',error:'No se ha podido conectar con el ranking. Inténtalo más tarde.'};
+// avisos del ranking. La versión de GitHub sustituye esta llamada entera por la sección «why» de gh/solo_github.js
+const WHY=i18nPack('why',{
+es:{nodb:'El ranking todavía no está conectado a la hoja de Google.',noid:'Con esta cuenta no se puede guardar en el ranking.',nowrite:'Este dispositivo no puede escribir en el ranking (clave incorrecta). Si borraste los datos del navegador, pide que borren tu fila de la hoja.',error:'No se ha podido conectar con el ranking. Inténtalo más tarde.',
+  apareces:' Apareces como «Detective»; elige tu nombre en la pantalla de inicio.'},
+en:{nodb:'The ranking isn’t connected to the Google sheet yet.',noid:'This account can’t save to the ranking.',nowrite:'This device can’t write to the ranking (wrong key). If you cleared your browser data, ask for your row in the sheet to be deleted.',error:'Couldn’t connect to the ranking. Please try again later.',
+  apareces:' You appear as “Detective”; choose your name on the home screen.'},
+pt:{nodb:'O ranking ainda não está conectado à planilha do Google.',noid:'Com esta conta não é possível salvar no ranking.',nowrite:'Este dispositivo não pode escrever no ranking (chave incorreta). Se você apagou os dados do navegador, peça para apagarem sua linha da planilha.',error:'Não foi possível conectar ao ranking. Tente mais tarde.',
+  apareces:' Você aparece como “Detective”; escolha seu nome na tela inicial.'},
+it:{nodb:'La classifica non è ancora collegata al foglio Google.',noid:'Con questo account non si può salvare in classifica.',nowrite:'Questo dispositivo non può scrivere in classifica (chiave errata). Se hai cancellato i dati del browser, chiedi che venga eliminata la tua riga dal foglio.',error:'Impossibile collegarsi alla classifica. Riprova più tardi.',
+  apareces:' Compari come «Detective»; scegli il tuo nome nella schermata iniziale.'}
+});
 function rkTable(rows,mine,kind){if(!rows.length)return'<p class="rkempty">Todavía no hay nadie. ¡Sé el primero!</p>';
   return`<table class="rec rk"><thead><tr><th class="n">#</th><th>Detective</th>${kind==='day'?'<th class="n">Tiempo</th><th class="n">Pistas</th>':'<th class="n">Días</th>'}<th class="n">Puntos</th></tr></thead><tbody>${rows.map((r,k)=>`<tr class="${r.id===mine?'me':''}"><td class="n">${k+1}</td><td><span class="rkn"><span class="ra">${detAvatar(r.av===4?4:(r.av|0)%4,r.av===4?sanitizeCustom(r.avc):null,r.avt||'clasico')}</span>${esc(r.alias||'Detective')}</span></td>${kind==='day'?`<td class="n">${clock(r.t)}</td><td class="n">${(r.h||0)+(r.dd||0)}${r.w?` · ${r.w}✕`:''}</td>`:`<td class="n">${r.n}</td>`}<td class="n">${clock(r.sc)}</td></tr>`).join('')}</tbody></table>`}
 function rkRows(all,kind){const today=dkey(new Date());
@@ -222,7 +232,7 @@ async function rkAfterWin(entry){
     if(!r.ok){box.innerHTML=`<p>${WHY[r.why]||WHY.error}</p><p class="diag">Detalle técnico: ${esc(r.why+' · '+rkLast)}</p>`;return}
     const env=await rkEnv();let all=[];try{all=await rkLoad(env.db)}catch(e){}
     const rows=rkRows(all,'day'),pos=rows.findIndex(x=>x.id===env.uid);await rkNames(env,rows);
-    box.innerHTML=`<p><b>${pos>=0?`Estás en el puesto ${pos+1} de ${rows.length} hoy.`:'Resultado guardado.'}</b>${detName()?'':' Apareces como «Detective»; elige tu nombre en la pantalla de inicio.'}</p>${rkTable(rows.slice(0,5),env.uid,'day')}<button class="btn" id="bRk">Ver ranking completo</button>`;
+    box.innerHTML=`<p><b>${pos>=0?`Estás en el puesto ${pos+1} de ${rows.length} hoy.`:'Resultado guardado.'}</b>${detName()?'':WHY.apareces}</p>${rkTable(rows.slice(0,5),env.uid,'day')}<button class="btn" id="bRk">Ver ranking completo</button>`;
     $('#bRk').onclick=()=>{$('#modal').classList.remove('open');rankingScreen('day')}};
   send();
 }
@@ -449,7 +459,7 @@ function start(){{const own=store.get(THEME_K,'clasico');if(window.MTHEME&&windo
 const MECHS=[['weapon','Arma del crimen','Hay que situar también el arma, junto al asesino'],['liar','Un mentiroso','Una de las declaraciones es falsa'],['reloj','Contrarreloj','Cada cierto tiempo el asesino vuelve a matar'],['wit','Testigo ocular','Alguien que no es sospechoso vio cosas desde su sitio'],['ev','Pistas físicas','Indicios en el plano que delatan a un sospechoso por su aspecto'],['alibi','Coartadas','Sospechosos que se dan coartada unos a otros'],['hora','Una hora antes','Dónde estaban a las 22:00; desde entonces solo pudieron pasar a una sala contigua']];
 const tgH=(k,l,d,lock,set)=>{const M=set?modsN():mods(),on=lock||M[k];return`<button class="tg${on?' on':''}${lock?' lock':''}" data-mod="${k}"${set?' data-set="n"':''} aria-pressed="${!!on}"${lock?' disabled':''}><b>${l}</b><span>${d}</span></button>`};
 let sheetStack=[];
-function sheet(title,body,back){$('#mbox').innerHTML=`<div class="shh">${back?'<button class="btn sm" data-back aria-label="Volver">‹ Volver</button>':''}<h2>${title}</h2><button class="btn sm x" data-close aria-label="Cerrar">✕</button></div>${body}`;$('#modal').classList.add('open','sheet');$('#mbox').scrollTop=0}
+function sheet(title,body,back){$('#mbox').innerHTML=`<div class="shh">${back?`<button class="btn sm" data-back aria-label="${t('backAria')}">${t('back')}</button>`:''}<h2>${title}</h2><button class="btn sm x" data-close aria-label="${t('closeAria')}">✕</button></div>${body}`;$('#modal').classList.add('open','sheet');$('#mbox').scrollTop=0}
 function closeSheet(){const m=$('#modal');if(m&&m.classList.contains('sheet')){m.classList.remove('open','sheet')}sheetStack=[]}
 function go(view,arg,push=true){if(push)sheetStack.push([view,arg]);const back=sheetStack.length>1;
   if(view==='new')sheet('Nuevo caso',`<h3 class="sec">${TUT_TXT.menuSec}</h3><div class="menu"><button class="hm" data-tut><b>${TUT_TXT.menuBtn}</b><span>${TUT_TXT.menuSub}</span></button></div><h3 class="sec">Normal</h3><div class="menu">${['facil','medio','dificil'].map(k=>{const c=CFG[k];return`<button class="hm" data-go="lv" data-arg="${k}"><b>${c.label} ›</b><span>${c.N}×${c.N} · ${c.N-1} sospechosos · ${c.K} habitaciones${c.given?' · cadáver a la vista':' · hay que localizar el cadáver'}</span></button>`}).join('')}
@@ -474,14 +484,14 @@ function go(view,arg,push=true){if(push)sheetStack.push([view,arg]);const back=s
   else if(view==='daily'){const st=loadStats(),di=dailyInfo(),done=st.daily[di.key];
     sheet('Caso del día',`<div class="lv daily"><small>El mismo para todos</small><b>${di.label}</b><span>${esc(di.what)}</span>${done?`<p class="done">Resuelto en ${clock(done.t)}${done.h?` con ${done.h} pista${done.h>1?'s':''}`:' sin pistas'}.</p>`:''}<div class="tools"><button class="btn pri" data-daily>${done?'Volver a jugar':'Jugar el caso de hoy'}</button><button class="btn" data-rank>Ranking</button></div><p class="note">Cada día, un lugar y un estilo distintos: bosque, aldea, ciudad, puerto, cementerio o feria, casi siempre con uno de los estilos que solo aparecen aquí. Se resuelve en 5–10 minutos. Los viernes hay testigo, los sábados pistas físicas y los domingos arma del crimen.</p></div>`,back)}
   else if(view==='opts'){const st=loadStats(),n=st.solved.length,lg=LANGS.find(x=>x[0]===langNow())||LANGS[0];
-    sheet('Opciones',`<div class="menu">
-    <button class="hm" data-go="style"><b>Estilo ›</b><span>${esc((THEMES_UI.find(x=>x[0]===store.get(THEME_K,'clasico'))||THEMES_UI[0])[1])}</span></button>
-    <button class="hm" data-go="rules"><b>Reglas ›</b><span>Cómo se juega, controles y códigos</span></button>
-    <button class="hm" data-go="stats"><b>Estadísticas ›</b><span>${n?`${n} caso${n>1?'s':''} resuelto${n>1?'s':''} · tiempos y progreso`:'Tus tiempos y progreso'}</span></button>
-    <button class="hm" data-go="lang"><b>Idioma ›</b><span>${lg[1]}</span></button>
+    sheet(t('opts.title'),`<div class="menu">
+    <button class="hm" data-go="style"><b>${t('opts.style')} ›</b><span>${esc((THEMES_UI.find(x=>x[0]===store.get(THEME_K,'clasico'))||THEMES_UI[0])[1])}</span></button>
+    <button class="hm" data-go="rules"><b>${t('opts.rules')} ›</b><span>${t('opts.rulesSub')}</span></button>
+    <button class="hm" data-go="stats"><b>${t('opts.stats')} ›</b><span>${n?t('opts.statsN',n):t('opts.stats0')}</span></button>
+    <button class="hm" data-go="lang"><b>${t('opts.lang')} ›</b><span>${lg[1]}</span></button>
     <button class="hm rpb" data-go="report"><b>${REP_TXT.optBtn} ›</b><span>${REP_TXT.optSub}</span></button></div>`,back)}
   else if(view==='report')repSheet(back);
-  else if(view==='lang')sheet('Idioma',`<div class="menu">${LANGS.map(([k,n,d,ok])=>`<button class="hm lg${langNow()===k?' on':''}" data-lang="${k}" aria-pressed="${langNow()===k}"${ok?'':' disabled'}><b>${n}${langNow()===k?' ✓':''}</b><span>${ok?d:'Próximamente'}</span></button>`).join('')}</div><p class="note">De momento Murdoku solo está en español. El inglés, el portugués y el italiano llegarán más adelante.</p>`,back);
+  else if(view==='lang')sheet(t('lang.title'),`<div class="menu">${LANGS.map(([k,n,ok])=>{const on=langNow()===k,P=I18N.ui[k]||{};return`<button class="hm lg${on?' on':''}" data-lang="${k}" lang="${k}" aria-pressed="${on}"><b>${n}${on?' ✓':''}</b><span>${P['lang.self']}${ok?'':`<small class="lgwip">${P['lang.wip']}</small>`}</span></button>`}).join('')}</div><p class="note">${t('lang.note')}</p>`,back);
   else if(view==='style')sheet('Estilo del juego',`<div class="stg">${THEMES_UI.map(([k,n,d,c])=>`<button data-theme="${k}" class="${window.MTHEME===k?'on':''}" aria-pressed="${window.MTHEME===k}"><span class="sw">${c.map(x=>`<i style="background:${x}"></i>`).join('')}</span><b>${n}</b><span>${d}</span></button>`).join('')}</div>`,back);
   else if(view==='rules')sheet('Cómo se juega',`<div class="tools"><button class="btn pri" data-tut>${TUT_TXT.rulesBtn}</button></div><div class="story">${rulesHTML()}<p>Las mecánicas especiales (arma, mentiroso, contrarreloj, testigo, pistas físicas, coartadas y «una hora antes») se explican al empezar cada caso que las incluya.</p></div>
     <h3 class="sec">Controles en el plano</h3><div class="story"><ul>
@@ -514,7 +524,7 @@ $('#mbox').addEventListener('click',e=>{
   const g=e.target.closest('[data-go]');if(g){go(g.dataset.go,g.dataset.arg);return}
   const t=e.target.closest('[data-mod]');if(t&&!t.disabled){const ns=t.dataset.set==='n',M=ns?modsN():mods();M[t.dataset.mod]=!M[t.dataset.mod];store.set(ns?MODS_N:MODS_K,M);t.classList.toggle('on',M[t.dataset.mod]);t.setAttribute('aria-pressed',M[t.dataset.mod]);return}
   const th=e.target.closest('[data-theme]');if(th){const stk=sheetStack.slice();applyTheme(th.dataset.theme);start();sheetStack=stk.length?stk:[['style']];go('style',undefined,false);return}
-  const lg=e.target.closest('[data-lang]');if(lg&&!lg.disabled){store.set(LANG_K,lg.dataset.lang);sheetStack.pop();const[v,a]=sheetStack[sheetStack.length-1]||['opts'];go(v,a,false);return}
+  const lg=e.target.closest('[data-lang]');if(lg&&!lg.disabled){const stk=sheetStack.slice(0,-1);langSet(lg.dataset.lang);start();sheetStack=stk.length?stk:[['opts']];const[v,a]=sheetStack[sheetStack.length-1];go(v,a,false);return}
   const M=mods(),lv=e.target.closest('[data-lv]');if(lv){const k=lv.dataset.lv,MN=modsN(),o={relax:M.relax};LV_MECH[k].forEach(m=>{if(MN[m])o[m]=true});closeSheet();guardNew(()=>newGame(k,undefined,o));return}
   if(e.target.closest('[data-code]')){if(/^\s*com/i.test($('#codeIn').value)){const v=comNorm($('#codeIn').value);if(!COM_RE.test(v)){$('#codeErr').textContent='Los casos de la comunidad tienen un código como COM-7F3K.';return}closeSheet();comOpen(v);return}const r=parseCode($('#codeIn').value);if(r.err){$('#codeErr').textContent=r.err;return}
     closeSheet();guardNew(()=>{applyTheme(r.theme,false);newGame(r.diff,r.sc,{...r.opts,seed:r.seed,code:r.code,relax:M.relax})});return}
@@ -1040,8 +1050,7 @@ function notebookScreen(){comFavTidy();
     if(t.closest('#bRec'))recoveryBox()};
   $('#bBack').onclick=start;scrollTo(0,0)}
 /* ---------- estilos visuales ---------- */
-/* idiomas: de momento solo español; los demás se activarán al traducir el juego */
-const LANG_K='murdoku-idioma',LANGS=[['es','Español','El idioma del juego',1],['en','English','',0],['pt','Português','',0],['it','Italiano','',0]],langNow=()=>{const l=store.get(LANG_K,'es');return LANGS.some(x=>x[0]===l&&x[3])?l:'es'};
+/* idiomas: LANGS, langNow, langSet y t() están en src/i18n.js (fuera de este bloque) */
 const THEME_K='murdoku-theme',THEMES_UI=[['clasico','Clásico','Biblioteca victoriana: pergamino, oro y retratos en sepia',['#17241d','#e8c766','#f3e8cf']],['noir','Cine negro','Gabardinas, pósits, polaroids e hilo rojo',['#121418','#c0392b','#f2e27d']],['cozy','Pastel','Colores pastel, dibujos amables y letra redonda',['#f3e9ee','#e8813a','#5b8fd6']],['cyber','Cyberpunk','Neón, implantes y lluvia ácida en la ciudad',['#070a12','#00e5ff','#ff2a6d']],['retro','Retro 80','Recreativas, cartuchos, cintas VHS y sintetizadores',['#120626','#ff4fd8','#ffd23f']],['pixel','Pixel 16 bits','Aventura gráfica de los 90: sprites, paleta limitada y verbos',['#262b44','#feae34','#63c74d']],['acuarela','Acuarela','Papel de algodón, manchas de color suave y trazo a pincel',['#f6f0e6','#c0504d','#8fb8cf']]];
 function applyTheme(t,keep=true){t=THEMES_UI.some(x=>x[0]===t)||(!keep&&DAILY_STYLES.includes(t))?t:'clasico';window.MTHEME=t;document.body.className='t-'+t;setBoardTheme(t);if(keep)store.set(THEME_K,t)}
 applyTheme(store.get(THEME_K,'clasico'));
@@ -2531,7 +2540,7 @@ function comWin(p){const s=Math.floor((Date.now()-S.t0)/1000),hh=S.hints+S.dd,co
    (edGame) con G.tut=true. Un recuadro va explicando cada paso y espera a que el jugador lo haga.
    TODOS los textos del tutorial están en TUT_TXT, juntos, para traducirlos. Las declaraciones las redacta el juego (txt), así que
    salen en el idioma del juego sin tocar nada aquí. */
-const TUT_TXT={
+const TUT_TXT=i18nPack('tut',{es:{ // de momento solo en español (entrega 2 de los idiomas)
   // el caso
   title:'Caso de práctica',
   place:'la casa de campo',
@@ -2591,7 +2600,7 @@ const TUT_TXT={
   menuBtn:'Tutorial guiado ›',
   menuSub:'Aprende a jugar paso a paso con un caso de práctica',
   menuSec:'Aprender',
-  rulesBtn:'▶ Jugar el tutorial guiado'};
+  rulesBtn:'▶ Jugar el tutorial guiado'}});
 
 const TUT_K='murdoku-tutorial';
 // el caso: 5×5, salón (0), cocina (1) y biblioteca (2). Solución: víctima E2, Adela A4, Bruno B3, Celia C5 y Duarte (el asesino) D1
@@ -2679,8 +2688,9 @@ function tutWin(p){tutEnd();store.set(TUT_K,1);const T=TUT_TXT;
      cada uno escribe el suyo y solo el dueño del juego los lee todos (Comunidad › Moderación › Fallos y sugerencias).
    - GitHub: la versión de GitHub sustituye la línea «let repSend=» (gh/solo_github.js) por la acción «reporte» del Apps Script v5,
      que los guarda en la pestaña «reportes» de la hoja.
-   TODOS los textos están en REP_TXT, juntos, para traducirlos. */
-const REP_TXT={
+   TODOS los textos están en REP_TXT (paquete 'rep' de i18n.js), en los cuatro idiomas. Lo que falte en uno sale en español. */
+const REP_TXT=i18nPack('rep',{
+es:{
   optBtn:'Fallos y sugerencias',
   optSub:'Cuéntanos qué falla o qué echas en falta',
   title:'Fallos y sugerencias',
@@ -2707,8 +2717,83 @@ const REP_TXT={
   listErr:'No se han podido leer. Solo el creador del juego puede verlos.',
   loading:'Cargando…',
   kindName:{fallo:'Fallo',idea:'Sugerencia',otro:'Otra cosa'},
-  date:t=>new Date(t).toLocaleString('es-ES',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
-};
+  date:t=>new Date(t).toLocaleString(langLoc(),{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
+},
+en:{
+  optBtn:'Bugs and suggestions',
+  optSub:'Tell us what’s broken or what you miss',
+  title:'Bugs and suggestions',
+  intro:'Is something not working as it should, or do you have an idea for an improvement? Write it here and it will reach the game’s creator.',
+  kinds:[['fallo','🐞 A bug'],['idea','💡 A suggestion'],['otro','✉️ Something else']],
+  place:{fallo:'What happened, where you were and what you expected to happen. For example: “In the daily case, when I tap a square…”',idea:'What you’d like the game to have or what you would change.',otro:'Whatever you want to tell us.'},
+  who:n=>`It’s sent with your detective name (${n?`“${n}”`:'you haven’t chosen one yet: you’ll appear as “Detective”'}), an anonymous identifier for this device, and the style, language and browser you use, so that bugs can be reproduced.`,
+  send:'Send',
+  sending:'Sending…',
+  short:'Please write a little more.',
+  wait:'You’ve just sent one. Wait a few seconds before sending another.',
+  thanks:'Thank you! We’ve received it.',
+  thanksSub:'Every message gets read. If you want to tell us more, you can send another.',
+  another:'Write another',
+  close:'Back to Options',
+  err:{nodb:'No connection to the server. Try again later: your text stays saved here.',noid:'This account can’t send messages.',nowrite:'Your account can’t send messages to this game.',blocked:'This device can’t send messages.',muchos:'You’ve sent a lot of messages today. Try again tomorrow: your text stays saved here.',error:'It couldn’t be sent. Try again later: your text stays saved here.'},
+  listBtn:'Bugs and suggestions received ›',
+  listTitle:'Bugs and suggestions',
+  listBack:'‹ Moderation',
+  listEmpty:'None have arrived yet.',
+  listErr:'They couldn’t be read. Only the game’s creator can see them.',
+  loading:'Loading…',
+  kindName:{fallo:'Bug',idea:'Suggestion',otro:'Something else'}
+},
+pt:{
+  optBtn:'Erros e sugestões',
+  optSub:'Conte para nós o que não funciona ou o que está faltando',
+  title:'Erros e sugestões',
+  intro:'Alguma coisa não funciona como deveria ou você tem uma ideia para melhorar? Escreva aqui e a mensagem vai chegar ao criador do jogo.',
+  kinds:[['fallo','🐞 Um erro'],['idea','💡 Uma sugestão'],['otro','✉️ Outra coisa']],
+  place:{fallo:'O que aconteceu, onde você estava e o que esperava que acontecesse. Por exemplo: “No caso do dia, ao tocar em uma casa…”',idea:'O que você gostaria que o jogo tivesse ou o que mudaria.',otro:'O que você quiser contar.'},
+  who:n=>`É enviado com o seu nome de detetive (${n?`“${n}”`:'você ainda não escolheu um: vai aparecer como “Detective”'}), um identificador anônimo deste dispositivo, o estilo, o idioma e o navegador que você usa, para que seja possível reproduzir os erros.`,
+  send:'Enviar',
+  sending:'Enviando…',
+  short:'Escreva um pouco mais, por favor.',
+  wait:'Você acabou de enviar uma. Espere alguns segundos antes de mandar outra.',
+  thanks:'Obrigado! Recebemos sua mensagem.',
+  thanksSub:'Todas as mensagens são lidas. Se quiser contar mais alguma coisa, pode enviar outra.',
+  another:'Escrever outra',
+  close:'Voltar para Opções',
+  err:{nodb:'Sem conexão com o servidor. Tente mais tarde: seu texto fica salvo aqui.',noid:'Com esta conta não é possível enviar mensagens.',nowrite:'Sua conta não pode enviar mensagens para este jogo.',blocked:'Este dispositivo não pode enviar mensagens.',muchos:'Você enviou muitas mensagens hoje. Tente amanhã: seu texto fica salvo aqui.',error:'Não foi possível enviar. Tente mais tarde: seu texto fica salvo aqui.'},
+  listBtn:'Erros e sugestões recebidos ›',
+  listTitle:'Erros e sugestões',
+  listBack:'‹ Moderação',
+  listEmpty:'Ainda não chegou nenhum.',
+  listErr:'Não foi possível carregar. Só o criador do jogo pode ver.',
+  loading:'Carregando…',
+  kindName:{fallo:'Erro',idea:'Sugestão',otro:'Outra coisa'}
+},
+it:{
+  optBtn:'Errori e suggerimenti',
+  optSub:'Raccontaci cosa non va o cosa ti manca',
+  title:'Errori e suggerimenti',
+  intro:'Qualcosa non funziona come dovrebbe o ti viene in mente un miglioramento? Scrivilo qui e arriverà al creatore del gioco.',
+  kinds:[['fallo','🐞 Un errore'],['idea','💡 Un suggerimento'],['otro','✉️ Altro']],
+  place:{fallo:'Cosa è successo, dove ti trovavi e cosa ti aspettavi. Per esempio: «Nel caso del giorno, toccando una casella…»',idea:'Cosa ti piacerebbe che avesse il gioco o cosa cambieresti.',otro:'Quello che vuoi raccontare.'},
+  who:n=>`Viene inviato con il tuo nome da detective (${n?`«${n}»`:'non ne hai ancora scelto uno: comparirai come «Detective»'}), un identificativo anonimo di questo dispositivo, lo stile, la lingua e il browser che usi, per poter riprodurre gli errori.`,
+  send:'Invia',
+  sending:'Invio in corso…',
+  short:'Scrivi ancora un po’, per favore.',
+  wait:'Ne hai appena inviato uno. Aspetta qualche secondo prima di mandarne un altro.',
+  thanks:'Grazie! Lo abbiamo ricevuto.',
+  thanksSub:'Ogni messaggio viene letto. Se vuoi raccontare altro, puoi inviarne un altro.',
+  another:'Scrivine un altro',
+  close:'Torna alle Opzioni',
+  err:{nodb:'Nessuna connessione al server. Riprova più tardi: il tuo testo resta salvato qui.',noid:'Con questo account non si possono inviare messaggi.',nowrite:'Il tuo account non può inviare messaggi a questo gioco.',blocked:'Questo dispositivo non può inviare messaggi.',muchos:'Oggi hai inviato molti messaggi. Riprova domani: il tuo testo resta salvato qui.',error:'Impossibile inviare. Riprova più tardi: il tuo testo resta salvato qui.'},
+  listBtn:'Errori e suggerimenti ricevuti ›',
+  listTitle:'Errori e suggerimenti',
+  listBack:'‹ Moderazione',
+  listEmpty:'Non ne è ancora arrivato nessuno.',
+  listErr:'Impossibile leggerli. Solo il creatore del gioco può vederli.',
+  loading:'Caricamento…',
+  kindName:{fallo:'Errore',idea:'Suggerimento',otro:'Altro'}
+}});
 const REP_K='murdoku-reporte',REP_MAX=1000;
 // datos que acompañan al mensaje
 const repInfo=()=>({st:store.get(THEME_K,'clasico'),lg:langNow(),nav:String(navigator.userAgent||'').slice(0,160)});

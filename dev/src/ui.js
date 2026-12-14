@@ -174,7 +174,17 @@ async function rkSubmit(entry){
   catch(e){rkLast='escritura: '+(e&&(e.code+' '+(e.message||''))||e);return{ok:false,why:e&&e.code==='invalid_argument'?'nowrite':'error'}}}
 async function rkSetProfile(){const env=await rkEnv();if(!env.db||!env.uid)return;const alias=detName(),av=detAv();
   try{const ref=env.db.doc('ranking/'+env.uid);const cur=await withTimeout(ref.get());if(cur.exists)await withTimeout(ref.update({alias,av,avt:store.get(THEME_K,'clasico'),...(av===4?{avc:getCustom()}:{})}))}catch(e){}}
-const WHY={nodb:'El ranking solo funciona con la sesión de Claude iniciada.',noid:'Con esta cuenta no se puede guardar en el ranking.',nowrite:'Tu cuenta puede ver el ranking pero no aparecer en él: solo pueden guardar resultados las personas de la organización del creador del juego.',error:'No se ha podido conectar con el ranking. Inténtalo más tarde.'};
+// avisos del ranking. La versión de GitHub sustituye esta llamada entera por la sección «why» de gh/solo_github.js
+const WHY=i18nPack('why',{
+es:{nodb:'El ranking solo funciona con la sesión de Claude iniciada.',noid:'Con esta cuenta no se puede guardar en el ranking.',nowrite:'Tu cuenta puede ver el ranking pero no aparecer en él: solo pueden guardar resultados las personas de la organización del creador del juego.',error:'No se ha podido conectar con el ranking. Inténtalo más tarde.',
+  apareces:' Apareces con el nombre de tu cuenta de Claude; puedes elegir otro en la pantalla de inicio.'},
+en:{nodb:'The ranking only works while signed in to Claude.',noid:'This account can’t save to the ranking.',nowrite:'Your account can see the ranking but can’t appear in it: only people in the game creator’s organisation can save results.',error:'Couldn’t connect to the ranking. Please try again later.',
+  apareces:' You appear with your Claude account name; you can choose another one on the home screen.'},
+pt:{nodb:'O ranking só funciona com a sessão do Claude iniciada.',noid:'Com esta conta não é possível salvar no ranking.',nowrite:'Sua conta pode ver o ranking, mas não aparecer nele: só as pessoas da organização do criador do jogo podem salvar resultados.',error:'Não foi possível conectar ao ranking. Tente mais tarde.',
+  apareces:' Você aparece com o nome da sua conta do Claude; pode escolher outro na tela inicial.'},
+it:{nodb:'La classifica funziona solo con la sessione di Claude avviata.',noid:'Con questo account non si può salvare in classifica.',nowrite:'Il tuo account può vedere la classifica ma non comparirvi: solo le persone dell’organizzazione del creatore del gioco possono salvare i risultati.',error:'Impossibile collegarsi alla classifica. Riprova più tardi.',
+  apareces:' Compari con il nome del tuo account Claude; puoi sceglierne un altro nella schermata iniziale.'}
+});
 function rkTable(rows,mine,kind){if(!rows.length)return'<p class="rkempty">Todavía no hay nadie. ¡Sé el primero!</p>';
   return`<table class="rec rk"><thead><tr><th class="n">#</th><th>Detective</th>${kind==='day'?'<th class="n">Tiempo</th><th class="n">Pistas</th>':'<th class="n">Días</th>'}<th class="n">Puntos</th></tr></thead><tbody>${rows.map((r,k)=>`<tr class="${r.id===mine?'me':''}"><td class="n">${k+1}</td><td><span class="rkn"><span class="ra">${detAvatar(r.av===4?4:(r.av|0)%4,r.av===4?sanitizeCustom(r.avc):null,r.avt||'clasico')}</span>${esc(r.alias||'Detective')}</span></td>${kind==='day'?`<td class="n">${clock(r.t)}</td><td class="n">${(r.h||0)+(r.dd||0)}${r.w?` · ${r.w}✕`:''}</td>`:`<td class="n">${r.n}</td>`}<td class="n">${clock(r.sc)}</td></tr>`).join('')}</tbody></table>`}
 function rkRows(all,kind){const today=dkey(new Date());
@@ -202,7 +212,7 @@ async function rkAfterWin(entry){
     if(!r.ok){box.innerHTML=`<p>${WHY[r.why]||WHY.error}</p><p class="diag">Detalle técnico: ${esc(r.why+' · '+rkLast)}</p>`;return}
     const env=await rkEnv();let all=[];try{all=await rkLoad(env.db)}catch(e){}
     const rows=rkRows(all,'day'),pos=rows.findIndex(x=>x.id===env.uid);await rkNames(env,rows);
-    box.innerHTML=`<p><b>${pos>=0?`Estás en el puesto ${pos+1} de ${rows.length} hoy.`:'Resultado guardado.'}</b>${detName()?'':' Apareces con el nombre de tu cuenta de Claude; puedes elegir otro en la pantalla de inicio.'}</p>${rkTable(rows.slice(0,5),env.uid,'day')}<button class="btn" id="bRk">Ver ranking completo</button>`;
+    box.innerHTML=`<p><b>${pos>=0?`Estás en el puesto ${pos+1} de ${rows.length} hoy.`:'Resultado guardado.'}</b>${detName()?'':WHY.apareces}</p>${rkTable(rows.slice(0,5),env.uid,'day')}<button class="btn" id="bRk">Ver ranking completo</button>`;
     $('#bRk').onclick=()=>{$('#modal').classList.remove('open');rankingScreen('day')}};
   send();
 }
@@ -429,7 +439,7 @@ function start(){{const own=store.get(THEME_K,'clasico');if(window.MTHEME&&windo
 const MECHS=[['weapon','Arma del crimen','Hay que situar también el arma, junto al asesino'],['liar','Un mentiroso','Una de las declaraciones es falsa'],['reloj','Contrarreloj','Cada cierto tiempo el asesino vuelve a matar'],['wit','Testigo ocular','Alguien que no es sospechoso vio cosas desde su sitio'],['ev','Pistas físicas','Indicios en el plano que delatan a un sospechoso por su aspecto'],['alibi','Coartadas','Sospechosos que se dan coartada unos a otros'],['hora','Una hora antes','Dónde estaban a las 22:00; desde entonces solo pudieron pasar a una sala contigua']];
 const tgH=(k,l,d,lock,set)=>{const M=set?modsN():mods(),on=lock||M[k];return`<button class="tg${on?' on':''}${lock?' lock':''}" data-mod="${k}"${set?' data-set="n"':''} aria-pressed="${!!on}"${lock?' disabled':''}><b>${l}</b><span>${d}</span></button>`};
 let sheetStack=[];
-function sheet(title,body,back){$('#mbox').innerHTML=`<div class="shh">${back?'<button class="btn sm" data-back aria-label="Volver">‹ Volver</button>':''}<h2>${title}</h2><button class="btn sm x" data-close aria-label="Cerrar">✕</button></div>${body}`;$('#modal').classList.add('open','sheet');$('#mbox').scrollTop=0}
+function sheet(title,body,back){$('#mbox').innerHTML=`<div class="shh">${back?`<button class="btn sm" data-back aria-label="${t('backAria')}">${t('back')}</button>`:''}<h2>${title}</h2><button class="btn sm x" data-close aria-label="${t('closeAria')}">✕</button></div>${body}`;$('#modal').classList.add('open','sheet');$('#mbox').scrollTop=0}
 function closeSheet(){const m=$('#modal');if(m&&m.classList.contains('sheet')){m.classList.remove('open','sheet')}sheetStack=[]}
 function go(view,arg,push=true){if(push)sheetStack.push([view,arg]);const back=sheetStack.length>1;
   if(view==='new')sheet('Nuevo caso',`<h3 class="sec">${TUT_TXT.menuSec}</h3><div class="menu"><button class="hm" data-tut><b>${TUT_TXT.menuBtn}</b><span>${TUT_TXT.menuSub}</span></button></div><h3 class="sec">Normal</h3><div class="menu">${['facil','medio','dificil'].map(k=>{const c=CFG[k];return`<button class="hm" data-go="lv" data-arg="${k}"><b>${c.label} ›</b><span>${c.N}×${c.N} · ${c.N-1} sospechosos · ${c.K} habitaciones${c.given?' · cadáver a la vista':' · hay que localizar el cadáver'}</span></button>`}).join('')}
@@ -454,14 +464,14 @@ function go(view,arg,push=true){if(push)sheetStack.push([view,arg]);const back=s
   else if(view==='daily'){const st=loadStats(),di=dailyInfo(),done=st.daily[di.key];
     sheet('Caso del día',`<div class="lv daily"><small>El mismo para todos</small><b>${di.label}</b><span>${esc(di.what)}</span>${done?`<p class="done">Resuelto en ${clock(done.t)}${done.h?` con ${done.h} pista${done.h>1?'s':''}`:' sin pistas'}.</p>`:''}<div class="tools"><button class="btn pri" data-daily>${done?'Volver a jugar':'Jugar el caso de hoy'}</button><button class="btn" data-rank>Ranking</button></div><p class="note">Cada día, un lugar y un estilo distintos: bosque, aldea, ciudad, puerto, cementerio o feria, casi siempre con uno de los estilos que solo aparecen aquí. Se resuelve en 5–10 minutos. Los viernes hay testigo, los sábados pistas físicas y los domingos arma del crimen.</p></div>`,back)}
   else if(view==='opts'){const st=loadStats(),n=st.solved.length,lg=LANGS.find(x=>x[0]===langNow())||LANGS[0];
-    sheet('Opciones',`<div class="menu">
-    <button class="hm" data-go="style"><b>Estilo ›</b><span>${esc((THEMES_UI.find(x=>x[0]===store.get(THEME_K,'clasico'))||THEMES_UI[0])[1])}</span></button>
-    <button class="hm" data-go="rules"><b>Reglas ›</b><span>Cómo se juega, controles y códigos</span></button>
-    <button class="hm" data-go="stats"><b>Estadísticas ›</b><span>${n?`${n} caso${n>1?'s':''} resuelto${n>1?'s':''} · tiempos y progreso`:'Tus tiempos y progreso'}</span></button>
-    <button class="hm" data-go="lang"><b>Idioma ›</b><span>${lg[1]}</span></button>
+    sheet(t('opts.title'),`<div class="menu">
+    <button class="hm" data-go="style"><b>${t('opts.style')} ›</b><span>${esc((THEMES_UI.find(x=>x[0]===store.get(THEME_K,'clasico'))||THEMES_UI[0])[1])}</span></button>
+    <button class="hm" data-go="rules"><b>${t('opts.rules')} ›</b><span>${t('opts.rulesSub')}</span></button>
+    <button class="hm" data-go="stats"><b>${t('opts.stats')} ›</b><span>${n?t('opts.statsN',n):t('opts.stats0')}</span></button>
+    <button class="hm" data-go="lang"><b>${t('opts.lang')} ›</b><span>${lg[1]}</span></button>
     <button class="hm rpb" data-go="report"><b>${REP_TXT.optBtn} ›</b><span>${REP_TXT.optSub}</span></button></div>`,back)}
   else if(view==='report')repSheet(back);
-  else if(view==='lang')sheet('Idioma',`<div class="menu">${LANGS.map(([k,n,d,ok])=>`<button class="hm lg${langNow()===k?' on':''}" data-lang="${k}" aria-pressed="${langNow()===k}"${ok?'':' disabled'}><b>${n}${langNow()===k?' ✓':''}</b><span>${ok?d:'Próximamente'}</span></button>`).join('')}</div><p class="note">De momento Murdoku solo está en español. El inglés, el portugués y el italiano llegarán más adelante.</p>`,back);
+  else if(view==='lang')sheet(t('lang.title'),`<div class="menu">${LANGS.map(([k,n,ok])=>{const on=langNow()===k,P=I18N.ui[k]||{};return`<button class="hm lg${on?' on':''}" data-lang="${k}" lang="${k}" aria-pressed="${on}"><b>${n}${on?' ✓':''}</b><span>${P['lang.self']}${ok?'':`<small class="lgwip">${P['lang.wip']}</small>`}</span></button>`}).join('')}</div><p class="note">${t('lang.note')}</p>`,back);
   else if(view==='style')sheet('Estilo del juego',`<div class="stg">${THEMES_UI.map(([k,n,d,c])=>`<button data-theme="${k}" class="${window.MTHEME===k?'on':''}" aria-pressed="${window.MTHEME===k}"><span class="sw">${c.map(x=>`<i style="background:${x}"></i>`).join('')}</span><b>${n}</b><span>${d}</span></button>`).join('')}</div>`,back);
   else if(view==='rules')sheet('Cómo se juega',`<div class="tools"><button class="btn pri" data-tut>${TUT_TXT.rulesBtn}</button></div><div class="story">${rulesHTML()}<p>Las mecánicas especiales (arma, mentiroso, contrarreloj, testigo, pistas físicas, coartadas y «una hora antes») se explican al empezar cada caso que las incluya.</p></div>
     <h3 class="sec">Controles en el plano</h3><div class="story"><ul>
@@ -494,7 +504,7 @@ $('#mbox').addEventListener('click',e=>{
   const g=e.target.closest('[data-go]');if(g){go(g.dataset.go,g.dataset.arg);return}
   const t=e.target.closest('[data-mod]');if(t&&!t.disabled){const ns=t.dataset.set==='n',M=ns?modsN():mods();M[t.dataset.mod]=!M[t.dataset.mod];store.set(ns?MODS_N:MODS_K,M);t.classList.toggle('on',M[t.dataset.mod]);t.setAttribute('aria-pressed',M[t.dataset.mod]);return}
   const th=e.target.closest('[data-theme]');if(th){const stk=sheetStack.slice();applyTheme(th.dataset.theme);start();sheetStack=stk.length?stk:[['style']];go('style',undefined,false);return}
-  const lg=e.target.closest('[data-lang]');if(lg&&!lg.disabled){store.set(LANG_K,lg.dataset.lang);sheetStack.pop();const[v,a]=sheetStack[sheetStack.length-1]||['opts'];go(v,a,false);return}
+  const lg=e.target.closest('[data-lang]');if(lg&&!lg.disabled){const stk=sheetStack.slice(0,-1);langSet(lg.dataset.lang);start();sheetStack=stk.length?stk:[['opts']];const[v,a]=sheetStack[sheetStack.length-1];go(v,a,false);return}
   const M=mods(),lv=e.target.closest('[data-lv]');if(lv){const k=lv.dataset.lv,MN=modsN(),o={relax:M.relax};LV_MECH[k].forEach(m=>{if(MN[m])o[m]=true});closeSheet();guardNew(()=>newGame(k,undefined,o));return}
   if(e.target.closest('[data-code]')){if(/^\s*com/i.test($('#codeIn').value)){const v=comNorm($('#codeIn').value);if(!COM_RE.test(v)){$('#codeErr').textContent='Los casos de la comunidad tienen un código como COM-7F3K.';return}closeSheet();comOpen(v);return}const r=parseCode($('#codeIn').value);if(r.err){$('#codeErr').textContent=r.err;return}
     closeSheet();guardNew(()=>{applyTheme(r.theme,false);newGame(r.diff,r.sc,{...r.opts,seed:r.seed,code:r.code,relax:M.relax})});return}
@@ -1020,8 +1030,7 @@ function notebookScreen(){comFavTidy();
     if(t.closest('#bRec'))recoveryBox()};
   $('#bBack').onclick=start;scrollTo(0,0)}
 /* ---------- estilos visuales ---------- */
-/* idiomas: de momento solo español; los demás se activarán al traducir el juego */
-const LANG_K='murdoku-idioma',LANGS=[['es','Español','El idioma del juego',1],['en','English','',0],['pt','Português','',0],['it','Italiano','',0]],langNow=()=>{const l=store.get(LANG_K,'es');return LANGS.some(x=>x[0]===l&&x[3])?l:'es'};
+/* idiomas: LANGS, langNow, langSet y t() están en src/i18n.js (fuera de este bloque) */
 const THEME_K='murdoku-theme',THEMES_UI=[['clasico','Clásico','Biblioteca victoriana: pergamino, oro y retratos en sepia',['#17241d','#e8c766','#f3e8cf']],['noir','Cine negro','Gabardinas, pósits, polaroids e hilo rojo',['#121418','#c0392b','#f2e27d']],['cozy','Pastel','Colores pastel, dibujos amables y letra redonda',['#f3e9ee','#e8813a','#5b8fd6']],['cyber','Cyberpunk','Neón, implantes y lluvia ácida en la ciudad',['#070a12','#00e5ff','#ff2a6d']],['retro','Retro 80','Recreativas, cartuchos, cintas VHS y sintetizadores',['#120626','#ff4fd8','#ffd23f']],['pixel','Pixel 16 bits','Aventura gráfica de los 90: sprites, paleta limitada y verbos',['#262b44','#feae34','#63c74d']],['acuarela','Acuarela','Papel de algodón, manchas de color suave y trazo a pincel',['#f6f0e6','#c0504d','#8fb8cf']]];
 function applyTheme(t,keep=true){t=THEMES_UI.some(x=>x[0]===t)||(!keep&&DAILY_STYLES.includes(t))?t:'clasico';window.MTHEME=t;document.body.className='t-'+t;setBoardTheme(t);if(keep)store.set(THEME_K,t)}
 applyTheme(store.get(THEME_K,'clasico'));

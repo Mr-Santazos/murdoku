@@ -27,12 +27,17 @@ function sheetsDb(){const{id}=rkIds();
 async function rkEnv(){rkLast='';
   if(!/^https:\/\/script\.google(usercontent)?\.com\//.test(SHEETS_URL)){rkLast='falta la URL de Google Sheets';return{db:null,uid:null}}
   return{db:sheetsDb(),uid:rkIds().id,name:'',us:null}}
-//@@ why_nodb: texto del aviso WHY.nodb en GitHub
-El ranking todavía no está conectado a la hoja de Google.
-//@@ why_nowrite: texto del aviso WHY.nowrite en GitHub
-Este dispositivo no puede escribir en el ranking (clave incorrecta). Si borraste los datos del navegador, pide que borren tu fila de la hoja.
-//@@ apareces: frase tras guardar en el ranking sin nombre elegido (sustituye a la de ${detName()?'':'…'} en ui.js)
- Apareces como «Detective»; elige tu nombre en la pantalla de inicio.
+//@@ why: sustituye a la llamada entera «const WHY=i18nPack('why',{…});» de ui.js (avisos del ranking y frase tras guardar sin nombre), en todos los idiomas
+const WHY=i18nPack('why',{
+es:{nodb:'El ranking todavía no está conectado a la hoja de Google.',noid:'Con esta cuenta no se puede guardar en el ranking.',nowrite:'Este dispositivo no puede escribir en el ranking (clave incorrecta). Si borraste los datos del navegador, pide que borren tu fila de la hoja.',error:'No se ha podido conectar con el ranking. Inténtalo más tarde.',
+  apareces:' Apareces como «Detective»; elige tu nombre en la pantalla de inicio.'},
+en:{nodb:'The ranking isn’t connected to the Google sheet yet.',noid:'This account can’t save to the ranking.',nowrite:'This device can’t write to the ranking (wrong key). If you cleared your browser data, ask for your row in the sheet to be deleted.',error:'Couldn’t connect to the ranking. Please try again later.',
+  apareces:' You appear as “Detective”; choose your name on the home screen.'},
+pt:{nodb:'O ranking ainda não está conectado à planilha do Google.',noid:'Com esta conta não é possível salvar no ranking.',nowrite:'Este dispositivo não pode escrever no ranking (chave incorreta). Se você apagou os dados do navegador, peça para apagarem sua linha da planilha.',error:'Não foi possível conectar ao ranking. Tente mais tarde.',
+  apareces:' Você aparece como “Detective”; escolha seu nome na tela inicial.'},
+it:{nodb:'La classifica non è ancora collegata al foglio Google.',noid:'Con questo account non si può salvare in classifica.',nowrite:'Questo dispositivo non può scrivere in classifica (chiave errata). Se hai cancellato i dati del browser, chiedi che venga eliminata la tua riga dal foglio.',error:'Impossibile collegarsi alla classifica. Riprova più tardi.',
+  apareces:' Compari come «Detective»; scegli il tuo nome nella schermata iniziale.'}
+});
 //@@ cloudFavs: sustituye a la línea «let cloudFavs=» de ui.js: favoritos en la hoja
 let cloudFavs={save:list=>nube.put('favoritos',{favs:list},{doc:rkIds().id,public:false}),load:()=>nube.get('favoritos',rkIds().id).then(d=>(d&&d.data&&d.data.favs)||[]),code:()=>{const{id,key}=rkIds();return(id+key).match(/.{1,6}/g).join('-')},restore:c=>{const h=String(c||'').toLowerCase().replace(/[^0-9a-f]/g,'');if(h.length!==72)return false;store.set('murdoku-player',h.slice(0,24));store.set('murdoku-key',h.slice(24));return true}};
 //@@ onSolved: sustituye a la línea «let onSolved=» de ui.js: guarda cada partida en la hoja

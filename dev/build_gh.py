@@ -9,7 +9,7 @@ U='https://script.google.com/macros/s/AKfycbzUrsRz_80tQTuQQXI5EmYGG4Ga_oOcqf3tlB
 P={}
 for m in re.finditer(r'^//@@ (\w+):[^\n]*\n(.*?)(?=^//@@ |\Z)',open('gh/solo_github.js').read(),re.S|re.M):
     P[m.group(1)]=m.group(2)[:-1] if m.group(2).endswith('\n') else m.group(2)
-for k in ['servidor','why_nodb','why_nowrite','apareces','cloudFavs','onSolved','homeExtras','repSend','sw','cabecera','css']:
+for k in ['servidor','why','cloudFavs','onSolved','homeExtras','repSend','sw','cabecera','css']:
     assert k in P,'falta la sección '+k+' en gh/solo_github.js'
 
 def sub1(pat,rep,s,flags=0):
@@ -43,12 +43,12 @@ i=u.index('async function rkEnv(');j=fin_funcion(u,i)
 assert u[j]=='\n'
 u=u[:i]+P['servidor'].replace('__SHEETS_URL__',U)+u[j:]
 
-# avisos del ranking (WHY) y frase tras guardar sin nombre
-q=r"'(?:[^'\\]|\\.)*'"
-esc=lambda t:t.replace('\\','\\\\').replace("'","\\'")
-u=sub1(r'(const WHY=\{(?:[^\n]*?,)?)nodb:'+q,lambda m:m.group(1)+"nodb:'"+esc(P['why_nodb'])+"'",u)
-u=sub1(r'(const WHY=\{[^\n]*?)nowrite:'+q,lambda m:m.group(1)+"nowrite:'"+esc(P['why_nowrite'])+"'",u)
-u=sub1(r"(\$\{detName\(\)\?'':)"+q+r'\}',lambda m:m.group(1)+"'"+esc(P['apareces'])+"'}",u)
+# avisos del ranking (WHY, con la frase tras guardar sin nombre): la llamada entera const WHY=i18nPack('why',{…}); en todos los idiomas
+assert u.count("const WHY=i18nPack('why',")==1
+i=u.index("const WHY=i18nPack('why',");j=fin_funcion(u,i)
+assert u[j:j+2]==');'
+u=u[:i]+P['why'].rstrip('\n')+u[j+2:]
+assert u.count("const WHY=")==1
 
 # ganchos que la versión de GitHub rellena
 for name in ['cloudFavs','onSolved','homeExtras','repSend']:
@@ -58,6 +58,7 @@ u=sub1(r'^[ \t]*if\(!detName\(\)\)rkEnv\(\)\.then\([^\n]*$','',u,re.M)
 
 u+='\n'+P['sw']+'\n'
 assert 'Claude' not in u
+assert all('Claude' not in open('src/'+f).read() for f in ['i18n.js','textos.js'])
 assert "const SHEETS_URL='"+U+"'" in u
 open('gh/ui_gh.js','w').write(u)  # copia construida, solo para consultarla
 
@@ -66,7 +67,7 @@ head=h[:h.index('<script id="eng">')]
 head=head.replace('</style>',P['css']+'\n</style>',1).replace('<link rel="artifact-thumbnail" href="thumb.png">','')
 head=sub1(r'<title>[^<]*</title>',lambda m:P['cabecera'],head)
 src=lambda f:open('src/'+f).read()
-out=head+'<script id="eng">\nconst range=n=>[...Array(n).keys()];\n'+src('ob_old.js')+src('ob_new.js')+src('engine.js')+src('data2.js')+src('diario.js')+'\n</script>\n<script>\n'+src('px.js')+src('render.js')+src('estilos.js')+'\n</script>\n<script>\n'+u+'\n</script>\n</body>\n</html>\n'
+out=head+'<script id="eng">\nconst range=n=>[...Array(n).keys()];\n'+src('ob_old.js')+src('ob_new.js')+src('engine.js')+src('data2.js')+src('diario.js')+'\n</script>\n<script>\n'+src('px.js')+src('render.js')+src('estilos.js')+'\n</script>\n<script>\n'+src('i18n.js')+src('textos.js')+u+'\n</script>\n</body>\n</html>\n'
 open('gh/index.html','w').write(out)
 for k,m in enumerate(re.findall(r'<script[^>]*>(.*?)</script>',out,re.S)):open(f'gh/c{k}.js','w').write(m)
 print('ok')
