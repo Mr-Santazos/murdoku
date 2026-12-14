@@ -458,7 +458,9 @@ function go(view,arg,push=true){if(push)sheetStack.push([view,arg]);const back=s
     <button class="hm" data-go="style"><b>Estilo ›</b><span>${esc((THEMES_UI.find(x=>x[0]===store.get(THEME_K,'clasico'))||THEMES_UI[0])[1])}</span></button>
     <button class="hm" data-go="rules"><b>Reglas ›</b><span>Cómo se juega, controles y códigos</span></button>
     <button class="hm" data-go="stats"><b>Estadísticas ›</b><span>${n?`${n} caso${n>1?'s':''} resuelto${n>1?'s':''} · tiempos y progreso`:'Tus tiempos y progreso'}</span></button>
-    <button class="hm" data-go="lang"><b>Idioma ›</b><span>${lg[1]}</span></button></div>`,back)}
+    <button class="hm" data-go="lang"><b>Idioma ›</b><span>${lg[1]}</span></button>
+    <button class="hm rpb" data-go="report"><b>${REP_TXT.optBtn} ›</b><span>${REP_TXT.optSub}</span></button></div>`,back)}
+  else if(view==='report')repSheet(back);
   else if(view==='lang')sheet('Idioma',`<div class="menu">${LANGS.map(([k,n,d,ok])=>`<button class="hm lg${langNow()===k?' on':''}" data-lang="${k}" aria-pressed="${langNow()===k}"${ok?'':' disabled'}><b>${n}${langNow()===k?' ✓':''}</b><span>${ok?d:'Próximamente'}</span></button>`).join('')}</div><p class="note">De momento Murdoku solo está en español. El inglés, el portugués y el italiano llegarán más adelante.</p>`,back);
   else if(view==='style')sheet('Estilo del juego',`<div class="stg">${THEMES_UI.map(([k,n,d,c])=>`<button data-theme="${k}" class="${window.MTHEME===k?'on':''}" aria-pressed="${window.MTHEME===k}"><span class="sw">${c.map(x=>`<i style="background:${x}"></i>`).join('')}</span><b>${n}</b><span>${d}</span></button>`).join('')}</div>`,back);
   else if(view==='rules')sheet('Cómo se juega',`<div class="tools"><button class="btn pri" data-tut>${TUT_TXT.rulesBtn}</button></div><div class="story">${rulesHTML()}<p>Las mecánicas especiales (arma, mentiroso, contrarreloj, testigo, pistas físicas, coartadas y «una hora antes») se explican al empezar cada caso que las incluya.</p></div>

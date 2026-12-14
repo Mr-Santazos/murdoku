@@ -1,5 +1,5 @@
 /**
- * MURDOKU · Servidor de datos en Google Sheets (versión 4: genérica + casos de la comunidad)
+ * MURDOKU · Servidor de datos en Google Sheets (versión 5: genérica + casos de la comunidad + fallos y sugerencias)
  * ------------------------------------------------------------------
  * Pega este código en Extensiones > Apps Script de tu hoja y publícalo como
  * aplicación web (lee INSTRUCCIONES.txt). Está pensado para NO tener que
@@ -21,6 +21,9 @@
  *                      "datos" con publico = "borrado"; solo lo ven su autor y quien lo tenga en favoritos).
  *   piezas publicadas  los muebles y suelos pintados por los autores. "si" en "retirada" la retira.
  *   palabras           (opcional) palabras prohibidas además de las de serie, una por fila en la columna A.
+ *   reportes           los fallos y sugerencias que mandan los jugadores desde Opciones: fecha, id, detective,
+ *                      tipo, mensaje y datos del dispositivo. Solo los ves tú: el juego no puede leerlos.
+ *                      La columna "estado" es para ti (por ejemplo "visto" o "hecho").
  *
  * Protocolo: el juego hace POST con un JSON {a: acción, id, key, ...}.
  *   ping                                   -> versión y límites
@@ -31,16 +34,19 @@
  *   log    {col, ref?, data}               -> añade un evento
  *   events {col, ref?, owner?, after?, limit?, offset?}   -> eventos
  *   comunidad                              -> resumen de los casos publicados (sin los retirados)
+ *   reporte {tipo, msg, estilo?, idioma?, nav?}  -> añade un fallo o sugerencia a la pestaña "reportes"
  * Los documentos privados (public:false) solo los ve su dueño.
  */
 
-const VERSION = 4;
+const VERSION = 5;
 const LIM = {
   json: 45000,          // caracteres por documento o evento (una celda admite 50.000)
   list: 500,            // máximo de resultados por consulta
   escriturasMin: 30,    // escrituras por jugador cada 10 minutos
   docsPorJugador: 300,  // documentos por jugador y colección
-  eventosDia: 300       // eventos por jugador y día
+  eventosDia: 300,      // eventos por jugador y día
+  reporteTxt: 1000,     // caracteres por fallo o sugerencia
+  reportesDia: 10       // fallos y sugerencias por jugador y día
 };
 const H = {
   jugadores: ['id', 'clave', 'creado', 'visto', 'bloqueado', 'nombre'],
@@ -49,8 +55,10 @@ const H = {
   resultados: ['fecha del caso', 'detective', 'tiempo (s)', 'pistas', 'acusaciones fallidas', 'puntos (s)', 'enviado'],
   'casos publicados': ['código', 'título', 'autor', 'dificultad', 'tamaño', 'valoración', 'votos', 'partidas', 'publicado', 'actualizado', 'retirado', 'borrado por su autor'],
   'piezas publicadas': ['id', 'tipo', 'nombre', 'autor', 'subida', 'retirada'],
-  palabras: ['palabra']
+  palabras: ['palabra'],
+  reportes: ['fecha', 'id', 'detective', 'tipo', 'mensaje', 'estilo', 'idioma', 'navegador', 'estado']
 };
+const TIPOS_REPORTE = { fallo: 'Fallo', idea: 'Sugerencia', otro: 'Otra cosa' };
 const NIVELES = ['Fácil', 'Media', 'Difícil', 'Muy difícil'];
 const COD_CASO = /^COM-[2-9A-HJKMNP-Z]{4}$/;
 
@@ -146,7 +154,7 @@ function doPost(e) {
   const lock = LockService.getScriptLock();
   try { lock.waitLock(15000); } catch (err) { return json_({ ok: false, error: 'ocupado' }); }
   try {
-    const ctx = auth_(b, ['put', 'del', 'log'].includes(a));
+    const ctx = auth_(b, ['put', 'del', 'log', 'reporte'].includes(a));
     let r;
     if (a === 'get') r = get_(ctx, b);
     else if (a === 'list') r = list_(ctx, b);
@@ -155,6 +163,7 @@ function doPost(e) {
     else if (a === 'log') r = log_(ctx, b);
     else if (a === 'events') r = events_(ctx, b);
     else if (a === 'comunidad') r = comunidad_(ctx);
+    else if (a === 'reporte') r = reporte_(ctx, b);
     else throw 'accion';
     if (ctx.despues) ctx.despues();
     return json_(Object.assign({ ok: true }, r));
@@ -287,7 +296,8 @@ function log_(ctx, b) {
   return { at: +ahora };
 }
 function events_(ctx, b) {
-  const col = nombreCol_(b.col), ref = b.ref ? String(b.ref) : null, owner = b.mine ? ctx.id : (b.owner ? String(b.owner) : null);
+  const col = nombreCol_(b.col), ref = b.ref ? String(b.ref) : null;
+  const owner = col === 'reportes' ? (ctx.id || '-') : b.mine ? ctx.id : (b.owner ? String(b.owner) : null); // los reportes no los lee nadie más
   const after = Number(b.after) || 0, v = hoja_('eventos').getDataRange().getValues();
   const out = [];
   for (let i = v.length - 1; i >= 1; i--) {
@@ -315,6 +325,23 @@ function vista_(col, ref, owner, data, fecha) {
     for (let i = 0; i < cab.length; i++) if (fila[i] === undefined) fila[i] = '';
     sh.appendRow(fila);
   } catch (e) { /* la vista es solo para consultar; si falla no se pierde nada */ }
+}
+
+/* ---------- fallos y sugerencias (versión 5) ---------- */
+// Van a su propia pestaña, «reportes», y no a «datos» ni a «eventos»: así ningún jugador puede leer los de otro.
+function reporte_(ctx, b) {
+  const txt = (v, n) => String(v === undefined || v === null ? '' : v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim().slice(0, n);
+  const msg = txt(b.msg, LIM.reporteTxt);
+  if (msg.length < 3) throw 'datos';
+  limite_('r' + ctx.id + Utilities.formatDate(new Date(), 'UTC', 'yyyyMMdd'), LIM.reportesDia, 21600);
+  const celda = s => /^[=+\-@]/.test(s) ? "'" + s : s; // que la hoja no lo tome por una fórmula
+  const v = hoja_('jugadores').getDataRange().getValues();
+  let nombre = txt(b.nombre, 24).replace(/[<>]/g, '');
+  if (!nombre) for (let i = 1; i < v.length; i++) if (String(v[i][0]) === ctx.id) { nombre = String(v[i][5] || ''); break; }
+  const ahora = new Date();
+  hoja_('reportes').appendRow([ahora, ctx.id, celda(nombre || 'Detective'), TIPOS_REPORTE[b.tipo] || TIPOS_REPORTE.otro, celda(msg),
+    celda(txt(b.estilo, 20)), celda(txt(b.idioma, 8)), celda(txt(b.nav, 160)), '']);
+  return { at: +ahora };
 }
 
 /* ---------- casos de la comunidad y moderación ---------- */
@@ -432,7 +459,7 @@ function hoja_(nombre) {
     sh.appendRow(H[nombre]); sh.setFrozenRows(1);
     sh.getRange(1, 1, 1, H[nombre].length).setFontWeight('bold');
     // texto plano en identificadores y JSON, para que Sheets no convierta '2026-11-30' en fecha
-    const txt = { jugadores: 'A:B', datos: 'A:E', eventos: 'A:D', 'casos publicados': 'A:C', 'piezas publicadas': 'A:D', palabras: 'A:A' }[nombre];
+    const txt = { jugadores: 'A:B', datos: 'A:E', eventos: 'A:D', 'casos publicados': 'A:C', 'piezas publicadas': 'A:D', palabras: 'A:A', reportes: 'B:B' }[nombre];
     if (txt) sh.getRange(txt).setNumberFormat('@');
   }
   return sh;

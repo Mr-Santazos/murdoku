@@ -315,11 +315,11 @@ function comInfo(code){const x=COM&&COM.list.find(y=>y.code===code);if(!x){comOp
 // moderación en la versión de claude.ai (en GitHub se hace desde la hoja de Google)
 function comModSheet(){sheetStack=[];const draw=()=>{const R=(COM&&COM.ret)||[];
   sheet('Moderación',`<p>Solo el creador del juego puede retirar casos y piezas. Lo retirado deja de salir en la lista y en la galería, y no se puede volver a publicar con el mismo código.</p>
-    <div class="edrow"><input id="cmMi" class="edin" placeholder="COM-7F3K o id de una pieza (p…)" autocomplete="off" spellcheck="false"><button class="btn pri" id="cmMg">Retirar</button></div><p class="cerr" id="cmMe" role="alert"></p>
+    <div class="edrow"><input id="cmMi" class="edin" placeholder="COM-7F3K o id de una pieza (p…)" autocomplete="off" spellcheck="false"><button class="btn pri" id="cmMg">Retirar</button></div><p class="cerr" id="cmMe" role="alert"></p><div class="menu"><button class="hm" id="cmRp"><b>${REP_TXT.listBtn}</b></button></div>
     <h3 class="sec">Retirados</h3>${R.length?`<div class="hm edadd">${R.map(id=>`<div class="edrow"><span class="ccode">${esc(id)}</span><button class="btn sm" data-un="${esc(id)}">Devolver</button></div>`).join('')}</div>`:'<p class="note">Nada.</p>'}`);
   const run=async(id,on)=>{$('#cmMe').textContent='Guardando…';try{await comRetire(id,on);await comLoad(true);draw();comList()}catch(e){$('#cmMe').textContent=comMsg(e)}};
   $('#cmMg').onclick=()=>{let v=$('#cmMi').value.trim();if(/^com/i.test(v))v=comNorm(v);if(!COM_RE.test(v)&&!/^p[0-9a-z]{4,16}$/.test(v)){$('#cmMe').textContent='Escribe un código COM-… o el id de una pieza.';return}run(v,true)};
-  $('#mbox').querySelectorAll('[data-un]').forEach(b=>b.onclick=()=>run(b.dataset.un,false))};draw()}
+  $('#mbox').querySelectorAll('[data-un]').forEach(b=>b.onclick=()=>run(b.dataset.un,false));$('#cmRp').onclick=repList};draw()}
 
 /* ---------- jugar ---------- */
 function comOpen(code){code=comNorm(code);if(!COM_RE.test(code)){say('Ese código no es de un caso de la comunidad.',true);return}guardNew(()=>comOpen0(code))}

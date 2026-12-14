@@ -9,7 +9,7 @@ U='https://script.google.com/macros/s/AKfycbzUrsRz_80tQTuQQXI5EmYGG4Ga_oOcqf3tlB
 P={}
 for m in re.finditer(r'^//@@ (\w+):[^\n]*\n(.*?)(?=^//@@ |\Z)',open('gh/solo_github.js').read(),re.S|re.M):
     P[m.group(1)]=m.group(2)[:-1] if m.group(2).endswith('\n') else m.group(2)
-for k in ['servidor','why_nodb','why_nowrite','apareces','cloudFavs','onSolved','homeExtras','sw','cabecera','css']:
+for k in ['servidor','why_nodb','why_nowrite','apareces','cloudFavs','onSolved','homeExtras','repSend','sw','cabecera','css']:
     assert k in P,'falta la sección '+k+' en gh/solo_github.js'
 
 def sub1(pat,rep,s,flags=0):
@@ -35,7 +35,7 @@ def fin_funcion(s,i):
 
 u=open('src/ui.js').read()
 # creador.js va dentro del bloque principal de ui.js, justo antes del start() final
-k=u.index('\nstart();\n}\n');u=u[:k+1]+''.join(open('src/'+f).read() for f in ['creador.js','piezas.js','declaraciones.js','mecanicas.js','comunidad.js','tutorial.js'])+u[k:]
+k=u.index('\nstart();\n}\n');u=u[:k+1]+''.join(open('src/'+f).read() for f in ['creador.js','piezas.js','declaraciones.js','mecanicas.js','comunidad.js','tutorial.js','reportes.js'])+u[k:]
 
 # ranking: la función rkEnv (Claude) se cambia por el bloque de la hoja de Google
 assert u.count('async function rkEnv(')==1
@@ -51,7 +51,7 @@ u=sub1(r'(const WHY=\{[^\n]*?)nowrite:'+q,lambda m:m.group(1)+"nowrite:'"+esc(P[
 u=sub1(r"(\$\{detName\(\)\?'':)"+q+r'\}',lambda m:m.group(1)+"'"+esc(P['apareces'])+"'}",u)
 
 # ganchos que la versión de GitHub rellena
-for name in ['cloudFavs','onSolved','homeExtras']:
+for name in ['cloudFavs','onSolved','homeExtras','repSend']:
     u=sub1(r'^let '+name+r'=[^\n]*$',P[name],u,re.M)
 # sin nombre de cuenta de Claude en el botón de nombre
 u=sub1(r'^[ \t]*if\(!detName\(\)\)rkEnv\(\)\.then\([^\n]*$','',u,re.M)

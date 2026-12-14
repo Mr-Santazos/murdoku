@@ -78,6 +78,26 @@ Lo que añade la versión 4:
   borra su fila de "datos".
 El juego funciona con la versión 3 y con la 4: da igual qué actualices antes.
 
+Lo que añade la versión 5 (fallos y sugerencias, 14-12-2026):
+- Pestaña nueva "reportes" (se crea sola con el primer mensaje): una fila
+  por cada fallo o sugerencia que manda un jugador desde Opciones >
+  Fallos y sugerencias. Columnas: fecha, id (el del jugador, el mismo de
+  "jugadores"), detective (su nombre), tipo (Fallo, Sugerencia u Otra cosa),
+  mensaje (hasta 1000 caracteres), estilo, idioma y navegador (para poder
+  reproducir el fallo) y "estado", que es para ti: escribe lo que quieras
+  ("visto", "hecho"...), el juego no la toca.
+- Los mensajes no se pueden leer desde el juego: solo los ves tú en la hoja.
+- Como mucho 10 mensajes por jugador y día. Si alguien abusa, bloquéalo en
+  "jugadores" (columna "bloqueado" = si).
+- Pasos para actualizar: los mismos de arriba (pegar el código nuevo, guardar,
+  Gestionar implementaciones > lápiz > "Nueva versión" > Implementar). La
+  URL no cambia y no pide permisos nuevos. Al abrir la URL /exec debe
+  decir "v":5.
+- Si el juego nuevo llega antes que el script nuevo, los mensajes no se
+  pierden: con la versión 4 van a la pestaña "e_reportes". Esa pestaña se
+  puede borrar cuando ya tengas la 5 (los que hubiera en ella se quedan
+  también en "eventos").
+
 
 PASO 2 · Publicar en GitHub Pages
 ---------------------------------

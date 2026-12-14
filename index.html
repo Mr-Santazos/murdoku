@@ -977,6 +977,16 @@ body.t-acuarela .nb .nbp::before{background:rgba(214,120,110,.45)}
 @keyframes tutp{from{outline-color:#f0a500}to{outline-color:rgba(240,165,0,.25)}}
 @keyframes tutc{from{fill-opacity:1;stroke-opacity:1}to{fill-opacity:.35;stroke-opacity:.4}}
 body.t-cozy .tut{color:var(--ink)}
+/* fallos y sugerencias (Opciones) */
+.rpk{margin:10px 0}.rpk .edchip{padding:4px 12px}
+#rpM{width:100%;min-height:130px}
+.rpc{text-align:right;margin:2px 0 6px;font-size:12px}
+.rpok{border:2px solid var(--line);border-radius:12px;padding:14px;margin:12px 0;background:var(--panel);color:var(--ink);text-align:center}
+.rpok b{font-size:18px}.rpok p{margin:6px 0 0}
+.rplist{display:flex;flex-direction:column;gap:8px}
+.rpit{border:2px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--panel);color:var(--ink)}
+.rpit p{margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere}.rpit small{color:var(--mute);font-size:11px;overflow-wrap:anywhere}
+.rph{font-size:13px}.rph span{color:var(--mute)}
 .instrow{margin:22px 0 8px}.instrow .hm{border-style:dashed}
 </style>
 </head>
@@ -2896,7 +2906,9 @@ function go(view,arg,push=true){if(push)sheetStack.push([view,arg]);const back=s
     <button class="hm" data-go="style"><b>Estilo ›</b><span>${esc((THEMES_UI.find(x=>x[0]===store.get(THEME_K,'clasico'))||THEMES_UI[0])[1])}</span></button>
     <button class="hm" data-go="rules"><b>Reglas ›</b><span>Cómo se juega, controles y códigos</span></button>
     <button class="hm" data-go="stats"><b>Estadísticas ›</b><span>${n?`${n} caso${n>1?'s':''} resuelto${n>1?'s':''} · tiempos y progreso`:'Tus tiempos y progreso'}</span></button>
-    <button class="hm" data-go="lang"><b>Idioma ›</b><span>${lg[1]}</span></button></div>`,back)}
+    <button class="hm" data-go="lang"><b>Idioma ›</b><span>${lg[1]}</span></button>
+    <button class="hm rpb" data-go="report"><b>${REP_TXT.optBtn} ›</b><span>${REP_TXT.optSub}</span></button></div>`,back)}
+  else if(view==='report')repSheet(back);
   else if(view==='lang')sheet('Idioma',`<div class="menu">${LANGS.map(([k,n,d,ok])=>`<button class="hm lg${langNow()===k?' on':''}" data-lang="${k}" aria-pressed="${langNow()===k}"${ok?'':' disabled'}><b>${n}${langNow()===k?' ✓':''}</b><span>${ok?d:'Próximamente'}</span></button>`).join('')}</div><p class="note">De momento Murdoku solo está en español. El inglés, el portugués y el italiano llegarán más adelante.</p>`,back);
   else if(view==='style')sheet('Estilo del juego',`<div class="stg">${THEMES_UI.map(([k,n,d,c])=>`<button data-theme="${k}" class="${window.MTHEME===k?'on':''}" aria-pressed="${window.MTHEME===k}"><span class="sw">${c.map(x=>`<i style="background:${x}"></i>`).join('')}</span><b>${n}</b><span>${d}</span></button>`).join('')}</div>`,back);
   else if(view==='rules')sheet('Cómo se juega',`<div class="tools"><button class="btn pri" data-tut>${TUT_TXT.rulesBtn}</button></div><div class="story">${rulesHTML()}<p>Las mecánicas especiales (arma, mentiroso, contrarreloj, testigo, pistas físicas, coartadas y «una hora antes») se explican al empezar cada caso que las incluya.</p></div>
@@ -4891,11 +4903,11 @@ function comInfo(code){const x=COM&&COM.list.find(y=>y.code===code);if(!x){comOp
 // moderación en la versión de claude.ai (en GitHub se hace desde la hoja de Google)
 function comModSheet(){sheetStack=[];const draw=()=>{const R=(COM&&COM.ret)||[];
   sheet('Moderación',`<p>Solo el creador del juego puede retirar casos y piezas. Lo retirado deja de salir en la lista y en la galería, y no se puede volver a publicar con el mismo código.</p>
-    <div class="edrow"><input id="cmMi" class="edin" placeholder="COM-7F3K o id de una pieza (p…)" autocomplete="off" spellcheck="false"><button class="btn pri" id="cmMg">Retirar</button></div><p class="cerr" id="cmMe" role="alert"></p>
+    <div class="edrow"><input id="cmMi" class="edin" placeholder="COM-7F3K o id de una pieza (p…)" autocomplete="off" spellcheck="false"><button class="btn pri" id="cmMg">Retirar</button></div><p class="cerr" id="cmMe" role="alert"></p><div class="menu"><button class="hm" id="cmRp"><b>${REP_TXT.listBtn}</b></button></div>
     <h3 class="sec">Retirados</h3>${R.length?`<div class="hm edadd">${R.map(id=>`<div class="edrow"><span class="ccode">${esc(id)}</span><button class="btn sm" data-un="${esc(id)}">Devolver</button></div>`).join('')}</div>`:'<p class="note">Nada.</p>'}`);
   const run=async(id,on)=>{$('#cmMe').textContent='Guardando…';try{await comRetire(id,on);await comLoad(true);draw();comList()}catch(e){$('#cmMe').textContent=comMsg(e)}};
   $('#cmMg').onclick=()=>{let v=$('#cmMi').value.trim();if(/^com/i.test(v))v=comNorm(v);if(!COM_RE.test(v)&&!/^p[0-9a-z]{4,16}$/.test(v)){$('#cmMe').textContent='Escribe un código COM-… o el id de una pieza.';return}run(v,true)};
-  $('#mbox').querySelectorAll('[data-un]').forEach(b=>b.onclick=()=>run(b.dataset.un,false))};draw()}
+  $('#mbox').querySelectorAll('[data-un]').forEach(b=>b.onclick=()=>run(b.dataset.un,false));$('#cmRp').onclick=repList};draw()}
 
 /* ---------- jugar ---------- */
 function comOpen(code){code=comNorm(code);if(!COM_RE.test(code)){say('Ese código no es de un caso de la comunidad.',true);return}guardNew(()=>comOpen0(code))}
@@ -5087,6 +5099,78 @@ function tutWin(p){tutEnd();store.set(TUT_K,1);const T=TUT_TXT;
   $('#modal').classList.add('open');$('#mbox').scrollTop=0;
   $('#mAgain').onclick=()=>{$('#modal').classList.remove('open');clearInterval(window.__mt);guardNew(()=>newGame('facil',undefined,{relax:mods().relax}))};
   $('#mMenu').onclick=()=>{$('#modal').classList.remove('open');clearInterval(window.__mt);S=null;G=null;start();scrollTo(0,0)}}
+/* ---------- fallos y sugerencias (Opciones › Fallos y sugerencias) ----------
+   El jugador escribe un texto corto y se envía con su id, su nombre de detective, el tipo, la fecha y algunos datos
+   del dispositivo (estilo, idioma y navegador) para poder reproducir los fallos.
+   - claude.ai: un documento por jugador, reportes/<id> = {n:nombre, r:[{tp,m,at,st,lg,nav}]} (los 30 últimos).
+     Reglas (declararlas ANTES de publicar): {path:"reportes",read:"admin",write:"self"},{path:"reportes/{self}",read:"view",write:"interact"}:
+     cada uno escribe el suyo y solo el dueño del juego los lee todos (Comunidad › Moderación › Fallos y sugerencias).
+   - GitHub: la versión de GitHub sustituye la línea «let repSend=» (gh/solo_github.js) por la acción «reporte» del Apps Script v5,
+     que los guarda en la pestaña «reportes» de la hoja.
+   TODOS los textos están en REP_TXT, juntos, para traducirlos. */
+const REP_TXT={
+  optBtn:'Fallos y sugerencias',
+  optSub:'Cuéntanos qué falla o qué echas en falta',
+  title:'Fallos y sugerencias',
+  intro:'¿Algo no funciona como debería o se te ocurre una mejora? Escríbelo aquí y le llegará al creador del juego.',
+  kinds:[['fallo','🐞 Un fallo'],['idea','💡 Una sugerencia'],['otro','✉️ Otra cosa']],
+  place:{fallo:'Qué pasó, dónde estabas y qué esperabas que pasara. Por ejemplo: «En el caso del día, al tocar una casilla…»',idea:'Qué te gustaría que tuviera el juego o qué cambiarías.',otro:'Lo que quieras contar.'},
+  count:(n,m)=>`${n} / ${m}`,
+  who:n=>`Se envía con tu nombre de detective (${n?`«${n}»`:'todavía no has elegido uno: saldrás como «Detective»'}), un identificador anónimo de este dispositivo, el estilo, el idioma y el navegador que usas, para poder reproducir los fallos.`,
+  send:'Enviar',
+  sending:'Enviando…',
+  short:'Escribe un poco más, por favor.',
+  wait:'Acabas de enviar uno. Espera unos segundos antes de mandar otro.',
+  thanks:'¡Gracias! Lo hemos recibido.',
+  thanksSub:'Cada mensaje se lee. Si quieres contar algo más, puedes enviar otro.',
+  another:'Escribir otro',
+  close:'Volver a Opciones',
+  err:{nodb:'No hay conexión con el servidor. Inténtalo más tarde: tu texto se queda guardado aquí.',noid:'Con esta cuenta no se pueden enviar mensajes.',nowrite:'Tu cuenta no puede enviar mensajes a este juego.',blocked:'Este dispositivo no puede enviar mensajes.',muchos:'Has enviado muchos mensajes hoy. Inténtalo mañana: tu texto se queda guardado aquí.',error:'No se ha podido enviar. Inténtalo más tarde: tu texto se queda guardado aquí.'},
+  // lista para el creador del juego (solo claude.ai, desde Moderación)
+  listBtn:'Fallos y sugerencias recibidos ›',
+  listTitle:'Fallos y sugerencias',
+  listBack:'‹ Moderación',
+  anon:'Detective',
+  listEmpty:'Todavía no ha llegado ninguno.',
+  listErr:'No se han podido leer. Solo el creador del juego puede verlos.',
+  loading:'Cargando…',
+  kindName:{fallo:'Fallo',idea:'Sugerencia',otro:'Otra cosa'},
+  date:t=>new Date(t).toLocaleString('es-ES',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
+};
+const REP_K='murdoku-reporte',REP_MAX=1000;
+// datos que acompañan al mensaje
+const repInfo=()=>({st:store.get(THEME_K,'clasico'),lg:langNow(),nav:String(navigator.userAgent||'').slice(0,160)});
+let repSend=async r=>{const d={tipo:r.tipo,msg:r.msg,estilo:r.st,idioma:r.lg,nav:r.nav};if(!/^https:/.test(SHEETS_URL))return{ok:false,why:'nodb'};const why=e=>{const m=String(e&&e.message||'');return m==='demasiadas'?'muchos':m==='clave'||m==='bloqueado'?'blocked':'error'};try{await rkApi('reporte',d);return{ok:true}}catch(e){if(String(e&&e.message)!=='accion')return{ok:false,why:why(e)};try{await nube.log('reportes',d);return{ok:true}}catch(e2){return{ok:false,why:why(e2)}}}};
+async function repSendDb(r){const env=await rkEnv();if(!env.db)return{ok:false,why:'nodb'};if(!env.uid)return{ok:false,why:'noid'};
+  try{const ref=env.db.doc('reportes/'+env.uid);const cur=await withTimeout(ref.get());const old=(cur.exists&&Array.isArray(cur.data().r)&&cur.data().r)||[];
+    await withTimeout(ref.set({n:r.nombre,r:old.concat([{tp:r.tipo,m:r.msg,at:Date.now(),st:r.st,lg:r.lg,nav:r.nav}]).slice(-30)}));return{ok:true}}
+  catch(e){rkLast='reporte: '+(e&&(e.code+' '+(e.message||''))||e);return{ok:false,why:e&&(e.code==='invalid_argument'||e.code==='permission_denied')?'nowrite':'error'}}}
+function repSheet(back){const d=store.get(REP_K,{tp:'fallo',m:''});d.tp=REP_TXT.place[d.tp]?d.tp:'fallo';const T=REP_TXT;
+  sheet(T.title,`<p>${T.intro}</p><div class="edchips rpk" role="radiogroup">${T.kinds.map(([k,n])=>`<button class="edchip${d.tp===k?' on':''}" data-rk="${k}" role="radio" aria-checked="${d.tp===k}"><b>${n}</b></button>`).join('')}</div>
+    <textarea id="rpM" class="edin ta" rows="6" maxlength="${REP_MAX}" placeholder="${esc(T.place[d.tp])}">${esc(d.m||'')}</textarea><p class="note rpc" id="rpC"></p>
+    <p class="note">${esc(T.who(detName()))}</p><p class="cerr" id="rpE" role="alert"></p>
+    <div class="tools"><button class="btn pri big" id="rpS">${T.send}</button></div>`,back);
+  const ta=$('#rpM'),save=()=>store.set(REP_K,d),cnt=()=>{$('#rpC').textContent=T.count(ta.value.length,REP_MAX)};cnt();
+  ta.oninput=()=>{d.m=ta.value;save();cnt();$('#rpE').textContent=''};
+  $('#mbox').querySelector('.rpk').onclick=e=>{const b=e.target.closest('[data-rk]');if(!b)return;d.tp=b.dataset.rk;save();
+    $('#mbox').querySelectorAll('[data-rk]').forEach(x=>{const on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-checked',on)});ta.placeholder=T.place[d.tp]};
+  $('#rpS').onclick=async()=>{const msg=ta.value.trim(),bt=$('#rpS');if(msg.length<3){$('#rpE').textContent=T.short;return}
+    if(Date.now()-(window.__repAt||0)<20000){$('#rpE').textContent=T.wait;return}
+    bt.disabled=true;bt.textContent=T.sending;$('#rpE').textContent='';
+    let r;try{r=await repSend({tipo:d.tp,msg:msg.slice(0,REP_MAX),nombre:detName().slice(0,24),...repInfo()})}catch(e){r={ok:false,why:e&&e.why||'error'}}
+    if(!$('#rpS'))return; // se cerró la ventana mientras tanto
+    if(!r.ok){bt.disabled=false;bt.textContent=T.send;$('#rpE').textContent=T.err[r.why]||T.err.error;return}
+    window.__repAt=Date.now();store.set(REP_K,{tp:d.tp,m:''});
+    const box=$('#mbox');[...box.children].slice(1).forEach(x=>x.remove());
+    box.insertAdjacentHTML('beforeend',`<div class="rpok" role="status"><b>${T.thanks}</b><p>${T.thanksSub}</p></div><div class="tools"><button class="btn pri" id="rpN">${T.another}</button>${back?`<button class="btn" data-back>${T.close}</button>`:''}</div>`);
+    $('#rpN').onclick=()=>{sheetStack.pop();go('report')}}}
+// lista de lo recibido (claude.ai, para el dueño del juego)
+async function repList(){const T=REP_TXT;sheet(T.listTitle,`<p class="loading">${T.loading}</p><div class="tools"><button class="btn" id="rpB">${T.listBack}</button></div>`);$('#rpB').onclick=comModSheet;
+  let rows=[];try{const env=await rkEnv();if(!env.db)throw 0;const s=await withTimeout(env.db.collection('reportes').limit(1000).get());
+    s.docs.filter(x=>x.exists).forEach(x=>{const v=x.data()||{};(Array.isArray(v.r)?v.r:[]).forEach(e=>rows.push({...e,id:x.id,n:v.n}))})}
+  catch(e){if($('#mbox .loading'))$('#mbox .loading').outerHTML=`<p class="cerr">${T.listErr}</p>`;return}
+  rows.sort((a,b)=>(b.at||0)-(a.at||0));const box=$('#mbox .loading');if(!box)return;
+  box.outerHTML=rows.length?`<div class="rplist">${rows.map(e=>`<div class="rpit"><div class="rph"><b>${esc(T.kindName[e.tp]||T.kindName.otro)}</b> · ${esc(e.n||T.anon)} · <span>${esc(T.date(e.at||0))}</span></div><p>${esc(String(e.m||''))}</p><small>${esc([e.st,e.lg,e.id].filter(Boolean).join(' · '))}<br>${esc(e.nav||'')}</small></div>`).join('')}</div>`:`<p class="note">${T.listEmpty}</p>`}
 
 start();
 }
