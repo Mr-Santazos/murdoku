@@ -171,6 +171,11 @@ async function rkEnv(){rkLast='';
 async function rkNames(env,rows){const ids=rows.filter(r=>!r.alias).map(r=>r.id);if(!ids.length||!env.us)return;try{const ps=await withTimeout(env.us.profiles(ids),5000);rows.forEach(r=>{if(!r.alias&&ps&&ps[r.id]&&ps[r.id].name)r.alias=ps[r.id].name})}catch(e){}}
 const score=r=>r.t+60*((r.h||0)+(r.dd||0))+120*(r.w||0);
 function weekKeys(){const d=new Date(),dow=(d.getDay()+6)%7,out=[];d.setDate(d.getDate()-dow);for(let k=0;k<7;k++){out.push(dkey(d));d.setDate(d.getDate()+1)}return out}
+// casos del día de esta semana (de lunes a ayer) sin resolver: se pueden jugar hasta el domingo y puntúan en el ranking (pestaña «Pendientes» del cuaderno)
+const keyDate=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d,12)};
+function dailyPend(){const st=loadStats(),today=dkey(new Date());return weekKeys().filter(k=>k<today&&k>='2026-12-01'&&!st.daily[k])}
+function playDaily(k){const di=k?dailyInfo(keyDate(k)):dailyInfo(),sv=getSave();if(sv&&sv.G&&sv.G.daily&&sv.G.daily.key===di.key){resume();return}
+  guardNew(()=>{applyTheme(di.theme,false);newGame(di.diff,di.scen,di.opts,di)})}
 async function rkLoad(db){const snap=await withTimeout(db.collection('ranking').limit(1000).get());return snap.docs.filter(d=>d.exists).map(d=>({id:d.id,...d.data()}))}
 async function rkSubmit(entry){
   const env=await rkEnv();if(!env.db)return{ok:false,why:'nodb'};if(!env.uid)return{ok:false,why:'noid'};
@@ -197,7 +202,7 @@ it:{nodb:'La classifica non è ancora collegata al foglio Google.',noid:'Con que
 });
 function rkTable(rows,mine,kind){if(!rows.length)return`<p class="rkempty">${t('rk.empty')}</p>`;
   return`<table class="rec rk"><thead><tr><th class="n">#</th><th>${t('rk.det')}</th>${kind==='day'?`<th class="n">${t('rk.time')}</th><th class="n">${t('rk.hints')}</th>`:`<th class="n">${t('rk.days')}</th>`}<th class="n">${t('rk.points')}</th></tr></thead><tbody>${rows.map((r,k)=>`<tr class="${r.id===mine?'me':''}"><td class="n">${k+1}</td><td><span class="rkn"><span class="ra">${detAvatar(r.av===4?4:(r.av|0)%4,r.av===4?sanitizeCustom(r.avc):null,r.avt||'clasico')}</span>${esc(r.alias||t('det.anon'))}</span></td>${kind==='day'?`<td class="n">${clock(r.t)}</td><td class="n">${(r.h||0)+(r.dd||0)}${r.w?` · ${r.w}✕`:''}</td>`:`<td class="n">${r.n}</td>`}<td class="n">${clock(r.sc)}</td></tr>`).join('')}</tbody></table>`}
-function rkRows(all,kind){const today=dkey(new Date());
+function rkRows(all,kind,today=dkey(new Date())){
   if(kind==='day')return all.filter(r=>r.days&&r.days[today]).map(r=>{const d=r.days[today];return{id:r.id,alias:r.alias,av:r.av,avt:r.avt,avc:r.avc,...d,sc:score(d)}}).sort((a,b)=>a.sc-b.sc);
   const wk=weekKeys();return all.map(r=>{const ds=wk.filter(k=>r.days&&r.days[k]).map(k=>r.days[k]);return{id:r.id,alias:r.alias,av:r.av,avt:r.avt,avc:r.avc,n:ds.length,sc:ds.reduce((a,d)=>a+score(d),0)}}).filter(r=>r.n).sort((a,b)=>b.n-a.n||a.sc-b.sc)}
 async function rankingScreen(tab='day'){
@@ -212,19 +217,21 @@ async function rankingScreen(tab='day'){
   let all;try{all=await rkLoad(env.db)}catch(e){if(!$('#rkBody'))return;$('#rkBody').innerHTML=`<p class="story">${WHY.error}</p><p class="diag">${t('techDetail')} lectura ${esc((e&&e.code)+' '+(e&&e.message||''))}</p>`;return}
   const rows0=rkRows(all,tab);await rkNames(env,rows0);if(!$('#rkBody'))return; // se salió del ranking mientras cargaba
   $('#rkBody').innerHTML=rkTable(rows0,env.uid,tab);
-  const st=loadStats(),di=dailyInfo(),loc=st.daily[di.key],mine=all.find(r=>r.id===env.uid);
-  const pend=loc&&!(mine&&mine.days&&mine.days[di.key]);
-  $('#rkMe').innerHTML=pend?`<div class="story rkform">${loc&&!(mine&&mine.days&&mine.days[di.key])?`<p>${t('rk.notIn')}</p><button class="btn pri" id="bSend">${t('rk.send')}</button>`:''}<p id="rkMsg"></p></div>`:'';
-  const bs=$('#bSend');if(bs)bs.onclick=async()=>{bs.disabled=true;const r=await rkSubmit({key:di.key,...(loc.r||{t:loc.t,h:loc.h,dd:0,w:0})});if(r.ok)rankingScreen(tab);else{$('#rkMsg').textContent=(WHY[r.why]||WHY.error)+' '+t('techDetail')+' '+r.why+' · '+rkLast;bs.disabled=false}};
+  // resultados de esta semana que están en este navegador y no en el ranking (el de hoy o casos pendientes jugados más tarde)
+  const st=loadStats(),di=dailyInfo(),mine=all.find(r=>r.id===env.uid),unsent=weekKeys().filter(k=>st.daily[k]&&!(mine&&mine.days&&mine.days[k]));
+  const onlyToday=unsent.length===1&&unsent[0]===di.key;
+  $('#rkMe').innerHTML=unsent.length?`<div class="story rkform"><p>${onlyToday?t('rk.notIn'):t('rk.notInN',unsent.length)}</p><button class="btn pri" id="bSend">${onlyToday?t('rk.send'):t('rk.sendN',unsent.length)}</button><p id="rkMsg"></p></div>`:'';
+  const bs=$('#bSend');if(bs)bs.onclick=async()=>{bs.disabled=true;for(const k of unsent){const loc=st.daily[k],r=await rkSubmit({key:k,...(loc.r||{t:loc.t,h:loc.h,dd:0,w:0})});
+    if(!r.ok){$('#rkMsg').textContent=(WHY[r.why]||WHY.error)+' '+t('techDetail')+' '+r.why+' · '+rkLast;bs.disabled=false;return}}rankingScreen(tab)};
 }
 async function rkAfterWin(entry){
   const box=$('#rkWin');if(!box)return;
   const send=async()=>{box.innerHTML=`<p>${t('rk.sending')}</p>`;const r=await rkSubmit(entry);
     if(!r.ok){box.innerHTML=`<p>${WHY[r.why]||WHY.error}</p><p class="diag">${t('techDetail')} ${esc(r.why+' · '+rkLast)}</p>`;return}
     const env=await rkEnv();let all=[];try{all=await rkLoad(env.db)}catch(e){}
-    const rows=rkRows(all,'day'),pos=rows.findIndex(x=>x.id===env.uid);await rkNames(env,rows);
-    box.innerHTML=`<p><b>${pos>=0?t('rk.pos',pos+1,rows.length):t('rk.saved')}</b>${detName()?'':WHY.apareces}</p>${rkTable(rows.slice(0,5),env.uid,'day')}<button class="btn" id="bRk">${t('rk.full')}</button>`;
-    $('#bRk').onclick=()=>{$('#modal').classList.remove('open');rankingScreen('day')}};
+    const late=entry.key!==dkey(new Date()),rows=rkRows(all,'day',entry.key),pos=rows.findIndex(x=>x.id===env.uid);await rkNames(env,rows);
+    box.innerHTML=`<p><b>${pos>=0?t(late?'rk.posDay':'rk.pos',pos+1,rows.length):t('rk.saved')}</b>${late?' '+t('rk.lateWeek'):''}${detName()?'':WHY.apareces}</p>${rkTable(rows.slice(0,5),env.uid,'day')}<button class="btn" id="bRk">${t('rk.full')}</button>`;
+    $('#bRk').onclick=()=>{$('#modal').classList.remove('open');rankingScreen(late?'week':'day')}};
   send();
 }
 /* ---------- ficha del detective: nombre y avatar ---------- */
@@ -476,7 +483,7 @@ function go(view,arg,push=true){if(push)sheetStack.push([view,arg]);const back=s
     sheet(cfgLabel(arg),`<p class="note">${t('lv.info',c.N,c.K,c.given)}</p><h3 class="sec">${t('mechs')} <small>${t('mechsOpt')}</small></h3><div class="menu">${MECHS().filter(([k])=>LV_MECH[arg].includes(k)).map(([k,l,d])=>tgH(k,l,d,false,'n')).join('')}${tgH('relax',t('relax'),t('relaxD2'))}</div>
     <div class="tools"><button class="btn pri big" data-lv="${arg}">${t('startBtn')}</button></div>`,back)}
   else if(view==='daily'){const st=loadStats(),di=dailyInfo(),done=st.daily[di.key];
-    sheet(t('lv.diario'),`<div class="lv daily"><small>${t('daily.same')}</small><b>${di.label}</b><span>${esc(di.what)}</span>${done?`<p class="done">${t('daily.done',clock(done.t),done.h)}</p>`:''}<div class="tools"><button class="btn pri" data-daily>${done?t('daily.again'):t('daily.play')}</button><button class="btn" data-rank>${t('rk.title')}</button></div><p class="note">${t('daily.note')}</p></div>`,back)}
+    sheet(t('lv.diario'),`<div class="lv daily"><small>${t('daily.same')}</small><b>${di.label}</b><span>${esc(di.what)}</span>${done?`<p class="done">${t('daily.done',clock(done.t),done.h)}</p>`:''}<div class="tools"><button class="btn pri" data-daily>${done?t('daily.again'):t('daily.play')}</button><button class="btn" data-rank>${t('rk.title')}</button></div>${(n=>n?`<button class="btn dpend" data-dpend>${t('daily.pend',n)}</button>`:'')(dailyPend().length)}<p class="note">${t('daily.note')}</p></div>`,back)}
   else if(view==='opts'){const st=loadStats(),n=st.solved.length,lg=LANGS.find(x=>x[0]===langNow())||LANGS[0];
     sheet(t('opts.title'),`<div class="menu">
     <button class="hm" data-go="style"><b>${t('opts.style')} ›</b><span>${esc(themeName((THEMES_UI.find(x=>x[0]===store.get(THEME_K,'clasico'))||THEMES_UI[0])[0]))}</span></button>
@@ -511,7 +518,8 @@ $('#mbox').addEventListener('click',e=>{
   if(e.target.closest('[data-tut]')){closeSheet();tutStart();return}
   if(e.target.closest('[data-chap]')){closeSheet();guardNew(()=>newGame('medio','blackwood',{chap:true,relax:M.relax}));return}
   const s=e.target.closest('[data-start]');if(s){closeSheet();guardNew(()=>newGame('agatha',s.dataset.start,{weapon:M.weapon,liar:M.liar,reloj:M.reloj,relax:M.relax,wit:M.wit,ev:M.ev,alibi:M.alibi,hora:M.hora}));return}
-  if(e.target.closest('[data-daily]')){const di=dailyInfo();closeSheet();guardNew(()=>{applyTheme(di.theme,false);newGame(di.diff,di.scen,di.opts,di)});return}
+  if(e.target.closest('[data-daily]')){closeSheet();playDaily();return}
+  if(e.target.closest('[data-dpend]')){closeSheet();nbF='pend';notebookScreen();return}
   if(e.target.closest('[data-rank]')){closeSheet();rankingScreen('day');return}});
 $('#mbox').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='codeIn'){e.preventDefault();const b=$('#mbox [data-code]');if(b)b.click()}});
 $('#modal').addEventListener('click',e=>{if(e.target.id!=='modal')return;const m=$('#modal');if(m.classList.contains('sheet')){closeSheet();return}
@@ -1031,6 +1039,11 @@ function nbFilterHTML(b){const sel=(k,l,opts)=>`<label><span>${l}</span><select 
 function recoveryBox(){if(!cloudFavs)return;const c=cloudFavs.code();$('#mbox').innerHTML=`<h2>${t('rec.title')}</h2><p>${t('rec.text')}</p><pre class="reccode">${c}</pre><div class="tools"><button class="btn" id="rCopy">${t('copy')}</button></div><h3 class="sec">${t('rec.other')}</h3><input id="recIn" class="codein" placeholder="${t('rec.paste')}" autocomplete="off" spellcheck="false"><p class="cerr" id="recErr"></p><div class="tools"><button class="btn pri" id="rGo">${t('rec.go')}</button><button class="btn" id="rX">${t('close')}</button></div>`;
   $('#modal').classList.add('open');$('#rX').onclick=()=>$('#modal').classList.remove('open');$('#rCopy').onclick=()=>{try{navigator.clipboard.writeText(c)}catch(e){}$('#rCopy').textContent=t('copiedW')};
   $('#rGo').onclick=async()=>{const ok=cloudFavs.restore($('#recIn').value);if(!ok){$('#recErr').textContent=t('rec.bad');return}$('#recErr').textContent=t('rec.going');const n=await favPull();$('#modal').classList.remove('open');window.__favPulled=1;say(n<0?t('rec.noCloud'):t('rec.done',n));notebookScreen()}}
+// pestaña «Pendientes»: casos del día de esta semana sin resolver
+function nbPendHTML(){const ks=dailyPend().reverse(),sv=getSave(),cur=sv&&sv.G&&sv.G.daily&&sv.G.daily.key;
+  if(!ks.length)return`<div class="story"><p>${t('nb.noPend')}</p></div>`;
+  return`<p class="note nbpendnote">${t('nb.pendNote')}</p>`+ks.map(k=>{const di=dailyInfo(keyDate(k));
+    return`<article class="nbc open pend"><div class="nbp"><div class="nbq">?</div><span class="stamp">${t('nb.pendSt')}</span></div><div class="nbt"><small>${esc(di.label)} · ${esc(t('lv.diario'))}</small><h3>${esc(cap(di.teaser))}</h3><p>${di.mech?esc(di.mech)+'. ':''}${t('nb.pendTxt')}</p><div class="nbtools">${cur===k?`<button class="btn pri" data-cont>${t('home.continue')}</button>`:`<button class="btn pri" data-pend="${k}">${t('nb.pendPlay')}</button>`}</div></div></article>`}).join('')}
 function notebookScreen(){comFavTidy();
   S=null;G=null;clearInterval(window.__mt);
   if(cloudFavs&&!window.__favPulled){window.__favPulled=1;favPull().then(n=>{if(n>0)notebookScreen()})}
@@ -1040,9 +1053,9 @@ function notebookScreen(){comFavTidy();
   const b=store.get(BOOK_K,[]).slice().reverse(),done=new Set(b.filter(x=>(x.st||'closed')==='closed').map(x=>x.sc).filter(Boolean)),all=AUTHORS.flatMap(([a,ks])=>ks);
   $('#app').innerHTML=`<div class="top"><div><h1>${t('nb.title')}</h1><div class="case">${t('nb.counts',b.filter(x=>(x.st||'closed')==='closed').length,b.filter(x=>x.st==='open'||x.st==='lost').length,b.filter(x=>x.fav).length)}</div></div><button class="btn" id="bBack">${t('backAria')}</button></div>
   <button class="btn nbcolbtn" id="bCol">${t('nb.col',done.size,all.length)}</button>
-  <div id="nbw"><div class="nbtabs">${[['all',t('nb.tAll')],['closed',t('nb.tClosed')],['open',t('nb.tOpen')],['fav',t('nb.tFav')]].map(([k,l])=>`<button class="tab${k===nbF?' on':''}" data-nbf="${k}">${l}</button>`).join('')}${cloudFavs?`<span class="favnote" id="favSt">${t('nb.cloud')}<button class="lnk" id="bRec">${t('rec.title')}</button></span>`:''}</div>
-  ${nbFilterHTML(b)}
-  <div class="nb">${(()=>{const sv=getSave(),cur=sv&&sv.G&&sv.G.bookId,L=b.filter(nbMatch).filter(x=>nbF==='all'||(nbF==='fav'?x.fav:nbF==='open'?(x.st==='open'||x.st==='lost'||x.st==='saved'):(x.st||'closed')==='closed'));
+  <div id="nbw"><div class="nbtabs">${[['all',t('nb.tAll')],['closed',t('nb.tClosed')],['open',t('nb.tOpen')],['fav',t('nb.tFav')],['pend',t('nb.tPend',dailyPend().length)]].map(([k,l])=>`<button class="tab${k===nbF?' on':''}" data-nbf="${k}">${l}</button>`).join('')}${cloudFavs?`<span class="favnote" id="favSt">${t('nb.cloud')}<button class="lnk" id="bRec">${t('rec.title')}</button></span>`:''}</div>
+  ${nbF==='pend'?'':nbFilterHTML(b)}
+  <div class="nb">${nbF==='pend'?nbPendHTML():(()=>{const sv=getSave(),cur=sv&&sv.G&&sv.G.bookId,L=b.filter(nbMatch).filter(x=>nbF==='all'||(nbF==='fav'?x.fav:nbF==='open'?(x.st==='open'||x.st==='lost'||x.st==='saved'):(x.st||'closed')==='closed'));
     if(!L.length)return`<div class="story"><p>${Object.values(nbQ).some(Boolean)?t('nb.noMatch'):nbF==='fav'?t('nb.noFav'):nbF==='open'?t('nb.noOpen'):t('nb.none')}</p></div>`;
     return L.map((x,k)=>{const st=x.st||'closed',closed=st==='closed',dt=new Date(x.d).toLocaleDateString(langLoc(),{day:'numeric',month:'long',year:'numeric'});
       const tools=`${x.fav&&x.code&&comGone(x.code)?`<p class="nbm comgone">${t('nb.gone')}</p>`:''}<div class="nbtools">${x.code?`<button class="ccode" data-cp="${esc(x.code)}" title="${t('g.copyCode')}">${t('g.exp')} ${esc(x.code)}</button>`:''}<button class="star${x.fav?' on':''}" data-fav="${esc(x.id)}" ${x.code?'':'disabled'} aria-label="${t('nb.favAria')}" title="${x.code?t('nb.favT'):t('nb.noCode')}">${x.fav?'★':'☆'}</button>${st!=='closed'&&cur===x.id?`<button class="btn" data-cont>${t('home.continue')}</button>`:x.code?`<button class="btn" data-play="${esc(x.code)}">${closed?t('nb.replay'):t('nb.reopen')}</button>`:''}</div>`;
@@ -1057,6 +1070,7 @@ function notebookScreen(){comFavTidy();
     const cp=tg.closest('[data-cp]');if(cp){const c=cp.dataset.cp;try{navigator.clipboard.writeText(c).then(()=>say(t('g.copied',c)),()=>say(t('g.codeIs',c)))}catch(e){say(t('g.codeIs',c))}return}
     const fv=tg.closest('[data-fav]');if(fv&&!fv.disabled){const bb=store.get(BOOK_K,[]),e=bb.find(x=>x.id===fv.dataset.fav);if(e){const on=!e.fav,go=()=>{const b2=store.get(BOOK_K,[]);b2.forEach(x=>{if(x.code===e.code)x.fav=on});store.set(BOOK_K,b2);favSync();notebookScreen()};if(on)go();else comUnfav(e.code,go)}return}
     const pl=tg.closest('[data-play]');if(pl){playCode(pl.dataset.play);return}
+    const pd=tg.closest('[data-pend]');if(pd){playDaily(pd.dataset.pend);return}
     if(tg.closest('[data-cont]')){resume();return}
     if(tg.closest('#bRec'))recoveryBox()};
   $('#bBack').onclick=start;scrollTo(0,0)}

@@ -395,6 +395,15 @@ Coartadas, «una hora antes» y contrarreloj, en `mecanicas.js` (última parte, 
 - **Idiomas completos:** el tercer campo de `LANGS` es 1 en los cuatro: ya no sale «traducción en curso» y, sin idioma elegido, el juego se abre en el del navegador si es uno de los cuatro (si no, español).
 - Prueba: `herramientas/pruebas/idiomas_comunidad.js` (filtro por idioma, caso creado en portugués, salas, publicar, jugarlo con la interfaz en inglés, piezas pintadas, lista con etiquetas y filtro; capturas `/tmp/shots/com-lg-*.png`).
 
+## Casos pendientes de la semana (publicado el 19-12-2026)
+
+- **Cuaderno › Pendientes** (`nbF='pend'`, `nbPendHTML` en ui.js): los casos del día de esta semana (de lunes a ayer, `weekKeys`, la misma semana que el ranking semanal) que no están en `stats.daily` (`dailyPend()`). Daniel quiere que un pendiente resuelto también repare la racha (19-12-2026). Cada ficha: fecha, «Un crimen en…», mecánica y «Jugarlo» (o «Continuar» si es la partida guardada). La pestaña muestra cuántos hay («Pendientes · 3») y en ella no salen los filtros. El domingo es el último día para jugar los de esa semana; el lunes desaparecen.
+- **Hoja del Caso del día:** botón «N casos pendientes de esta semana ›» que abre esa pestaña (solo si hay alguno).
+- **Jugar:** `playDaily(key)` = `newGame` con `dailyInfo(keyDate(key))`, o sea, exactamente el caso, el estilo, las mecánicas y la versión del generador de ese día (no se toca el generador; los dos primeros `<script>` salen idénticos). `G.daily.key` es el de ese día, así que al resolverlo se apunta en `stats.daily[key]` (cuenta también para la racha) y `rkSubmit` lo guarda en el ranking con esa fecha: suma en «Esta semana» y en el ranking de ese día. Tras resolver, `rkAfterWin` enseña el ranking de ese día («puesto X de N de ese día») y «Ver ranking completo» abre la semana. El Apps Script ya aceptaba cualquier fecha: no hay que cambiarlo.
+- **Ranking:** el aviso de resultados sin enviar mira ahora toda la semana (`rk.notInN`/`rk.sendN`) y los envía uno a uno; si solo falta el de hoy, sale el texto de siempre.
+- Textos nuevos en los cuatro idiomas: `nb.tPend`, `nb.pendNote`, `nb.pendSt`, `nb.pendTxt`, `nb.pendPlay`, `nb.noPend`, `daily.pend`, `rk.notInN`, `rk.sendN`, `rk.posDay`, `rk.lateWeek`.
+- Prueba: `herramientas/pruebas/pendientes.js` (Playwright, Pixel 7, reloj fijado al viernes 18-12-2026; claude.ai con base falsa, inglés/portugués/italiano, Pastel oscuro, GitHub).
+
 ## Ideas y decisiones pendientes
 
 - **Semana de prueba:** desde el 8-12-2026 el usuario prueba el juego una semana para ver si le falta algo. Hasta entonces, solo arreglos y mejoras que pida.
