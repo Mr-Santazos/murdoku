@@ -12,6 +12,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600&family=Cinzel+Decorative:wght@700&family=EB+Garamond:ital,wght@0,400;0,600;0,700;1,400&family=IM+Fell+English:ital@0;1&family=Playfair+Display:wght@700;900&family=Bebas+Neue&family=Special+Elite&family=Permanent+Marker&family=Courier+Prime:wght@400;700&family=Nunito+Sans:wght@400;700;800&family=Bree+Serif&family=Caveat:wght@700&family=Barlow+Condensed:wght@600&family=Orbitron:wght@600;800&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&family=Tilt+Neon&family=Press+Start+2P&family=Audiowide&family=Chakra+Petch:wght@400;600;700&family=VT323&family=Rye&family=Pirata+One&family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&family=UnifrakturMaguntia&family=Architects+Daughter&family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400;1,600&display=swap" rel="stylesheet">
 <style>
+/* cifras 2 y 5 del estilo pixel redibujadas (dev/herramientas/pixel/cifras.py) */
+@font-face{font-family:'Murdoku Pixel';font-weight:400;src:url(data:font/woff2;base64,d09GMgABAAAAAAKYAA8AAAAABfAAAAI+AAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGyAcKgZgP1NUQVQuADwRCAqBVIFNATYCJAMKCwgABCAFhEYHIAwHG9kEERWU1QA/DuyGryssmlAM2RIh3F22zZ3/ESo5D1/7vZ67+/LDBSJJAApJx9URyU5VdRWDJw2kmvEF3qO54SV/nHhkCU0bJnFyM7k/rBZCgRIgAA4up2//toD/8Bfok77IXhUHuCgdEzDBF2sNsLHBirI4sDA713xYP4NDJdS9CjTpZ4CYv9A5dBpUUAog0GSEURImX4dD26nq9ELuBlUaHhfUkR6mUzhj54n3xvqt8JDyHL9w56mxJuSL/9vlSzEYAfE8fTFIFkKDQDeBflLb3oS6kGSkiLhAeggSMrrJAt1URqGmEpKxJpQC/bvyqrwQgBCl6AgyqKETZmMVoAI0aKiocWu02hbNWo/4+lIrjBmzkVljs8e1utwZRrsPnC9wGW3ew+VrdP1GZLHfHnW5vis/O8N/aBqW+sNrO8wRcA3t3FYKwl+5nUOR0YNBIHhz+PTHrR2nf2vIuR0+D0QDvizvf2V6+ZpaUxtqEggWE6dHCMyMEYKyU/Z77EpLTTddIBukAQSa1+SILKpG3MSH0MdNSDp4CdlM76AyJvpAnT4xH2pGxRa6g4lxjBG0xEMv+j4DalY3L0zjhJhlWCY7JMA26ROKNHqxvVdxtsE6g4DY5EZJjZwJ8uup4WNdj1NKbr4W1KUOaQT01Kei6qeie8Owzm83FO4gvhX1aGqGfre9Wq8WdneTh6gd2n53M/TSEyBP64rN7sq85r90Ph5g2hDXeFpoNcb6eumcYXNZX0mVW6zau1GOXq3OAgAAAA==) format('woff2');unicode-range:U+32,U+35}@font-face{font-family:'Murdoku Pixel';font-weight:600;src:url(data:font/woff2;base64,d09GMgABAAAAAALEAA8AAAAABjAAAAJsAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGyAcKgZgP1NUQVQqADwRCAqBUIFNATYCJAMKCwgABCAFhQ4HIAwHGx0FQB4FbssDpxMKVwx5too6EV2vRqjkBPX7oXvv/SAoIFRY8Mjj61BVAloUsopQ2ES4kmIbm//nfvpSVtskUOSAOdnYFT9RoGXhdn6qRu08G1MQ9p8fFux2RQBhhn9wOf2xcID+n/0EfdIXmquywN4aYG3gBB8okLE0sMAKxwKLo9Sbi1+Ex+t7f5UCCutogVpdRqH9p9ePkFJAWQIIYcS4SL2eS1nhQj/uMCjSfHqFOOlLuocHVp34atE/hYDYzfGFwicsWrnvu79Bfhb9QEBspS/oExVCtUA7hC6R65ouECQBkdNJACRktIsKtIsZAyoVQrJgZSX07/a2BQFClKUmkEElmoFN4AAABaBadUHVGVTnYkfrjI9yDc7MXtzJRXjW4le7N8JGntAiDWmJO29JifwR2hrNW4qb3flbq7frsI3k241WKH1skciwIBY8bwWHBSASnhggEFz+x9107+pOKpp/A36OsXnAr+uR59a2k/pTHUClBIIvKdO2n7EzB6JR8rUL55jPQMj6pEDQZfUeyaKowRtWEDp8QNJoG7JNHShMNQwVOjqHShPloNFKb1EzivwWW/TVkQT18b8V2XOuRzy+Csag0QnYonmLFmCPdAqMMpQpbAZVBfYgy8VhFOMxKfIE7IAk6DwMh43TCYKP2zRnjsYY3yzlzMrzOOYoDCqFUDaXk555dcINiSnwWGR9+nsKjWT3Mwtmzc9qyy0i0Yk98GyPnRzXrXAYDnlshXsPRq99pmA4g8eFZZ9QxsEv9RtyeYzBJ3CzOINtlofRzCFOXdc5mJGX4J9bUWpWvrWg90OUN18UDwEA) format('woff2');unicode-range:U+32,U+35}
+
 /* Tipografías: Cinzel Decorative (logotipo), Playfair Display (títulos, botones, rótulos), IM Fell English (relatos y notas), EB Garamond (texto)
    VOICE: juego de mesa ilustrado, cálido y con humor negro
    IDEA: el plano de la casa visto desde arriba, como el tablero de un juego de detectives
@@ -547,7 +550,7 @@ body.t-retro .board.frame::before,body.t-retro #board::before{content:'';positio
 .bwin{display:block;margin:10px auto 4px}
 
 /* ===== estilo pixel 16 bits: aventura gráfica de los 90 ===== */
-body.t-pixel{font-variant-ligatures:none;font-feature-settings:'liga' 0,'calt' 0;--panel:#262b44;--bg:#181425;--ink:#ead4aa;--mute:#8b9bb4;--line:#5a6988;--red:#e43b44;color-scheme:dark;color:#ead4aa;font-family:'Pixelify Sans','Trebuchet MS',sans-serif;font-size:17px;
+body.t-pixel{font-variant-ligatures:none;font-feature-settings:'liga' 0,'calt' 0;--panel:#262b44;--bg:#181425;--ink:#ead4aa;--mute:#8b9bb4;--line:#5a6988;--red:#e43b44;color-scheme:dark;color:#ead4aa;font-family:'Murdoku Pixel','Pixelify Sans','Trebuchet MS',sans-serif;font-size:17px;
   background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='192' height='192' shape-rendering='crispEdges'%3E%3Cg fill='%23c0cbdc'%3E%3Crect x='12' y='20' width='3' height='3'/%3E%3Crect x='70' y='8' width='3' height='3'/%3E%3Crect x='150' y='40' width='3' height='3'/%3E%3Crect x='110' y='96' width='3' height='3'/%3E%3Crect x='30' y='130' width='3' height='3'/%3E%3Crect x='170' y='150' width='3' height='3'/%3E%3Crect x='88' y='170' width='3' height='3'/%3E%3C/g%3E%3Cg fill='%23fee761' opacity='.7'%3E%3Crect x='46' y='60' width='3' height='3'/%3E%3Crect x='132' y='122' width='3' height='3'/%3E%3C/g%3E%3C/svg%3E") 0 0/192px 192px,linear-gradient(180deg,#181425 0%,#262b44 55%,#3a4466 100%) fixed #181425;image-rendering:pixelated}
 body.t-pixel h1,body.t-pixel h2,body.t-pixel h3,body.t-pixel .loading{font-family:'Press Start 2P',monospace;font-weight:400;letter-spacing:0}
 body.t-pixel .hh{border-bottom:0}
@@ -560,13 +563,13 @@ body.t-pixel .det{background:#262b44;border:0;border-radius:0;box-shadow:0 0 0 3
 body.t-pixel .dav{border:3px solid #feae34;border-radius:0;background:#181425}
 body.t-pixel .det small,body.t-pixel .top .case,body.t-pixel .tipb,body.t-pixel .swipe{font:9px/1.9 'Press Start 2P',monospace;color:#8b9bb4}
 body.t-pixel .dname{color:#feae34;font:400 12px/1.5 'Press Start 2P',monospace;text-decoration-color:#be4a2f}
-body.t-pixel .dedit input{font:18px 'Pixelify Sans','Trebuchet MS',sans-serif;border:3px solid #feae34;border-radius:0;background:#181425;color:#fee761}
+body.t-pixel .dedit input{font:18px 'Murdoku Pixel','Pixelify Sans','Trebuchet MS',sans-serif;border:3px solid #feae34;border-radius:0;background:#181425;color:#fee761}
 body.t-pixel .intro,body.t-pixel .democap{font-size:17px;line-height:1.5;color:#ead4aa}
 body.t-pixel .lv,body.t-pixel .hm,body.t-pixel .kpi,body.t-pixel .lvst,body.t-pixel details.rules,body.t-pixel .sd,body.t-pixel .nbc,body.t-pixel .pg,body.t-pixel .mbox,body.t-pixel .pbox,body.t-pixel .crono,body.t-pixel .pc,body.t-pixel .story{
   background:#262b44;color:#ead4aa;border:0;border-radius:0;box-shadow:0 0 0 3px #181425,inset 3px 3px 0 #3a4466,inset -3px -3px 0 #1d2033,6px 6px 0 3px rgba(10,8,20,.55)}
 body.t-pixel .hm b,body.t-pixel .lv b,body.t-pixel .sd>summary b,body.t-pixel .kpi b,body.t-pixel .lvst h3,body.t-pixel .nbc h3,body.t-pixel .mbox h2,body.t-pixel .ph b{font:400 12px/1.6 'Press Start 2P',monospace;color:#feae34}
 body.t-pixel .kpi b{font-size:15px}body.t-pixel .mbox h2{font-size:15px;line-height:1.5;color:#feae34;text-shadow:3px 3px 0 #3e2731}
-body.t-pixel .hm span,body.t-pixel .lv span,body.t-pixel .sd>summary small,body.t-pixel .kpi span,body.t-pixel .kpi small,body.t-pixel .tg span{color:#8b9bb4;font-family:'Pixelify Sans','Trebuchet MS',sans-serif}
+body.t-pixel .hm span,body.t-pixel .lv span,body.t-pixel .sd>summary small,body.t-pixel .kpi span,body.t-pixel .kpi small,body.t-pixel .tg span{color:#8b9bb4;font-family:'Murdoku Pixel','Pixelify Sans','Trebuchet MS',sans-serif}
 body.t-pixel .hm:hover,body.t-pixel .lv:hover{background-color:#2e3452}body.t-pixel .hm:hover b,body.t-pixel .lv:hover b{color:#fee761}
 body.t-pixel .hm.big{background:#3e8948;box-shadow:0 0 0 3px #181425,inset 3px 3px 0 #63c74d,inset -3px -3px 0 #265c42,6px 6px 0 3px rgba(10,8,20,.55)}body.t-pixel .hm.big b{color:#fee761;font-size:15px;text-shadow:2px 2px 0 #193c3e}body.t-pixel .hm.big span{color:#e7f7dd}
 body.t-pixel .hm .ok{background:#63c74d;color:#181425;border-radius:0;font:8px 'Press Start 2P',monospace}
@@ -584,12 +587,12 @@ body.t-pixel .board svg,body.t-pixel #board svg{image-rendering:pixelated}
 body.t-pixel .top{border-bottom:3px solid #5a6988;box-shadow:0 3px 0 #181425;padding-bottom:12px;margin-bottom:18px}
 body.t-pixel .top h1{font-size:clamp(17px,4.6vw,28px);line-height:1.4;color:#feae34;text-shadow:3px 3px 0 #3e2731}
 body.t-pixel h2.sec,body.t-pixel .game>div>h2{font:400 14px/1.6 'Press Start 2P',monospace;color:#feae34;text-shadow:3px 3px 0 #3e2731}
-body.t-pixel .story{font:17px/1.45 'Pixelify Sans','Trebuchet MS',sans-serif;color:#ead4aa;background:#181425;box-shadow:0 0 0 3px #5a6988,6px 6px 0 3px rgba(10,8,20,.55)}
+body.t-pixel .story{font:17px/1.45 'Murdoku Pixel','Pixelify Sans','Trebuchet MS',sans-serif;color:#ead4aa;background:#181425;box-shadow:0 0 0 3px #5a6988,6px 6px 0 3px rgba(10,8,20,.55)}
 body.t-pixel .story b{color:#feae34}
 body.t-pixel details.rules summary{font:400 10px/1.8 'Press Start 2P',monospace;color:#feae34}
 body.t-pixel .modal{background:rgba(24,20,37,.82)}
 body.t-pixel .pc small{font:8px/1.9 'Press Start 2P',monospace;color:#8b9bb4}
-body.t-pixel .pc li{font:17px/1.3 'Pixelify Sans','Trebuchet MS',sans-serif;color:#ead4aa}body.t-pixel .pc li::marker{color:#feae34}body.t-pixel .pc li.st{color:#5a6988}
+body.t-pixel .pc li{font:17px/1.3 'Murdoku Pixel','Pixelify Sans','Trebuchet MS',sans-serif;color:#ead4aa}body.t-pixel .pc li::marker{color:#feae34}body.t-pixel .pc li.st{color:#5a6988}
 body.t-pixel .fx{background:#181425;color:#feae34;border:3px solid #feae34;border-radius:0;font-family:'Press Start 2P',monospace;font-size:13px!important}
 body.t-pixel .pol{background:#ead4aa;border:0;border-radius:0;padding:5px 5px 0;transform:none!important;box-shadow:0 0 0 3px #181425,inset -3px -3px 0 #c28569,5px 5px 0 3px rgba(10,8,20,.5)}
 body.t-pixel .pol .ph{border-radius:0;border:3px solid #181425;box-shadow:none;margin:0;background:#181425}
@@ -598,13 +601,13 @@ body.t-pixel .pol .ph svg{filter:none;border-radius:0}
 body.t-pixel .pol span{font:8px/2.8 'Press Start 2P',monospace;color:#3e2731}
 body.t-pixel .pol .seal{border-radius:0;background:var(--c,#3a4466);color:#fff;border:3px solid #181425;font:10px 'Press Start 2P',monospace;box-shadow:none}
 body.t-pixel .mi,body.t-pixel .mi svg{border-radius:0}body.t-pixel .mi{box-shadow:0 0 0 2px #181425}
-body.t-pixel .narr{background:#181425;border-left:0;box-shadow:0 0 0 3px #5a6988;font:17px/1.45 'Pixelify Sans','Trebuchet MS',sans-serif;color:#ead4aa}
+body.t-pixel .narr{background:#181425;border-left:0;box-shadow:0 0 0 3px #5a6988;font:17px/1.45 'Murdoku Pixel','Pixelify Sans','Trebuchet MS',sans-serif;color:#ead4aa}
 body.t-pixel .narr i{color:#2ce8f5;font-style:normal}
 body.t-pixel .pl button,body.t-pixel .avpick button,body.t-pixel .share pre,body.t-pixel .avopts button,body.t-pixel .avtabs button{background:#181425;color:#ead4aa;border:0;border-radius:0;box-shadow:0 0 0 3px #3a4466}
 body.t-pixel .avtabs button.on,body.t-pixel .avpick button.on{box-shadow:0 0 0 3px #feae34}
 body.t-pixel .rk tr.me td{background:rgba(254,174,52,.18)}body.t-pixel .rec th,body.t-pixel .rec td,body.t-pixel .tms td{border-bottom-color:#3a4466}
 body.t-pixel .badges span{background:#181425;color:#2ce8f5;border:0;border-radius:0;box-shadow:0 0 0 3px #124e89;font:400 8px 'Press Start 2P',monospace;padding:6px 8px}
-body.t-pixel .status{color:#fee761;font-family:'Pixelify Sans','Trebuchet MS',sans-serif}body.t-pixel .status.err{color:#e43b44}
+body.t-pixel .status{color:#fee761;font-family:'Murdoku Pixel','Pixelify Sans','Trebuchet MS',sans-serif}body.t-pixel .status.err{color:#e43b44}
 body.t-pixel .zr{background:#feae34;color:#181425;border:0;border-radius:0;font:8px 'Press Start 2P',monospace}
 body.t-pixel .crono .crt b,body.t-pixel .crono .crp b{color:#feae34;font-family:'Press Start 2P',monospace;font-size:13px}body.t-pixel .crono .crbar{background:#181425;border-radius:0}body.t-pixel .crono .crbar i{background:repeating-linear-gradient(90deg,#e43b44 0 6px,#be4a2f 6px 12px);border-radius:0}
 body.t-pixel .nbcol span{color:#8b9bb4;border-color:#3a4466;border-radius:0}body.t-pixel .nbcol span.on{color:#feae34;border-color:#feae34}
@@ -918,7 +921,7 @@ body.t-pixel .hm.nbk .nbk-el{border-radius:0;width:6px;box-shadow:none}
 body.t-pixel .hm.nbk .nbk-lb{border-radius:0;box-shadow:0 0 0 3px #181425,inset -3px -3px 0 #c28569}
 body.t-pixel .hm.nbk .nbk-lb b{font:400 11px/1.6 'Press Start 2P',monospace;color:#181425}
 body.t-pixel .hm.nbk:hover .nbk-lb b{color:#181425}
-body.t-pixel .hm.nbk .nbk-lb small,body.t-pixel .hm.nbk .nbk-lb span{font-family:'Pixelify Sans','Trebuchet MS',sans-serif;font-style:normal;color:#3e2731;opacity:1}
+body.t-pixel .hm.nbk .nbk-lb small,body.t-pixel .hm.nbk .nbk-lb span{font-family:'Murdoku Pixel','Pixelify Sans','Trebuchet MS',sans-serif;font-style:normal;color:#3e2731;opacity:1}
 /* Acuarela: cuaderno de bocetos de papel con manchas de color y espiral */
 body.t-acuarela .hm.nbk{--pg:#fffaf2;--pgl:rgba(141,123,134,.45);background:radial-gradient(ellipse at 22% 30%,rgba(143,184,207,.55),transparent 45%),radial-gradient(ellipse at 80% 75%,rgba(214,120,110,.45),transparent 45%),radial-gradient(ellipse at 65% 15%,rgba(180,210,160,.5),transparent 40%),#fbf5ea;border-radius:4px 14px 14px 4px;box-shadow:2px 2px 0 0 var(--pg),3px 3px 0 0 var(--pgl),5px 5px 0 0 var(--pg),6px 6px 0 0 var(--pgl),4px 8px 16px rgba(63,51,70,.18)}
 body.t-acuarela .hm.nbk .nbk-sp{left:-6px;top:6px;bottom:6px;width:16px;border-radius:0;background:repeating-linear-gradient(180deg,transparent 0 3px,#6d6070 3px 6px,transparent 6px 10px);box-shadow:none}
