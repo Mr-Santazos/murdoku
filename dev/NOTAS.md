@@ -406,6 +406,14 @@ Coartadas, «una hora antes» y contrarreloj, en `mecanicas.js` (última parte, 
 - Textos nuevos en los cuatro idiomas: `nb.tPend`, `nb.pendNote`, `nb.pendSt`, `nb.pendTxt`, `nb.pendPlay`, `nb.noPend`, `daily.pend`, `rk.notInN`, `rk.sendN`, `rk.posDay`, `rk.lateWeek`.
 - Prueba: `herramientas/pruebas/pendientes.js` (Playwright, Pixel 7, reloj fijado al viernes 18-12-2026; claude.ai con base falsa, inglés/portugués/italiano, Pastel oscuro, GitHub).
 
+## Desempate del ranking diario (19-12-2026)
+
+- Petición de Daniel: en el ranking de un día, si dos jugadores empatan, va detrás quien hizo el caso más tarde, ya sea más tarde ese mismo día o en un día posterior de la semana (casos pendientes).
+- «Empate» = mismos puntos (`score`: tiempo + pistas + fallos), que es por lo que se ordena. `rkRows(…,'day')` ordena por puntos y luego por `rkWhen(d,día)`.
+- Al resolver, el resultado guarda `fin` = `Date.now()` del momento de resolverlo (en `rkE`, también en `stats.daily[k].r`), y `rkSubmit` lo manda junto a `at` (cuándo llega al ranking; en GitHub lo pone el Apps Script). Así cuenta la hora en que se resolvió aunque se envíe más tarde con «Enviar». `rkWhen` usa `fin` solo si está entre las 0:00 de ese día y `at`; si no (resultados antiguos sin `fin`, o un `fin` imposible), usa `at`.
+- El Apps Script no cambia (ya guarda los campos extra de cada día). No toca la generación ni ningún texto, así que vale para todos los idiomas. El ranking semanal no cambia (días, luego puntos).
+- Prueba: `herramientas/pruebas/desempate.js` (Playwright, Pixel 7, reloj fijado al viernes 18-12-2026 a las 18:00; empates de hoy, un pendiente del lunes jugado el viernes, envío tardío, inglés, GitHub).
+
 ## Ideas y decisiones pendientes
 
 - **Semana de prueba:** desde el 8-12-2026 el usuario prueba el juego una semana para ver si le falta algo. Hasta entonces, solo arreglos y mejoras que pida.

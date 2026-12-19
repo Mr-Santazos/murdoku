@@ -4814,6 +4814,9 @@ async function rkEnv(){rkLast='';
 // nombres de cuenta de quienes no eligieron uno (se resuelven al mostrar, no se guardan)
 async function rkNames(env,rows){const ids=rows.filter(r=>!r.alias).map(r=>r.id);if(!ids.length||!env.us)return;try{const ps=await withTimeout(env.us.profiles(ids),5000);rows.forEach(r=>{if(!r.alias&&ps&&ps[r.id]&&ps[r.id].name)r.alias=ps[r.id].name})}catch(e){}}
 const score=r=>r.t+60*((r.h||0)+(r.dd||0))+120*(r.w||0);
+// desempate del ranking diario: con los mismos puntos, va detrás quien lo resolvió más tarde (ese mismo día o, si era un pendiente, otro día de la semana).
+// fin = cuándo lo resolvió (lo manda el juego); at = cuándo llegó al ranking. fin solo vale entre las 0:00 de ese día y la llegada; si no, se usa at
+const rkWhen=(d,k)=>{const at=+d.at||Infinity,fin=+d.fin,d0=k?keyDate(k).getTime()-432e5:0;return fin>=d0&&fin<=at?fin:at};
 function weekKeys(){const d=new Date(),dow=(d.getDay()+6)%7,out=[];d.setDate(d.getDate()-dow);for(let k=0;k<7;k++){out.push(dkey(d));d.setDate(d.getDate()+1)}return out}
 // casos del día de esta semana (de lunes a ayer) sin resolver: se pueden jugar hasta el domingo y puntúan en el ranking (pestaña «Pendientes» del cuaderno)
 const keyDate=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d,12)};
@@ -4827,7 +4830,7 @@ async function rkSubmit(entry){
   try{const ref=env.db.doc('ranking/'+env.uid);const cur=await withTimeout(ref.get());const days={...((cur.exists&&cur.data().days)||{})};
     const markSent=()=>{const st=loadStats();if(st.daily[entry.key]){st.daily[entry.key].sent=true;saveStats(st)}};
     if(days[entry.key]){markSent();return{ok:true,already:true}}
-    days[entry.key]={t:entry.t,h:entry.h,dd:entry.dd,w:entry.w,at:Date.now()};
+    days[entry.key]={t:entry.t,h:entry.h,dd:entry.dd,w:entry.w,at:Date.now(),...(entry.fin?{fin:entry.fin}:{})};
     const keep=Object.keys(days).sort().slice(-21),d2={};keep.forEach(k=>d2[k]=days[k]);
     await withTimeout(ref.set({alias,av:detAv(),avt:store.get(THEME_K,'clasico'),...(detAv()===4?{avc:getCustom()}:{}),days:d2}));markSent();return{ok:true}}
   catch(e){rkLast='escritura: '+(e&&(e.code+' '+(e.message||''))||e);return{ok:false,why:e&&e.code==='invalid_argument'?'nowrite':'error'}}}
@@ -4847,7 +4850,7 @@ it:{nodb:'La classifica funziona solo con la sessione di Claude avviata.',noid:'
 function rkTable(rows,mine,kind){if(!rows.length)return`<p class="rkempty">${t('rk.empty')}</p>`;
   return`<table class="rec rk"><thead><tr><th class="n">#</th><th>${t('rk.det')}</th>${kind==='day'?`<th class="n">${t('rk.time')}</th><th class="n">${t('rk.hints')}</th>`:`<th class="n">${t('rk.days')}</th>`}<th class="n">${t('rk.points')}</th></tr></thead><tbody>${rows.map((r,k)=>`<tr class="${r.id===mine?'me':''}"><td class="n">${k+1}</td><td><span class="rkn"><span class="ra">${detAvatar(r.av===4?4:(r.av|0)%4,r.av===4?sanitizeCustom(r.avc):null,r.avt||'clasico')}</span>${esc(r.alias||t('det.anon'))}</span></td>${kind==='day'?`<td class="n">${clock(r.t)}</td><td class="n">${(r.h||0)+(r.dd||0)}${r.w?` · ${r.w}✕`:''}</td>`:`<td class="n">${r.n}</td>`}<td class="n">${clock(r.sc)}</td></tr>`).join('')}</tbody></table>`}
 function rkRows(all,kind,today=dkey(new Date())){
-  if(kind==='day')return all.filter(r=>r.days&&r.days[today]).map(r=>{const d=r.days[today];return{id:r.id,alias:r.alias,av:r.av,avt:r.avt,avc:r.avc,...d,sc:score(d)}}).sort((a,b)=>a.sc-b.sc);
+  if(kind==='day')return all.filter(r=>r.days&&r.days[today]).map(r=>{const d=r.days[today];return{id:r.id,alias:r.alias,av:r.av,avt:r.avt,avc:r.avc,...d,sc:score(d),when:rkWhen(d,today)}}).sort((a,b)=>a.sc-b.sc||a.when-b.when);
   const wk=weekKeys();return all.map(r=>{const ds=wk.filter(k=>r.days&&r.days[k]).map(k=>r.days[k]);return{id:r.id,alias:r.alias,av:r.av,avt:r.avt,avc:r.avc,n:ds.length,sc:ds.reduce((a,d)=>a+score(d),0)}}).filter(r=>r.n).sort((a,b)=>b.n-a.n||a.sc-b.sc)}
 async function rankingScreen(tab='day'){
   S=null;G=null;clearInterval(window.__mt);{const own=store.get(THEME_K,'clasico');if(window.MTHEME!==own)applyTheme(own)}
@@ -5533,7 +5536,7 @@ function accuse(){
     if(G.com){comWin(p);return}
     const s=Math.floor((Date.now()-S.t0)/1000)+(G.chapter?G.chapter.t:0),hh=S.hints+S.dd+(G.chapter?G.chapter.h:0);
     const pts=G.opts.reloj?relojPts():null;const st=loadStats();st.solved.push({l:lvKey(G),t:s,h:S.hints,dd:S.dd,w:S.wrong,d:Date.now(),...(G.opts.relax?{relax:1}:{}),...(G.opts.reloj?{pts,dead:S.dead.length}:{})});addNotebook(s,pts);if(st.solved.length>3000)st.solved=st.solved.slice(-3000);try{onSolved({nivel:lvKey(G),dificultad:G.diff,escenario:G.scen||'',semilla:G.seed,diario:G.daily?G.daily.key:'',t:s,pistas:S.hints,declaraciones:S.dd,fallos:S.wrong,mecanicas:Object.keys(G.opts||{}).filter(k=>G.opts[k]).join(','),...(G.opts.reloj?{puntos:pts,muertes:S.dead.length}:{})})}catch(e){}
-    let first=false;let rkE={t:s,h:S.hints,dd:S.dd,w:S.wrong};if(G.daily&&!st.daily[G.daily.key]){st.daily[G.daily.key]={t:s,h:hh,r:rkE};first=true}
+    let first=false;let rkE={t:s,h:S.hints,dd:S.dd,w:S.wrong,fin:Date.now()};if(G.daily&&!st.daily[G.daily.key]){st.daily[G.daily.key]={t:s,h:hh,r:rkE};first=true}
     let rkPend=false;if(G.daily){const dd=st.daily[G.daily.key];if(!dd.r)dd.r=rkE;rkE=dd.r;rkPend=!dd.sent}saveStats(st);
     const share=G.daily?t('win.share',G.daily.label,G.daily.what,clock(s),hh,S.wrong):'';
     const showNarr=!!G.scen;
