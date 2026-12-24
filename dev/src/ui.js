@@ -448,7 +448,7 @@ const MECHS=()=>['weapon','liar','reloj','wit','ev','alibi','hora'].map(k=>[k,t(
 const tgH=(k,l,d,lock,set)=>{const M=set?modsN():mods(),on=lock||M[k];return`<button class="tg${on?' on':''}${lock?' lock':''}" data-mod="${k}"${set?' data-set="n"':''} aria-pressed="${!!on}"${lock?' disabled':''}><b>${l}</b><span>${d}</span></button>`};
 let sheetStack=[];
 function sheet(title,body,back){$('#mbox').innerHTML=`<div class="shh">${back?`<button class="btn sm" data-back aria-label="${t('backAria')}">${t('back')}</button>`:''}<h2>${title}</h2><button class="btn sm x" data-close aria-label="${t('closeAria')}">✕</button></div>${body}`;$('#modal').classList.add('open','sheet');$('#mbox').scrollTop=0}
-function closeSheet(){const m=$('#modal');if(m&&m.classList.contains('sheet')){m.classList.remove('open','sheet')}sheetStack=[]}
+function closeSheet(){if(sheetStack.length)atSheet=sheetStack.slice();const m=$('#modal');if(m&&m.classList.contains('sheet')){m.classList.remove('open','sheet')}sheetStack=[]}
 function go(view,arg,push=true){if(push)sheetStack.push([view,arg]);const back=sheetStack.length>1;
   if(view==='new')sheet(t('home.new'),`<h3 class="sec">${TUT_TXT.menuSec}</h3><div class="menu"><button class="hm" data-tut><b>${TUT_TXT.menuBtn}</b><span>${TUT_TXT.menuSub}</span></button></div><h3 class="sec">${t('new.normal')}</h3><div class="menu">${['facil','medio','dificil'].map(k=>{const c=CFG[k];return`<button class="hm" data-go="lv" data-arg="${k}"><b>${cfgLabel(k)} ›</b><span>${t('lv.info',c.N,c.K,c.given)}</span></button>`}).join('')}
     ${tgH('relax',t('relax'),t('relaxD'))}</div>

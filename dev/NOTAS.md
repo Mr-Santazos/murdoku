@@ -25,6 +25,7 @@ Genera `dev/murdoku.html` (claude.ai) y `index.html` (GitHub). No editar esos do
   - `estilos.js`: los cinco estilos exclusivos del diario (`DAILY_STYLES`): sus entradas en `BT`, conversión de colores (`fx`, `bgfx`, `furn`), capas extra (`defs`, `post`) y rótulos de zona (`PILLS`).
   - `render.js`: dibujo del tablero (`boardSVG`), avatares (`avatarSVG`, `cyberize`, `retroize`, `pixelize`), estilos del tablero (`BT`, `setBoardTheme`), peones y cadáver.
   - `reportes.js`: Opciones › Fallos y sugerencias (va dentro del bloque de `ui.js`, después de `tutorial.js`).
+  - `atras.js`: el botón «atrás» de Android (va dentro del bloque de `ui.js`, el último).
   - `ui.js`: toda la interfaz (inicio, menús, partida, cuaderno, estadísticas, ranking, códigos de expediente, cuaderno y favoritos).
   - `creador.js`, `piezas.js`, `declaraciones.js`, `mecanicas.js`, `comunidad.js`: el creador de casos (editor y comprobación en vivo; pintor de piezas y galería; pestaña Declaraciones con las guiadas y el ambiente; pestaña Mecánicas; casos de la comunidad). `build.py` y `build_gh.py` los meten, en ese orden, **dentro del bloque principal de `ui.js`**, justo antes del `start();` final, para que vean `G`, `S`, `store`, `sheet`, `layout`, etc.
 - Orden de los scripts: motor = `ob_old` + `ob_new` + `engine` + `data2` + `diario`; dibujo = `px` + `render` + `estilos`; interfaz = `i18n` + `textos` (globales, fuera del bloque) + `ui` (con `creador` dentro). Ver «Idiomas». Lo que se declara con `const` dentro de `ui.js` vive en un bloque y no se ve desde los otros scripts (por eso `DAILY_STYLES` está en `estilos.js`).
@@ -420,6 +421,15 @@ Coartadas, «una hora antes» y contrarreloj, en `mecanicas.js` (última parte, 
 - Todo pasa por `playSecs()` (ui.js): **usarla siempre para saber el tiempo jugado**, no `Date.now()-S.t0`. `visibilitychange` llama a `clockPause` (apunta `S.hid` y guarda) y `clockResume` (adelanta `S.t0` lo que ha estado oculto); `tick` no hace nada con `S.hid`. Vale para el cronómetro, el resultado y el ranking, la partida guardada, la contrarreloj (nadie muere mientras está oculto), los capítulos, la comunidad y las pruebas del creador.
 - `fin` (desempate del ranking) sigue siendo la hora real. No toca el generador ni ningún texto.
 - Prueba: `herramientas/pruebas/segundo_plano.js` (Playwright, Pixel 7, reloj simulado; claude.ai y GitHub, cuatro idiomas). Sirve el juego por http porque con `file://` Chrome pierde a veces el `localStorage` al recargar.
+
+## Botón «atrás» de Android (publicado el 24-12-2026)
+
+- Petición de Daniel: el triángulo de Android tiene que ir a la pantalla anterior en vez de salir del juego. Todo está en `src/atras.js` (prefijo `at`, el último dentro del bloque de `ui.js`; añadido a `build.py` y `build_gh.py`) más una línea en `closeSheet` (apunta en `atSheet` la ventana de menú de la que se sale).
+- **Qué hace cada «atrás»** (`atBack`): menú de casilla (de la lista de sospechosos al menú, y luego se cierra), ventana (vuelve a la anterior, la cierra o equivale a «Cancelar»), caso resuelto (se cierra y queda el plano con el botón del desenlace; otro «atrás» sale), pantalla (pulsa su botón de salir, así que guarda igual; el pintor pregunta si hay cambios). Después vuelve a la pantalla de la que se venía aunque el botón «Volver» lleve a la portada: Estadísticas a Opciones, ranking al Caso del día, un caso del cuaderno al cuaderno, creador abierto desde la comunidad a la comunidad. Una partida empezada desde los menús sale a la portada. En la portada sin nada abierto, «atrás» sale del juego.
+- **Cómo:** hay una entrada del historial por cada paso atrás posible (`atDepth` lo calcula mirando qué hay en pantalla; `atSync` pone o quita entradas tras cada cambio). No se repone la entrada al volver porque Chrome puede saltarse las entradas añadidas sin que el jugador toque nada, y dos «atrás» seguidos saldrían; si falta alguna, se añade con el siguiente toque.
+- **Si se añade una pantalla nueva** (que cambie `#app` entero): añadir su botón de salir a `atScreen` y `atBack`, y cómo reabrirla a `AT_OPEN`. Una ventana nueva hecha con `sheet()` no necesita nada; si se hace a mano sobre `#mbox`, el id de su botón de cerrar va en la lista de `atBack`.
+- Sin textos nuevos (vale para los cuatro idiomas) y sin tocar el motor ni el dibujo.
+- Prueba: `herramientas/pruebas/atras.js [0-4]` (Playwright, Pixel 7: claude.ai, GitHub y dentro de un marco). También se probó con la tecla de «atrás» real de Chrome en escritorio, suelto y dentro de un marco. No probado en un Android de verdad ni dentro de la app de Claude.
 
 ## Ideas y decisiones pendientes
 
