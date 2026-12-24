@@ -356,7 +356,7 @@ function comPlay(e,c){const M=mods(),au=comTxt(e.au,24).trim()||_t('cm25');GLANG
   S.place[0]=G.pos[0];layout();clearInterval(window.__mt);window.__mt=setInterval(tick,1000);scrollTo(0,0)}
 // al continuar una partida guardada: vuelve a montar el escenario y las piezas
 function comRestore(g){if(!g||!g.comc)return;comPieces(g.comc.pz);edScen(g.comc.c);SCEN.creador.author=''+_t('cm170')+' '+(g.cau||_t('cm25'))}
-function comWin(p){const s=Math.floor((Date.now()-S.t0)/1000),hh=S.hints+S.dd,code=G.com;
+function comWin(p){const s=playSecs(),hh=S.hints+S.dd,code=G.com;
   const st=loadStats();st.solved.push({l:'comunidad',t:s,h:S.hints,dd:S.dd,w:S.wrong,d:Date.now(),...(G.opts.relax?{relax:1}:{})});if(st.solved.length>3000)st.solved=st.solved.slice(-3000);saveStats(st);
   const first=!comSolved(code);addNotebook(s,null);
   try{onSolved({nivel:'comunidad',codigo:code,dificultad:'comunidad',escenario:'',semilla:G.seed,t:s,pistas:S.hints,declaraciones:S.dd,fallos:S.wrong,mecanicas:''})}catch(e){}

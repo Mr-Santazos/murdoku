@@ -414,6 +414,13 @@ Coartadas, «una hora antes» y contrarreloj, en `mecanicas.js` (última parte, 
 - El Apps Script no cambia (ya guarda los campos extra de cada día). No toca la generación ni ningún texto, así que vale para todos los idiomas. El ranking semanal no cambia (días, luego puntos).
 - Prueba: `herramientas/pruebas/desempate.js` (Playwright, Pixel 7, reloj fijado al viernes 18-12-2026 a las 18:00; empates de hoy, un pendiente del lunes jugado el viernes, envío tardío, inglés, GitHub).
 
+## El tiempo se para en segundo plano (publicado el 24-12-2026)
+
+- Fallo avisado por un jugador: con un caso abierto y el navegador en segundo plano, el tiempo seguía corriendo. Ahora se para al ocultarse la página (otra app, otra pestaña, móvil bloqueado) y sigue donde estaba al volver. Con el juego a la vista pero sin usar (pantalla partida, otra ventana al lado) sí corre.
+- Todo pasa por `playSecs()` (ui.js): **usarla siempre para saber el tiempo jugado**, no `Date.now()-S.t0`. `visibilitychange` llama a `clockPause` (apunta `S.hid` y guarda) y `clockResume` (adelanta `S.t0` lo que ha estado oculto); `tick` no hace nada con `S.hid`. Vale para el cronómetro, el resultado y el ranking, la partida guardada, la contrarreloj (nadie muere mientras está oculto), los capítulos, la comunidad y las pruebas del creador.
+- `fin` (desempate del ranking) sigue siendo la hora real. No toca el generador ni ningún texto.
+- Prueba: `herramientas/pruebas/segundo_plano.js` (Playwright, Pixel 7, reloj simulado; claude.ai y GitHub, cuatro idiomas). Sirve el juego por http porque con `file://` Chrome pierde a veces el `localStorage` al recargar.
+
 ## Ideas y decisiones pendientes
 
 - **Semana de prueba:** desde el 8-12-2026 el usuario prueba el juego una semana para ver si le falta algo. Hasta entonces, solo arreglos y mejoras que pida.

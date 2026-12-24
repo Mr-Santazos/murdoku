@@ -400,7 +400,7 @@ function edPlay(){const c=ED;edSave();c.test=true;const g=edGame(c);delete c.tes
   g.test=true;g.lang=c.lg||'es';g.opts={...g.opts};g.theme=window.MTHEME;g.forceTheme=edStyleOk(c.est)?c.est:null;g.code='';g.reserve=g.reserve.filter(x=>holds(g,x,g.pos)&&!g.clues.some(y=>JSON.stringify(y)===JSON.stringify(x)));
   G=g;const N=G.N;S={place:Array(N+(G.weapon?1:0)).fill(-1),marks:new Set(),notes:new Map(),struck:new Set(),hist:[],cell:-1,hints:0,dd:0,wrong:0,t0:Date.now(),done:false,flag:-1,dead:[],paused:true};
   S.place[0]=G.pos[0];layout();clearInterval(window.__mt);window.__mt=setInterval(tick,1000);scrollTo(0,0)}
-function edWin(p){const s=Math.floor((Date.now()-S.t0)/1000),h=S.hints+S.dd;if(ED){ED.tw=comSig(ED);edSave()}
+function edWin(p){const s=playSecs(),h=S.hints+S.dd;if(ED){ED.tw=comSig(ED);edSave()}
   $('#mbox').innerHTML=`<h2>${_t('cr323')}</h2><div style="width:130px;margin:12px auto">${polaroid(G.people[p],1)}</div><p><b>${esc(G.people[p].name)}</b> ${_t('cr324',esc(G.victim),esc(roomTxt(G.room[G.pos[0]])))}</p>
   <p>${_t('cr325')} <b>${clock(s)}</b>${h?` ${_t('cr326',h,h>1?'s':'')}`:' '+_t('cr327')+''}${S.wrong?` ${_t('cr328',S.wrong,S.wrong>1?'es':'',S.wrong>1?'s':'')}`:''}.${G.opts.reloj?` ${_t('cr329')} ${_t('ed.pts',relojPts())}${S.dead.length?`${_t('cr330',S.dead.length,S.dead.length>1?'es':'e')}`:_t('cr331')}.`:''}</p>${narrative()}
   <div class="tools"><button class="btn pri" id="eBack">${_t('cr332')}</button><button class="btn" id="eAgain">${_t('cr333')}</button></div>`;
