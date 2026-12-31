@@ -25,6 +25,7 @@ Genera `dev/murdoku.html` (claude.ai) y `index.html` (GitHub). No editar esos do
   - `estilos.js`: los cinco estilos exclusivos del diario (`DAILY_STYLES`): sus entradas en `BT`, conversión de colores (`fx`, `bgfx`, `furn`), capas extra (`defs`, `post`) y rótulos de zona (`PILLS`).
   - `render.js`: dibujo del tablero (`boardSVG`), avatares (`avatarSVG`, `cyberize`, `retroize`, `pixelize`), estilos del tablero (`BT`, `setBoardTheme`), peones y cadáver.
   - `reportes.js`: Opciones › Fallos y sugerencias (va dentro del bloque de `ui.js`, después de `tutorial.js`).
+  - `avatar_mas.js`: ropa, peinados, vello facial y complementos que solo usa el avatar propio (va antes de `render.js`).
   - `atras.js`: el botón «atrás» de Android (va dentro del bloque de `ui.js`, el último).
   - `ui.js`: toda la interfaz (inicio, menús, partida, cuaderno, estadísticas, ranking, códigos de expediente, cuaderno y favoritos).
   - `creador.js`, `piezas.js`, `declaraciones.js`, `mecanicas.js`, `comunidad.js`: el creador de casos (editor y comprobación en vivo; pintor de piezas y galería; pestaña Declaraciones con las guiadas y el ambiente; pestaña Mecánicas; casos de la comunidad). `build.py` y `build_gh.py` los meten, en ese orden, **dentro del bloque principal de `ui.js`**, justo antes del `start();` final, para que vean `G`, `S`, `store`, `sheet`, `layout`, etc.
@@ -328,6 +329,15 @@ Coartadas, «una hora antes» y contrarreloj, en `mecanicas.js` (última parte, 
 - **Orden de los complementos:** `customAvatar(c,ord)` con `ord=1` pone `o.ord=1` y `avatarSVG` (render.js) dibuja los complementos en el orden de `acc` (el último elegido, encima), todos en la capa de la cara, después del vello facial (los de cuello no tocan la cabeza). Sin `ord` (sospechosos, detectives de cada estilo, Daniel y Lucía) todo sale exactamente igual que antes: cada complemento pasa por `ac(id,capa,svg)`, que en ese caso lo añade en el sitio de siempre. Lo usan el editor y `detAvatar(4)` (chip y ranking). Quitar y volver a poner un complemento lo lleva arriba.
 - **Parche en el ojo:** el cordel va ahora de la sien izquierda a la derecha pasando por el parche (`M32.5 46.5L67.5 35.5`, dibujado antes que el parche). Cambia en todos los que lo llevan (sospechosos piratas, detective pixel), solo el dibujo.
 - No toca el motor (el primer `<script>` sale idéntico; `version1_igual.js`: 0 distintos).
+
+## Más opciones y colores en el avatar propio (publicado el 31-12-2026)
+
+- **Colores nuevos:** «Color de camiseta» (`innerColor`; solo sale con el peto o con «Camiseta y tirantes») y «Color de gafas» (`pastaColor`; solo con las de pasta, rectangulares, ojo de gato, media luna o corazones). Las pestañas que dependen de otra opción están en `AVTAB_IF` (ui.js); si la pestaña abierta deja de valer, el editor pasa a «Ropa» o «Complementos». Por defecto, los colores de siempre (`#ead4aa` y `#c8202a`), así que los avatares guardados y los del ranking salen idénticos.
+- **Dibujos nuevos** en `src/avatar_mas.js` (`AV_MAS`: `body` 28 prendas, `hair`/`back` 19 peinados, `facial` 13, `acc` 32 complementos), en el script de dibujo, justo antes de `render.js` (`build.py` y `build_gh.py`). `avatarSVG` los pide con `mas(tipo,id)` solo si el id no es de los de siempre. Los sospechosos no los usan: su dibujo sale idéntico (la prueba compara 2688 retratos en 8 estilos).
+- **Para añadir otra opción:** el dibujo en `AV_MAS`, su id en `AVO` (ui.js) y el nombre en los cuatro idiomas en `av.<id>` (textos.js). El id no puede repetirse entre ropa, pelo, vello y complementos, porque comparten las claves `av.`. Los peinados que sobresalen por arriba miran `x.hatOn` para no asomar por el sombrero.
+- «Al azar» elige ahora de 0 a 3 complementos entre todos (antes salían casi siempre los primeros de la lista).
+- No toca el motor (`version1_igual.js`: 0 distintos). El Apps Script no cambia: guarda `avc` tal cual.
+- Prueba: `herramientas/pruebas/avatar_colores.js [murdoku.html anterior]`.
 
 ## Fallos y sugerencias (14-12-2026) · script v5
 

@@ -1,6 +1,6 @@
 // Idiomas, entrega 2a (14-12-2026): recorre las pantallas de la interfaz en los cuatro idiomas y busca textos rotos
 // (${...}, undefined, NaN, funciones sin llamar) y errores de JavaScript. También deja capturas en /tmp/shots/pant-<idioma>-*.png.
-// Uso: NODE_PATH=$(npm root -g) node idiomas_pantallas.js [claude|github]
+// Uso: NODE_PATH=$(npm root -g) node idiomas_pantallas.js [claude|github] [idioma]  (con idioma solo recorre ese: se pueden lanzar los cuatro a la vez)
 const {chromium,devices}=require('playwright');
 const REPO=require('path').resolve(__dirname,'../../..');const W=ms=>new Promise(r=>setTimeout(r,ms));
 const ver=process.argv[2]||'claude',fs=require('fs');
@@ -13,7 +13,7 @@ const BAD=/\$\{|undefined|NaN|\[object|=>|function ?\(/;
 // palabras españolas que no deberían verse en la interfaz traducida (la narración del caso es la entrega 3, así que se excluye)
 const ES=/\b(Volver|Caso del día|Comprobar|Deshacer|Pista|Cuaderno|Cerrar|Copiar|Nuevo caso|Reglas|Difícil|Sospechosos|puntos|resueltos|Abriendo)\b/;
 (async()=>{const br=await chromium.launch();const errs=[];
- for(const L of ['es','en','pt','it']){
+ for(const L of process.argv[3]?[process.argv[3]]:['es','en','pt','it']){
   const ctx=await br.newContext({...devices['Pixel 7'],locale:'es-ES'});const pg=await ctx.newPage();
   pg.on('pageerror',e=>errs.push(L+': '+e.message+' @ '+(e.stack||'').split('\n').slice(1,3).join(' ')));pg.on('console',m=>{if(m.type()==='error'&&!/fonts|ERR_|net::/.test(m.text()))errs.push(L+' consola: '+m.text())});
   await pg.addInitScript(l=>{if(!sessionStorage.getItem('ini')){localStorage.clear();sessionStorage.setItem('ini',1);
