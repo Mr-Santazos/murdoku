@@ -32,6 +32,11 @@ const SHIRT='#3f9a5c',GLASS='#3f6fa8';
   ok(m('guardado y conservado al recargar'),c.includes(SHIRT)&&c.includes(GLASS)&&s.innerColor===SHIRT&&s.pastaColor===GLASS);
   // al azar, con una pestaña que puede desaparecer
   await editor(pg);await tab(pg,'innerColor');let bien=true;for(let k=0;k<40;k++){await pg.click('#aeRnd');const on=await pg.$$eval('.avtabs .on',x=>x.length),n=await pg.$$eval('.avopts button',x=>x.length);if(on!==1||!n)bien=false;if(await has(pg,'innerColor'))await tab(pg,'innerColor')}ok(m('al azar 40 veces: siempre hay una pestaña activa'),bien);await ctx.close()};
+ // gorro navideño de cualquier color y límite de complementos (15; al pasarse se quita el más antiguo)
+ const gorro=async url=>{const{pg,ctx}=await open(url),m=s=>url+': '+s,cols=[];await editor(pg);await tab(pg,'hat');await pick(pg,'gorronavidad');await tab(pg,'hatColor');
+  for(const c of['#c8202a','#1f7a3d','#3f6fa8','#c9578a']){await pick(pg,c);if((await prev(pg)).includes(`fill="${c}"`))cols.push(c);if(url==='/claude')await pg.screenshot({path:`/tmp/shots/gorro-${cols.length}.png`})}ok(m('gorro navideño en 4 colores'),cols.length===4);
+  await tab(pg,'acc');const ids=await pg.$$eval('.avopts button:not(.on)',x=>x.map(b=>b.dataset.v));for(const v of ids.slice(0,14))await pick(pg,v);const on=()=>pg.$$eval('.avopts .on',x=>x.map(b=>b.dataset.v));let a=await on();ok(m('15 complementos a la vez'),a.length===15&&a.includes('pasta'));
+  const antes=await pg.$eval(`.avopts [data-v="${ids[14]}"] svg`,x=>x.innerHTML);await pick(pg,ids[14]);a=await on();ok(m('al pasar de 15 se quita el primero y la muestra coincide'),a.length===15&&!a.includes('pasta')&&a.includes(ids[14])&&(await prev(pg)).includes(antes));await ctx.close()};
  const estilo=async(theme,lang,dark)=>{const{pg,ctx}=await open('/claude',{theme,lang,dark,av:{...AV,innerColor:SHIRT,pastaColor:GLASS}});await editor(pg);await tab(pg,'pastaColor');await W(500);
   const l=await pg.$$eval('.avtabs button',x=>x.map(b=>b.textContent));await pg.screenshot({path:`/tmp/shots/col-${theme}${dark?'-oscuro':''}-${lang}.png`});await ctx.close();return[lang,l[7],l[8],l[11],l[12]].join(' | ')};
  const igual=async()=>{if(!FILES['/old'])return;const avs=[AV,{...AV,acc:['glasses','pasta','pipe'],outfit:'suit'},{...AV,hair:'larga',acc:[]}];
@@ -39,13 +44,13 @@ const SHIRT='#3f9a5c',GLASS='#3f6fa8';
   // sospechosos de muchos casos, en todos los estilos: el dibujo no cambia
   const S=await Promise.all(['/old','/claude'].map(async u=>{const{pg,ctx}=await open(u),h=await pg.evaluate(()=>{const out=[];AVSEQ=0;for(let s=1;s<=12;s++)for(const[d,sc]of[['facil'],['dificil'],['diario','puerto'],['diario','aldea']]){const G=generate(d,s*4021+3,sc,{v:3});for(const m of['clasico','noir','cozy','cyber','retro','pixel','acuarela','western']){window.MTHEME=m;for(const p of G.people||G.P||[])if(p&&p.av)out.push(avatarSVG(p))}}return out});await ctx.close();return h}));
   ok('sospechosos idénticos: '+S[0].length,S[0].length>500&&S[0].every((x,i)=>x===S[1][i])&&S[0].length===S[1].length)};
- const opciones=async(lang,url='/claude')=>{const{pg,ctx}=await open(url,{lang}),n={};await editor(pg);for(const k of['outfit','hair','facial','acc']){await tab(pg,k);
+ const opciones=async(lang,url='/claude')=>{const{pg,ctx}=await open(url,{lang}),n={};await editor(pg);for(const k of['outfit','hair','facial','hat','acc']){await tab(pg,k);
    const b=await pg.$$eval('.avopts button',x=>x.map(e=>[e.dataset.v,e.querySelector('small').textContent,e.querySelector('svg').innerHTML.replace(/(inv|dsk|am|fl|cq|ow)\d+/g,'')]));
    ok(`${lang} ${k}: ${b.length} opciones con nombre y dibujo propios`,b.every(x=>x[1]&&!/^av\.|undefined|NaN/.test(x[1]+x[2]))&&new Set(b.map(x=>x[1])).size===b.length&&new Set(b.map(x=>x[2])).size>=b.length-(k==='acc'?1:0));
    const w=await pg.$$eval('.avopts button',x=>x.filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.textContent.trim()));if(w.length)console.log('  se salen:',lang,w.join(', '));
    if(lang==='es'){await pg.$eval('.avopts',(e,k)=>{e.scrollTop=e.scrollHeight*(k==='acc'?.5:.52)},k);await W(150);await pg.screenshot({path:`/tmp/shots/mas-${k}.png`})}
-   if(lang==='es'&&k!=='hair')for(const v of b.map(x=>x[0]).filter((_,i)=>i%6===5))await pick(pg,v)}
-  await pg.click('#aeOk');await pg.reload();await pg.waitForSelector('#bAv svg');const s=await pg.evaluate(()=>JSON.parse(localStorage.getItem('murdoku-custom-av')));if(lang==='es')ok('opciones nuevas guardadas',s.acc.length===5&&AVN(s));await ctx.close()};
+   if(lang==='es'&&k!=='hair'&&k!=='hat')for(const v of b.map(x=>x[0]).filter((_,i)=>i%6===5))await pick(pg,v)}
+  await pg.click('#aeOk');await pg.reload();await pg.waitForSelector('#bAv svg');const s=await pg.evaluate(()=>JSON.parse(localStorage.getItem('murdoku-custom-av')));if(lang==='es')ok('opciones nuevas guardadas',s.acc.length===10&&AVN(s));await ctx.close()};
  const AVN=s=>s.outfit!=='peto'&&s.facial!=='none';
- const [,,, ...tx]=await Promise.all([flujo('/claude'),flujo('/github'),igual(),estilo('cozy','en',true),estilo('pixel','pt'),estilo('cyber','it'),estilo('noir','es'),opciones('es'),opciones('en'),opciones('pt'),opciones('it')]);
+ const [,,,,, ...tx]=await Promise.all([flujo('/claude'),flujo('/github'),igual(),gorro('/claude'),gorro('/github'),estilo('cozy','en',true),estilo('pixel','pt'),estilo('cyber','it'),estilo('noir','es'),opciones('es'),opciones('en'),opciones('pt'),opciones('it')]);
  console.log(tx.filter(Boolean).join('\n'));ok('sin errores de página '+errs.join(' / '),!errs.length);srv.close();await br.close()})().catch(e=>{console.error(e);process.exit(1)});
